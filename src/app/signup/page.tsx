@@ -437,7 +437,7 @@ function SignupPageInner() {
         {step === "choose" && (
           <>
             <h2 className="text-2xl font-bold mb-1 text-center text-white">Sign Up</h2>
-            <p className="text-[#8fafd4] text-center text-sm mb-6">Create your Rilstack account</p>
+            <p className="text-[#8fafd4] text-center text-sm mb-6">Create your Rick Investments Limited account</p>
             <GoogleSignInButton />
             <button
               className={`${btnSecondary} mt-3`}

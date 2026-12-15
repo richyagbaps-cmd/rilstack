@@ -385,7 +385,7 @@ export default function NinValidation() {
             <p className="text-sm text-blue-800">
               <strong>ℹ️ Note:</strong> Your profile has been automatically
               updated with verified information from your NIN. You can now use
-              RILSTACK with full access to all features.
+              Rick Investments Limited with full access to all features.
             </p>
           </div>
         </div>

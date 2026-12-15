@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
         reference,
         callback_url: callbackUrl,
         metadata: {
-          description: description || "RILSTACK Deposit",
+          description: description || "Rick Investments Limited Deposit",
           type: "deposit",
           platform: "rilstack",
           userEmail,

@@ -13,7 +13,7 @@ export default function PrivacyPolicy() {
           href="/"
           className="text-[#2c3e5f] dark:text-[#6EE7B7] font-semibold hover:underline text-sm"
         >
-          &larr; Back to Rilstack
+          &larr; Back to Rick Investments Limited
         </Link>
 
         <h1 className="text-[2.4rem] font-extrabold mt-8 mb-2">
@@ -27,11 +27,11 @@ export default function PrivacyPolicy() {
               1. Introduction
             </h2>
             <p>
-              Rilstack (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;) is a
-              product of Rick Investments Limited (RC: 1768492), registered in
+              Rick Investments Limited (RC: 7875041) (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;) is a
+              company registered in
               Nigeria. This Privacy Policy explains how we collect, use,
               disclose, and safeguard your information when you use
-              Rilstack&apos;s budgeting, Safelock savings, and investment
+              our budgeting, Safelock savings, and investment
               services (collectively, the &quot;Service&quot;).
             </p>
           </section>
@@ -239,7 +239,7 @@ export default function PrivacyPolicy() {
               10. Children&apos;s Privacy
             </h2>
             <p>
-              Rilstack is not intended for use by individuals under 18 years of
+              The Service is not intended for use by individuals under 18 years of
               age. We do not knowingly collect personal information from minors.
               If we discover that a minor has provided us with personal data, we
               will delete it promptly.
@@ -270,7 +270,7 @@ export default function PrivacyPolicy() {
               <p>
                 <strong>Rick Investments Limited</strong>
               </p>
-              <p>19, Gabriel Bankole Close, Amuwo Odofin, Lagos, Nigeria</p>
+              <p>Plot 233 Ago Palace Way, Okota, Lagos, Nigeria</p>
               <p>Email: rickinvestmentslimited@gmail.com</p>
             </div>
           </section>

@@ -61,15 +61,15 @@ export async function POST(request: NextRequest) {
 
         const { Resend } = await import("resend");
         const resendClient = new Resend(process.env.RESEND_API_KEY);
-        const fromEmail = process.env.EMAIL_FROM || "no-reply@rilstack.xyz";
+        const fromEmail = process.env.EMAIL_FROM || "no-reply@rickinvestmentslimited.xyz";
 
         await resendClient.emails.send({
           from: fromEmail,
           to: session.user.email,
-          subject: "Rilstack Verification Code",
+          subject: "Rick Investments Limited Verification Code",
           html: `
             <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
-              <h2 style="color: #2c5f2d;">Rilstack Verification</h2>
+              <h2 style="color: #2c5f2d;">Rick Investments Limited Verification</h2>
               <p>Your verification code is:</p>
               <div style="background: #f1f4f9; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0;">
                 <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #1E2A3A;">${otp}</span>

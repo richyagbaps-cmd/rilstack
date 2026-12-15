@@ -27,7 +27,7 @@ async function resolveSessionUser(session: any) {
   if (found) return found;
 
   return createStoredUser({
-    name: String(session.user.name || "Rilstack User").trim(),
+    name: String(session.user.name || "Rick Investments Limited User").trim(),
     email: session.user.email,
     password: randomUUID(),
     phone: "",

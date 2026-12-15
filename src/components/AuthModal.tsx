@@ -256,7 +256,7 @@ export default function AuthModal({ mode, onClose }: AuthModalProps) {
                   htmlFor="agree-terms"
                   className="text-xs text-slate-600 leading-relaxed cursor-pointer"
                 >
-                  I agree to Rilstack&apos;s{" "}
+                  I agree to Rick Investments Limited&apos;s{" "}
                   <Link
                     href="/terms"
                     target="_blank"

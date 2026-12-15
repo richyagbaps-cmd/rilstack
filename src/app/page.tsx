@@ -25,7 +25,7 @@ export default function Home() {
   if (status === "loading" || status === "authenticated") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#060B1E] text-[#F0F4FF]">
-        <p className="text-sm font-semibold tracking-wide">Loading Rilstack...</p>
+        <p className="text-sm font-semibold tracking-wide">Loading Rick Investments Limited...</p>
       </div>
     );
   }
@@ -34,7 +34,7 @@ export default function Home() {
     <main className="min-h-screen bg-[#060B1E]">
       <iframe
         src="/rilstack-homepage.html"
-        title="Rilstack Homepage"
+        title="Rick Investments Limited Homepage"
         className="h-screen w-full border-0"
       />
     </main>

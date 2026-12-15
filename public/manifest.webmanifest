@@ -1,6 +1,6 @@
 {
-  "name": "Rilstack – Budget, Safelock, Invest",
-  "short_name": "Rilstack",
+  "name": "Rick Investments Limited – Budget, Safelock, Invest",
+  "short_name": "Rick Investments",
   "description": "Budget, Save with Safelock, and Invest — all in one free app.",
   "start_url": "/",
   "display": "standalone",
@@ -10,18 +10,18 @@
   "scope": "/",
   "icons": [
     {
-      "src": "/icons/rilstack-logo.png",
+      "src": "/icons/rick-investments-logo.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/icons/rilstack-logo.png",
+      "src": "/icons/rick-investments-logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/rilstack-logo.png",
+      "src": "/icons/rick-investments-logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

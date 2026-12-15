@@ -13,7 +13,7 @@ export default function TermsOfService() {
           href="/"
           className="text-[#2c3e5f] font-semibold hover:underline text-sm"
         >
-          &larr; Back to Rilstack
+          &larr; Back to Rick Investments Limited
         </Link>
 
         <h1 className="text-[2.4rem] font-extrabold mt-8 mb-2">
@@ -27,9 +27,9 @@ export default function TermsOfService() {
               1. Acceptance of Terms
             </h2>
             <p>
-              By accessing or using Rilstack (&quot;the Service&quot;), you
+              By accessing or using the Rick Investments platform (&quot;the Service&quot;), you
               agree to be bound by these Terms of Service (&quot;Terms&quot;).
-              The Service is operated by Rick Investments Limited (RC: 1768492),
+              The Service is operated by Rick Investments Limited (RC: 7875041),
               a company registered in Nigeria. If you do not agree to these
               Terms, do not use the Service.
             </p>
@@ -50,7 +50,7 @@ export default function TermsOfService() {
               <li>
                 You must provide accurate and truthful personal information
               </li>
-              <li>You may only hold one Rilstack account per individual</li>
+              <li>You may only hold one account per individual</li>
             </ul>
           </section>
 
@@ -59,7 +59,7 @@ export default function TermsOfService() {
               3. Account Registration and KYC
             </h2>
             <p>
-              To use Rilstack, you must complete Know Your Customer (KYC)
+              To use the Service, you must complete Know Your Customer (KYC)
               verification, which includes providing your NIN and optionally
               your BVN. You are responsible for:
             </p>
@@ -82,7 +82,7 @@ export default function TermsOfService() {
               4.1 Budgeting
             </h3>
             <p>
-              Rilstack provides personal budgeting tools that allow you to
+              The Service provides personal budgeting tools that allow you to
               categorize income and expenses, set spending limits, and track
               financial goals. Strict Mode locks surplus funds automatically;
               Relaxed Mode provides flexibility.
@@ -101,7 +101,7 @@ export default function TermsOfService() {
               4.3 Investing
             </h3>
             <p>
-              Rilstack facilitates access to investment opportunities including
+              The Service facilitates access to investment opportunities including
               but not limited to mutual funds, fixed-income securities, and
               fractional shares. All investments carry risk, including the
               potential loss of principal. Past performance is not indicative of
@@ -163,7 +163,7 @@ export default function TermsOfService() {
               7. Investment Disclaimer
             </h2>
             <p>
-              Rilstack is a technology platform and does not provide
+              The Service is a technology platform and does not provide
               personalized financial, investment, or legal advice. Investment
               products available through the Service are subject to market
               risks. You acknowledge that:
@@ -182,7 +182,7 @@ export default function TermsOfService() {
             </h2>
             <p>
               All content, trademarks, logos, software, and design elements of
-              Rilstack are the exclusive property of Rick Investments Limited.
+              the Service are the exclusive property of Rick Investments Limited.
               You may not reproduce, distribute, or create derivative works
               without our prior written consent.
             </p>
@@ -212,7 +212,7 @@ export default function TermsOfService() {
             <p>To the maximum extent permitted by Nigerian law:</p>
             <ul className="list-disc pl-6 space-y-1 mt-2">
               <li>
-                Rilstack is provided &quot;as is&quot; without warranties of any
+                The Service is provided &quot;as is&quot; without warranties of any
                 kind
               </li>
               <li>
@@ -286,7 +286,7 @@ export default function TermsOfService() {
               <p>
                 <strong>Rick Investments Limited</strong>
               </p>
-              <p>19, Gabriel Bankole Close, Amuwo Odofin, Lagos, Nigeria</p>
+              <p>Plot 233 Ago Palace Way, Okota, Lagos, Nigeria</p>
               <p>Email: rickinvestmentslimited@gmail.com</p>
             </div>
           </section>

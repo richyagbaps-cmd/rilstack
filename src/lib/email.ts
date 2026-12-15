@@ -9,15 +9,15 @@ export async function sendWelcomeEmail(email: string, name: string) {
     const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: email,
-      subject: "Welcome to RILSTACK! 🎉",
+      subject: "Welcome to Rick Investments Limited! 🎉",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h1 style="color: #1e293b;">Welcome to RILSTACK, ${name}! 🎉</h1>
+          <h1 style="color: #1e293b;">Welcome to Rick Investments Limited, ${name}! 🎉</h1>
           <p style="color: #475569; font-size: 16px;">
-            Thank you for joining RILSTACK, your all-in-one financial management platform.
+            Thank you for joining Rick Investments Limited, your all-in-one financial management platform.
           </p>
           <div style="background: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <h2 style="color: #1e293b; font-size: 18px;">What you can do with RILSTACK:</h2>
+            <h2 style="color: #1e293b; font-size: 18px;">What you can do with Rick Investments Limited:</h2>
             <ul style="color: #475569;">
               <li>💰 Track your income and expenses</li>
               <li>📊 Manage budgets with the 50/30/20 rule</li>
@@ -29,12 +29,12 @@ export async function sendWelcomeEmail(email: string, name: string) {
           <p style="color: #475569;">
             Get started by exploring your dashboard and setting up your financial goals!
           </p>
-          <a href="https://rilstack.xyz" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
+          <a href="https://rickinvestmentslimited.xyz" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
             Go to Dashboard
           </a>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
           <p style="color: #94a3b8; font-size: 12px;">
-            © ${new Date().getFullYear()} RILSTACK. All rights reserved.
+            © ${new Date().getFullYear()} Rick Investments Limited. All rights reserved.
           </p>
         </div>
       `,
@@ -78,7 +78,7 @@ export async function sendTransactionEmail(
           <p style="color: #475569;">
             Hello ${name}, your ${type} of ₦${amount.toLocaleString()} has been ${status}.
           </p>
-          <a href="https://rilstack.xyz/?section=account" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
+          <a href="https://rickinvestmentslimited.xyz/?section=account" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
             View Account
           </a>
         </div>

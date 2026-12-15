@@ -119,7 +119,7 @@ function splitName(fullName?: string) {
 
   if (!trimmed) {
     return {
-      firstName: "RILSTACK",
+      firstName: "Rick Investments",
       lastName: "User",
     };
   }
@@ -127,7 +127,7 @@ function splitName(fullName?: string) {
   const [first, ...rest] = trimmed.split(/\s+/);
 
   return {
-    firstName: first || "RILSTACK",
+    firstName: first || "Rick Investments",
     lastName: rest.join(" ") || "User",
   };
 }
@@ -144,7 +144,7 @@ function mapDedicatedAccountToWallet(
 
   return {
     walletId: String(account.id),
-    accountName: account.account_name || "RILSTACK Wallet",
+    accountName: account.account_name || "Rick Investments Limited Wallet",
     accountNumber: account.account_number,
     bankName,
   };

@@ -11,7 +11,7 @@ export default function SplashScreen() {
 					<span />
 					<span />
 				</div>
-				<p className="text-sm font-semibold tracking-wide text-[#1A5F7A]">Loading rilstack...</p>
+				<p className="text-sm font-semibold tracking-wide text-[#1A5F7A]">Loading Rick Investments Limited...</p>
 			</div>
 
 			<style jsx>{`

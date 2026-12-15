@@ -520,7 +520,7 @@ function DashboardContent() {
               } />
             <InfoRow label="Account Name" value={sheet.accountName} />
           </div>
-          <p className="mt-3 text-[11px] text-slate-400">This is your permanent Rilstack virtual account number.</p>
+          <p className="mt-3 text-[11px] text-slate-400">This is your permanent Rick Investments Limited virtual account number.</p>
           <button type="button" onClick={() => { setSheet({ type: "none" }); void loadWallet(); }}
             className="mt-5 h-12 w-full rounded-2xl bg-[#0AB68B] text-[14px] font-bold text-white shadow-md transition active:scale-[0.98]">Done</button>
         </BottomSheet>

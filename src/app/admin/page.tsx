@@ -111,7 +111,7 @@ export default function AdminPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `rilstack-users-${new Date().toISOString().split("T")[0]}.csv`;
+    link.download = `rick-investments-users-${new Date().toISOString().split("T")[0]}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -245,7 +245,7 @@ export default function AdminPage() {
             </div>
             <div>
               <h1 className="text-lg font-bold text-[#1E2A3A]">
-                Rilstack Admin
+                Rick Investments Limited Admin
               </h1>
               <p className="text-xs text-[#4A5B6E]">
                 User Management Dashboard

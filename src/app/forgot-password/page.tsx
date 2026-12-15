@@ -36,7 +36,7 @@ export default function ForgotPasswordFlow() {
 
   // Simulated backend
   const fakeAccount = {
-    email: "user@rilstack.com",
+    email: "user@rickinvestmentslimited.xyz",
     phone: "+2348012345678",
     has2FA: true,
   };

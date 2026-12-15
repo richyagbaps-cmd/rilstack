@@ -109,13 +109,13 @@ export default function PWAInstallBanner() {
       {/* Text */}
       <div style={{ flex: 1 }}>
         <p style={{ margin: 0, fontWeight: 700, fontSize: "0.88rem", color: "#fff" }}>
-          Add Rilstack to your {platform === "ios" ? "Home Screen" : platform === "android" ? "Home Screen" : "Desktop"}
+          Add Rick Investments to your {platform === "ios" ? "Home Screen" : platform === "android" ? "Home Screen" : "Desktop"}
         </p>
         <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "#9CA3AF", lineHeight: 1.4 }}>
           {platform === "ios"
             ? 'Tap the Share icon below, then "Add to Home Screen" for the full app experience.'
             : platform === "android"
-            ? 'Tap "Install" to add Rilstack to your home screen.'
+            ? 'Tap "Install" to add Rick Investments to your home screen.'
             : 'Click "Install" to get the full desktop app experience.'}
         </p>
       </div>

@@ -23,8 +23,8 @@ export default function UserProfile({ onClose }: UserProfileProps) {
   const [userProfile, setUserProfile] = useState<UserProfileData | null>({
     id: "1",
     userId: "USR-2024-001234",
-    name: session?.user?.name || "RILSTACK User",
-    email: session?.user?.email || "user@rilstack.com",
+    name: session?.user?.name || "Rick Investments Limited User",
+    email: session?.user?.email || "user@rickinvestmentslimited.xyz",
     phone: "+234-801-234-5678",
     age: 32,
     nin: "12345678901",
@@ -37,8 +37,8 @@ export default function UserProfile({ onClose }: UserProfileProps) {
     setUserProfile((current) => ({
       id: current?.id || "1",
       userId: current?.userId || "USR-2024-001234",
-      name: session?.user?.name || current?.name || "RILSTACK User",
-      email: session?.user?.email || current?.email || "user@rilstack.com",
+      name: session?.user?.name || current?.name || "Rick Investments Limited User",
+      email: session?.user?.email || current?.email || "user@rickinvestmentslimited.xyz",
       phone: current?.phone || "+234-801-234-5678",
       age: current?.age || 32,
       nin: current?.nin || "12345678901",

@@ -395,7 +395,7 @@ app.post("/auth/register", async (req, res, next) => {
     const token = issueAccessToken(touched);
 
     return res.status(201).json({
-      message: "Registration successful. Welcome to Rilstack!",
+      message: "Registration successful. Welcome to Rick Investments Limited!",
       token,
       user: {
         User_ID: touched.User_ID,
@@ -610,7 +610,7 @@ app.post("/auth/google/complete", async (req, res, next) => {
     const token = issueAccessToken(touched);
 
     return res.status(201).json({
-      message: "Registration successful. Welcome to Rilstack!",
+      message: "Registration successful. Welcome to Rick Investments Limited!",
       token,
       user: {
         User_ID: touched.User_ID,
@@ -734,5 +734,5 @@ app.use((err, req, res, next) => {
 
 app.listen(Number(PORT), () => {
   // eslint-disable-next-line no-console
-  console.log(`Rilstack backend running on port ${PORT}`);
+  console.log(`Rick Investments Limited backend running on port ${PORT}`);
 });

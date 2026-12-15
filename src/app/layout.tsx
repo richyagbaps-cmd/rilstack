@@ -95,16 +95,16 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/icons/rilstack-logo.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/icons/rick-investments-logo.png" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="Rilstack" />
+        <meta name="apple-mobile-web-app-title" content="Rick Investments" />
         <meta name="theme-color" content="#0B1120" />
-        <meta name="application-name" content="Rilstack" />
+        <meta name="application-name" content="Rick Investments Limited" />
         <meta name="msapplication-TileColor" content="#0B1120" />
-        <meta name="msapplication-TileImage" content="/icons/rilstack-logo.png" />
+        <meta name="msapplication-TileImage" content="/icons/rick-investments-logo.png" />
       </head>
       <body className={isDashboardRoute ? "theme-dashboard" : "theme-home-aligned"}>
         {showSplash ? <SplashScreen /> : null}

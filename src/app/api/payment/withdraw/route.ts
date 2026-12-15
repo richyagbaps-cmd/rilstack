@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
         source: "balance",
         amount: amount * 100,
         recipient: recipientCode,
-        reason: narration || `RILSTACK Withdrawal`,
+        reason: narration || `Rick Investments Limited Withdrawal`,
         reference,
       }),
     });

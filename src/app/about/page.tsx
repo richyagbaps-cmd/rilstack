@@ -6,7 +6,7 @@ export default function AboutPage() {
       <div className="max-w-2xl w-full bg-white rounded-2xl shadow p-8">
         <h1 className="text-3xl font-bold text-[#2c3e5f] mb-4">About Us</h1>
         <p className="text-[#4A5B6E] text-lg mb-8">
-          Rilstack is your all-in-one platform for budgeting, saving, investing,
+          Rick Investments Limited is your all-in-one platform for budgeting, saving, investing,
           and financial growth. We empower individuals and businesses to take
           control of their finances with smart tools, real insights, and a
           seamless digital experience. Our mission is to make financial wellness

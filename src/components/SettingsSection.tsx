@@ -503,7 +503,7 @@ export default function SettingsSection() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `rilstack-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = `rick-investments-data-export-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -797,7 +797,7 @@ export default function SettingsSection() {
           <a className="text-xs text-[#1A5F7A] underline" href="/contact-support">Contact Support</a>
           <a className="text-xs text-[#1A5F7A] underline" href="/report-fraud">Report a Problem</a>
           <div className="flex items-center gap-2 mt-2">
-            <span className="text-xs font-medium text-slate-700">rilstack v1.0.0</span>
+            <span className="text-xs font-medium text-slate-700">Rick Investments Limited v1.0.0</span>
             <a className="text-xs text-[#1A5F7A] underline" href="/terms">Open Source Licenses</a>
           </div>
         </div>
@@ -820,7 +820,7 @@ export default function SettingsSection() {
           Write a Review
         </h3>
         <p className="mt-1 text-sm text-slate-700">
-          Share your experience with Rilstack. Your feedback helps us improve!
+          Share your experience with Rick Investments Limited. Your feedback helps us improve!
         </p>
         <div className="mt-4">
           {/* ReviewsWidget allows users to write and view reviews */}

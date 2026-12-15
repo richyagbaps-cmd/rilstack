@@ -1,5 +1,5 @@
 /**
- * SeaTable client for Rilstack
+ * SeaTable client for Rick Investments Limited
  * All amounts stored in KOBO (integer). Divide by 100 for Naira display.
  *
  * Table names must match exactly what you create in SeaTable.

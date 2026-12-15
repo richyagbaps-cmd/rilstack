@@ -40,14 +40,14 @@ export default function DashboardTopBar({ onMenuClick }: DashboardTopBarProps) {
       {/* Logo */}
       <div className="flex items-center gap-1.5">
         <Image
-          src="/icons/rilstack-logo.png"
-          alt="rilstack"
+          src="/icons/rick-investments-logo.png"
+          alt="Rick Investments Limited"
           width={28}
           height={28}
           className="h-7 w-7 object-contain"
           priority
         />
-        <span className="text-[13px] font-bold text-[#0AB68B]">rilstack</span>
+        <span className="text-[13px] font-bold text-[#0AB68B]">Rick Investments</span>
       </div>
 
       {/* Notifications */}

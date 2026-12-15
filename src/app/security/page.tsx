@@ -13,7 +13,7 @@ export default function SecurityAndFraud() {
           href="/"
           className="text-[#2c3e5f] font-semibold hover:underline text-sm"
         >
-          &larr; Back to Rilstack
+          &larr; Back to Rick Investments Limited
         </Link>
 
         <h1 className="text-[2.4rem] font-extrabold mt-8 mb-2">
@@ -27,7 +27,7 @@ export default function SecurityAndFraud() {
               1. Our Security Commitment
             </h2>
             <p>
-              At Rilstack, security is foundational — not an afterthought. We
+              At Rick Investments Limited, security is foundational — not an afterthought. We
               employ bank-grade security infrastructure to protect your personal
               data, financial information, and transactions. Our security
               practices are aligned with Central Bank of Nigeria (CBN)
@@ -66,7 +66,7 @@ export default function SecurityAndFraud() {
               3. Identity Verification (KYC)
             </h2>
             <p>
-              Rilstack requires Know Your Customer verification to protect you
+              Rick Investments Limited requires Know Your Customer verification to protect you
               and the platform:
             </p>
             <ul className="list-disc pl-6 space-y-1 mt-2">
@@ -170,11 +170,11 @@ export default function SecurityAndFraud() {
                 Never share your login credentials, OTPs, or PINs with anyone
               </li>
               <li>
-                Rilstack will <strong>never</strong> ask for your password via
+                Rick Investments Limited will <strong>never</strong> ask for your password via
                 email, phone, or chat
               </li>
               <li>Enable screen lock on your devices</li>
-              <li>Log out after using Rilstack on shared or public devices</li>
+              <li>Log out after using your account on shared or public devices</li>
               <li>
                 Keep your email address and phone number up to date for security
                 alerts
@@ -189,7 +189,7 @@ export default function SecurityAndFraud() {
             </h2>
             <p>
               If unauthorized transactions occur on your account due to a
-              security breach on our end, Rilstack will investigate and
+              security breach on our end, Rick Investments Limited will investigate and
               reimburse verified fraudulent transactions. Our $0 fraud liability
               guarantee applies when:
             </p>
@@ -236,7 +236,7 @@ export default function SecurityAndFraud() {
             <h2 className="text-xl font-bold text-[#1E2A3A] mb-3">
               9. Regulatory Compliance
             </h2>
-            <p>Rilstack operates in compliance with:</p>
+            <p>Rick Investments Limited operates in compliance with:</p>
             <ul className="list-disc pl-6 space-y-1 mt-2">
               <li>
                 Central Bank of Nigeria (CBN) guidelines on electronic banking

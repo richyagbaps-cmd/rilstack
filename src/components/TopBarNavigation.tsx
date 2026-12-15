@@ -42,8 +42,8 @@ export default function TopBarNavigation() {
             className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5F7A]"
           >
             <Image
-              src="/icons/rilstack-logo.png"
-              alt="rilstack logo"
+              src="/icons/rick-investments-logo.png"
+              alt="Rick Investments Limited logo"
               width={40}
               height={40}
               style={{
@@ -53,14 +53,15 @@ export default function TopBarNavigation() {
               priority
             />
             <span style={{
-              fontSize: "1.5rem",
+              fontSize: "clamp(0.75rem, 4vw, 1.5rem)",
+              whiteSpace: "nowrap",
               fontWeight: 800,
               fontFamily: "'Inter', sans-serif",
               color: "#1A5F7A",
-              letterSpacing: 1,
+              letterSpacing: 0,
               userSelect: "none",
             }}>
-              rilstack
+              Rick Investments
             </span>
           </button>
         </div>
@@ -136,9 +137,9 @@ export default function TopBarNavigation() {
                 )}
               </div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-lg font-bold text-[#1A5F7A]">{user?.name || "RILSTACK User"}</span>
+                <span className="text-lg font-bold text-[#1A5F7A]">{user?.name || "Rick Investments Limited User"}</span>
               </div>
-              <span className="text-sm text-[#4A5B6E] mb-3 break-all">{user?.email || "user@rilstack.com"}</span>
+              <span className="text-sm text-[#4A5B6E] mb-3 break-all">{user?.email || "user@rickinvestmentslimited.xyz"}</span>
               <button
                 className="mt-1 px-4 py-2 rounded-lg bg-[#1A5F7A] text-white font-semibold hover:bg-[#174e62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5F7A]"
                 onClick={() => { setDrawerOpen(false); router.push('/settings'); }}
@@ -213,7 +214,7 @@ export default function TopBarNavigation() {
               </div>
               <div className="flex flex-col gap-1 mb-6">
                 <div className="flex items-center gap-3 py-2 px-2 text-[#4A5B6E] font-semibold select-none">
-                  <span role="img" aria-label="Version" className="text-xl">?</span> rilstack v1.0.0
+                  <span role="img" aria-label="Version" className="text-xl">?</span> Rick Investments Limited v1.0.0
                 </div>
                 <button
                   className="flex items-center gap-3 text-left py-2 px-2 rounded hover:bg-[#F8F9FA] text-[#F4A261] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A261]"

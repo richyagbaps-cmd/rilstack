@@ -280,7 +280,7 @@ export default function AdminDashboard() {
             }}
           >
             <i className="fas fa-cube" style={{ color: "#6bc5ff" }} />
-            <span>RILSTACK</span>
+            <span>Rick Investments</span>
           </div>
           {[
             { icon: "fa-tachometer-alt", label: "Dashboard", active: true },

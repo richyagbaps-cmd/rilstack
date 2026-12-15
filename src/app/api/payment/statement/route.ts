@@ -19,7 +19,7 @@ function buildStatementCsv(
   ledger: Awaited<ReturnType<typeof getPaystackLedgerForEmail>>,
 ) {
   const lines = [
-    "RILSTACK Account Statement",
+    "Rick Investments Limited Account Statement",
     `Account Holder,${escapeCsv(accountName)}`,
     `Statement Email,${escapeCsv(deliveryEmail)}`,
     `Generated At,${escapeCsv(new Date(ledger.summary.generatedAt).toLocaleString())}`,
@@ -68,7 +68,7 @@ function buildStatementHtml(
 
   return `
     <div style="font-family:Arial,sans-serif;color:#0f172a;">
-      <h1>RILSTACK Account Statement</h1>
+      <h1>Rick Investments Limited Account Statement</h1>
       <p><strong>Account holder:</strong> ${accountName}</p>
       <p><strong>Statement email:</strong> ${deliveryEmail}</p>
       <p><strong>Generated at:</strong> ${new Date(ledger.summary.generatedAt).toLocaleString()}</p>
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
     const recipientName = accountName || userEmail;
     const csv = buildStatementCsv(recipientName, deliveryEmail, ledger);
     const html = buildStatementHtml(recipientName, deliveryEmail, ledger);
-    const fileName = `rilstack-statement-${new Date(ledger.summary.generatedAt).toISOString().slice(0, 10)}.csv`;
+    const fileName = `rick-investments-statement-${new Date(ledger.summary.generatedAt).toISOString().slice(0, 10)}.csv`;
 
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         from: statementFromEmail,
         to: [deliveryEmail],
-        subject: `RILSTACK Account Statement - ${new Date(ledger.summary.generatedAt).toLocaleDateString()}`,
+        subject: `Rick Investments Limited Account Statement - ${new Date(ledger.summary.generatedAt).toLocaleDateString()}`,
         html,
         attachments: [
           {

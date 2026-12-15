@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 // TODO: Get productId from route/query if available
 const defaultProduct = {
   id: "prod1",
-  name: "Rilstack Fixed Income",
+  name: "Rick Investments Limited Fixed Income",
   description:
     "A low-risk fixed income product with 18% annualized return. Principal is protected and paid at maturity.",
   unit: 10000,

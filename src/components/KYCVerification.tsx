@@ -253,7 +253,7 @@ export default function KYCVerification({
           <div className="flex items-center gap-4">
             <div className="flex flex-col">
               <span className="text-2xl md:text-3xl font-extrabold text-[#2c3e5f]">
-                Rilstack
+                Rick Investments Limited
               </span>
               <span className="text-xs font-medium text-[#334155]">
                 Hi, {status.name?.split(" ")[0]}
@@ -366,7 +366,7 @@ export default function KYCVerification({
             htmlFor="kyc-agree-terms"
             className="text-xs text-slate-600 leading-relaxed cursor-pointer"
           >
-            I agree to Rilstack&apos;s{" "}
+            I agree to Rick Investments Limited&apos;s{" "}
             <a
               href="/terms"
               target="_blank"

@@ -127,8 +127,8 @@ function LoginContent() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#060B1E] px-4">
       <div className="w-full max-w-md bg-[#0D1530] border border-[#1e2d50] rounded-2xl shadow-2xl p-8 flex flex-col items-center">
         <Image
-          src="/icons/rilstack-logo.png"
-          alt="rilstack logo"
+          src="/icons/rick-investments-logo.png"
+          alt="Rick Investments Limited logo"
           width={88}
           height={88}
           className="mb-4 h-[88px] w-[88px] object-contain"

@@ -1,4 +1,4 @@
-# RILSTACK - Professional Financial Management Platform
+# Rick Investments Limited - Professional Financial Management Platform
 
 A sophisticated, full-featured Nigerian financial application built with **Next.js 14**, **TypeScript 5**, **React 18**, and **Tailwind CSS**. Real Paystack payment processing, NIN validation APIs, and professional PiggyVest-level dashboard design.
 

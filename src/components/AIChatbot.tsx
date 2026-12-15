@@ -26,7 +26,7 @@ const getAIResponse = (userInput: string): string => {
       /hello|hi|hey|greetings|good morning|good afternoon|good evening/i,
     )
   ) {
-    return "Hello! I'm RILSTACK's AI Assistant. I'm here to help you with budgeting, savings, investments, and financial planning questions. How can I assist you today?";
+    return "Hello! I'm Rick Investments Limited's AI Assistant. I'm here to help you with budgeting, savings, investments, and financial planning questions. How can I assist you today?";
   }
 
   if (
@@ -46,7 +46,7 @@ const getAIResponse = (userInput: string): string => {
       /investment|stocks|bonds|mutual funds|t-bills|returns|interest/i,
     )
   ) {
-    return "Investment Options in RILSTACK:\n\nT-Bills (5-6% APY)\n- Government securities, low-risk\n- Short-term returns\n\nBonds (4-5% APY)\n- Fixed income investments\n- Regular interest payments\n\nMutual Funds (7-10% APY)\n- Professionally managed portfolios\n- Close-ended funds with sale cycles\n\nDiversification is key. Don't put all funds in one investment type. What's your risk tolerance?";
+    return "Investment Options in Rick Investments Limited:\n\nT-Bills (5-6% APY)\n- Government securities, low-risk\n- Short-term returns\n\nBonds (4-5% APY)\n- Fixed income investments\n- Regular interest payments\n\nMutual Funds (7-10% APY)\n- Professionally managed portfolios\n- Close-ended funds with sale cycles\n\nDiversification is key. Don't put all funds in one investment type. What's your risk tolerance?";
   }
 
   if (lowerInput.match(/savings goal|emergency|vacation|education|target/i)) {
@@ -60,7 +60,7 @@ const getAIResponse = (userInput: string): string => {
   if (
     lowerInput.match(/nin|validation|identity|verify|national id|kyc|settings/i)
   ) {
-    return "NIN Validation Process:\n\nOur NIN Validation system:\n- Validates your 11-digit NIN\n- Auto-populates your profile with verified details\n- Ensures KYC compliance\n- Supports secure verification workflows\n\nBenefits:\n- Quick profile setup\n- Enhanced security\n- Full access to RILSTACK features\n- Regulatory compliance\n\nGo to the 'Settings' section to get started.";
+    return "NIN Validation Process:\n\nOur NIN Validation system:\n- Validates your 11-digit NIN\n- Auto-populates your profile with verified details\n- Ensures KYC compliance\n- Supports secure verification workflows\n\nBenefits:\n- Quick profile setup\n- Enhanced security\n- Full access to Rick Investments Limited features\n- Regulatory compliance\n\nGo to the 'Settings' section to get started.";
   }
 
   if (
@@ -87,8 +87,8 @@ const getAIResponse = (userInput: string): string => {
     return "Tax Considerations:\n\nIn Nigeria:\n- Income Tax - Payroll tax (PAYE) is usually automatic\n- Investment Returns - Some investments have withholding taxes\n- Capital Gains - Taxed in some situations\n- Business Income - May require separate filing\n\nTips:\n- Keep investment statements for tax purposes\n- Report all income sources\n- Track deductible expenses\n- Consider tax-efficient investment strategies\n\nConsult a tax professional for personalized advice.";
   }
 
-  if (lowerInput.match(/feature|rilstack|what|available|platform/i)) {
-    return "RILSTACK Features Overview:\n\n- Dashboard - Financial overview and quick insights\n- Budgets and Savings - 50/30/20, zero-based planning, and savings controls\n- Investments - T-Bills, Bonds, Mutual Funds\n- Account - Balance, transactions, deposits/withdrawals\n- Settings - Profile photo, date of birth, KYC details, and NIN validation\n- AI Assistant - Financial guidance\n\nEach feature is designed to help you achieve financial freedom.";
+  if (lowerInput.match(/feature|rick investments|rilstack|what|available|platform/i)) {
+    return "Rick Investments Limited Features Overview:\n\n- Dashboard - Financial overview and quick insights\n- Budgets and Savings - 50/30/20, zero-based planning, and savings controls\n- Investments - T-Bills, Bonds, Mutual Funds\n- Account - Balance, transactions, deposits/withdrawals\n- Settings - Profile photo, date of birth, KYC details, and NIN validation\n- AI Assistant - Financial guidance\n\nEach feature is designed to help you achieve financial freedom.";
   }
 
   if (lowerInput.match(/thankyou|thanks|thank you|appreciate|good idea/i)) {
@@ -108,7 +108,7 @@ export default function AIChatbot({ onClose }: AIChatbotProps) {
       id: "1",
       type: "assistant",
       message:
-        "Welcome to RILSTACK AI Assistant! I'm here to help you with financial planning, budgeting, savings strategies, and investment advice.\n\nYou can ask me about:\n- Budget models and expense tracking\n- Locked savings strategies\n- Investment options\n- Savings goals\n- Financial tips\n- Account management\n- And much more!\n\nWhat would you like to know?",
+        "Welcome to Rick Investments Limited AI Assistant! I'm here to help you with financial planning, budgeting, savings strategies, and investment advice.\n\nYou can ask me about:\n- Budget models and expense tracking\n- Locked savings strategies\n- Investment options\n- Savings goals\n- Financial tips\n- Account management\n- And much more!\n\nWhat would you like to know?",
       timestamp: new Date(),
     },
   ]);

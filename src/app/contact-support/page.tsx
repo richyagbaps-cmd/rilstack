@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 /**
- * Brand constants for rilstack
+ * Brand constants for Rick Investments Limited
  */
 const BRAND_COLORS = {
   primary: "#1A5F7A", // Deep Teal

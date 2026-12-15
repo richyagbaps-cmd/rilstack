@@ -2,7 +2,7 @@ import React, { useState } from "react";
 
 const steps = [
   {
-    title: "Welcome to Rilstack!",
+    title: "Welcome to Rick Investments Limited!",
     description:
       "Budget, save, and invest—all in one free app. Let’s take a quick tour!",
   },

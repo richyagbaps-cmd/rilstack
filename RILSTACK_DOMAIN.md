@@ -1,7 +1,7 @@
 # RILSTACK Domain Configuration
 
 **Official Domain:** RILSTACK
-**Website:** https://rilstack.com
+**Website:** https://rickinvestmentslimited.xyz
 **Repository:** RILSTACK Financial Management Platform
 
 ## Branding Updates Completed
@@ -64,15 +64,15 @@ RILSTACK is a professional financial management platform. The name represents a 
 All deployment files, documentation, and configuration now reference RILSTACK:
 
 - **Application Name:** RILSTACK
-- **Public URL:** https://rilstack.com (when deployed)
+- **Public URL:** https://rickinvestmentslimited.xyz (when deployed)
 - **Localhost:** http://localhost:3000
 - **Brand Color:** Blue gradient (blue-900 to blue-800)
 
 ## Next Steps
 
 1. Deploy the application
-2. Configure your domain (rilstack.com) pointing to your hosting
-3. Update email domain to @rilstack.com for professional branding
+2. Configure your domain (rickinvestmentslimited.xyz) pointing to your hosting
+3. Update email domain to @rickinvestmentslimited.xyz for professional branding
 4. Add RILSTACK logo/favicon (if applicable)
 
 ---
