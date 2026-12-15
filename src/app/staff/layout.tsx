@@ -8,12 +8,23 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
+  // Vercel runs many servers that share no memory, so test orders would vanish between clicks.
+  if (isTestMode() && process.env.VERCEL) {
+    return (
+      <main className="mx-auto max-w-md px-5 py-24">
+        <h1 className="text-2xl font-bold">Staff area</h1>
+        <p className="mt-4 text-slate-600">
+          The order system is not set up yet. Please check back later.
+        </p>
+      </main>
+    );
+  }
   return (
     <>
       {isTestMode() && (
         <p className="bg-amber-100 px-5 py-2 text-center text-sm text-amber-950">
-          <strong>Test version.</strong> Orders here are not saved permanently. Do not enter real
-          customers or payments.
+          <strong>Test version.</strong> These orders are only on this computer. Do not enter real customers
+          or payments.
         </p>
       )}
       {children}

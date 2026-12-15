@@ -12,8 +12,9 @@ Company details (name, RC number, contact information) are in `src/app/company.t
 
 The rules are in `src/lib/workflow.ts`, the tables in `db/schema.sql`. `npm test` checks them.
 
-Without a database it runs as a test version: pick a role and enter the code in
-`src/lib/test-mode.ts`. Test orders are temporary. Connecting a database turns the code off.
+Without a database it runs as a test version on your own computer: `npm run dev`, open
+http://localhost:3000/staff, pick a role and enter the code in `src/lib/test-mode.ts`.
+Test orders are kept in `.data/`. On Vercel it needs a real database, which turns the code off.
 
 To go live, set `ORDERS_DATABASE_URL` to a Postgres connection string (locally for these commands, and in Vercel):
 

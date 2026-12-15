@@ -62,7 +62,7 @@ export async function openLocal(dir?: string): Promise<Database> {
   };
 }
 
-/** Test mode: kept on disk locally, but only in memory (so temporary) on Vercel. */
+/** Test mode, for use on one computer only. The staff layout blocks it on Vercel. */
 async function openTest() {
   const { addTestStaff } = await import("./test-mode.ts");
   const database = await openLocal(
