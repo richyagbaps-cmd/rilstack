@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
         const { Resend } = await import("resend");
         const resendClient = new Resend(process.env.RESEND_API_KEY);
-        const fromEmail = process.env.EMAIL_FROM || "no-reply@rickinvestmentslimited.xyz";
+        const fromEmail = process.env.EMAIL_FROM || "no-reply@rilstack.xyz";
 
         await resendClient.emails.send({
           from: fromEmail,

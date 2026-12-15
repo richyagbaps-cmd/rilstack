@@ -308,7 +308,7 @@ export default function AccountBalance() {
     setProcessSuccess(null);
 
     try {
-      const callbackUrl = "https://rickinvestmentslimited.xyz/?section=account";
+      const callbackUrl = `${window.location.origin}/?section=account`;
       const response = await fetch("/api/payment/deposit", {
         method: "POST",
         headers: {

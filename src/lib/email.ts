@@ -4,6 +4,9 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 const FROM_EMAIL = process.env.EMAIL_FROM || "rickinvestmentslimited@gmail.com";
 
+// Follows the deployed address, so links keep working when the domain changes.
+const SITE_URL = (process.env.NEXTAUTH_URL || "https://rilstack.xyz").replace(/\/+$/, "");
+
 export async function sendWelcomeEmail(email: string, name: string) {
   try {
     const { data, error } = await resend.emails.send({
@@ -29,7 +32,7 @@ export async function sendWelcomeEmail(email: string, name: string) {
           <p style="color: #475569;">
             Get started by exploring your dashboard and setting up your financial goals!
           </p>
-          <a href="https://rickinvestmentslimited.xyz" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
+          <a href="${SITE_URL}" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
             Go to Dashboard
           </a>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
@@ -78,7 +81,7 @@ export async function sendTransactionEmail(
           <p style="color: #475569;">
             Hello ${name}, your ${type} of ₦${amount.toLocaleString()} has been ${status}.
           </p>
-          <a href="https://rickinvestmentslimited.xyz/?section=account" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
+          <a href="${SITE_URL}/?section=account" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
             View Account
           </a>
         </div>
