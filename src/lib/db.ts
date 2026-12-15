@@ -24,11 +24,16 @@ export async function openPostgres(url: string): Promise<Database> {
     max: 5,
     ssl: local ? false : ca ? { ca } : { rejectUnauthorized: false },
   });
+  // The provider closes idle connections; the pool opens a new one when it is needed.
+  pool.on("error", (error) => console.warn("Idle database connection closed:", error.message));
   return {
     query: async (text, params) => (await pool.query(text, params)).rows,
     exec: async (sql) => void (await pool.query(sql)),
     tx: async (run) => {
       const client = await pool.connect();
+      let broken: Error | undefined;
+      const onError = (error: Error) => (broken = error);
+      client.on("error", onError);
       try {
         await client.query("begin");
         const result = await run(
@@ -37,10 +42,11 @@ export async function openPostgres(url: string): Promise<Database> {
         await client.query("commit");
         return result;
       } catch (error) {
-        await client.query("rollback");
+        await client.query("rollback").catch((e: Error) => (broken = e));
         throw error;
       } finally {
-        client.release();
+        client.off("error", onError);
+        client.release(broken);
       }
     },
   };
