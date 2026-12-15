@@ -7,7 +7,7 @@ import "../styles/globals.css";
 
 export const metadata: Metadata = {
   title: { default: COMPANY.name, template: `%s | ${COMPANY.name}` },
-  description: `${COMPANY.name}, a company registered in Nigeria and based in Okota, Lagos.`,
+  description: `${COMPANY.name}, a consumables trading company in Lagos, Nigeria. Food, medicines, supplements, agricultural products and field contracts.`,
   icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
 };
 
@@ -33,12 +33,17 @@ export default function RootLayout({
                 {COMPANY.name}
               </span>
             </Link>
-            <Link
-              href="/#contact"
-              className="text-sm font-medium hover:underline"
-            >
-              Contact
-            </Link>
+            <nav className="flex gap-6 text-sm font-medium" aria-label="Main">
+              <Link
+                href="/#services"
+                className="hidden hover:underline sm:block"
+              >
+                What we do
+              </Link>
+              <Link href="/#contact" className="hover:underline">
+                Contact
+              </Link>
+            </nav>
           </div>
         </header>
 

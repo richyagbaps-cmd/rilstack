@@ -1,6 +1,29 @@
 import Image from "next/image";
 import { COMPANY } from "./company";
 
+const SERVICES = [
+  {
+    title: "Raw food items",
+    text: "Unprocessed food items, traded in their raw form.",
+  },
+  {
+    title: "Packaged food items",
+    text: "Food items that are packed and ready for sale.",
+  },
+  {
+    title: "Medicines and supplements",
+    text: "Medicines and health supplements.",
+  },
+  {
+    title: "Agricultural products",
+    text: "General agricultural products.",
+  },
+  {
+    title: "Field contracts",
+    text: "All kinds of field-related contracts.",
+  },
+];
+
 export default function Home() {
   return (
     <>
@@ -20,7 +43,8 @@ export default function Home() {
             Limited
           </h1>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-600">
-            A Nigerian company based in Okota, Lagos. Established 2024.
+            We trade food, medicines, supplements and agricultural products, and
+            take on field contracts. Based in Okota, Lagos.
           </p>
           <a
             href={`mailto:${COMPANY.email}`}
@@ -31,7 +55,23 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="contact" className="bg-slate-50">
+      <section id="services" className="bg-slate-50">
+        <div className="mx-auto max-w-5xl px-6 py-16">
+          <h2 className="text-2xl font-bold">What we do</h2>
+          <ul className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {SERVICES.map((service) => (
+              <li key={service.title}>
+                <h3 className="text-lg font-semibold">{service.title}</h3>
+                <p className="mt-2 leading-relaxed text-slate-600">
+                  {service.text}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section id="contact">
         <div className="mx-auto max-w-5xl px-6 py-16">
           <h2 className="text-2xl font-bold">Contact</h2>
           <dl className="mt-8 grid gap-8 sm:grid-cols-3">
