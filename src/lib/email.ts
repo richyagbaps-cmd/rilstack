@@ -81,7 +81,7 @@ export async function sendTransactionEmail(
           <p style="color: #475569;">
             Hello ${name}, your ${type} of ₦${amount.toLocaleString()} has been ${status}.
           </p>
-          <a href="${SITE_URL}/?section=account" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
+          <a href="${SITE_URL}/dashboard" style="display: inline-block; background: #1e293b; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin-top: 20px;">
             View Account
           </a>
         </div>

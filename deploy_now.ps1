@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Continue"
-$logFile = "$env:TEMP\rilstack_deploy_$(Get-Date -Format 'yyyyMMdd_HHmmss').log"
+$logFile = "$env:TEMP\rick_deploy_$(Get-Date -Format 'yyyyMMdd_HHmmss').log"
 
 $log = @()
-$log += "=== RILSTACK DEPLOY ==="
+$log += "=== Rick Investments Limited DEPLOY ==="
 $log += "Time: $(Get-Date)"
 
 # Git operations

@@ -1,5 +1,5 @@
 {
-  "name": "rilstack-seatable-express-backend",
+  "name": "rick-investments-seatable-express-backend",
   "version": "1.0.0",
   "private": true,
   "main": "src/server.js",

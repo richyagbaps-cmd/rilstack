@@ -1,4 +1,4 @@
-# RILSTACK - Deployment Guide
+# Rick Investments Limited - Deployment Guide
 
 ## 🚀 Quick Start (Recommended)
 

@@ -50,6 +50,8 @@ export default function RootLayout({
 }) {
   const pathname = usePathname();
   const isDashboardRoute = pathname?.startsWith("/dashboard");
+  // The front page is a plain company page: no splash, prompts or app navigation.
+  const isFrontPage = pathname === "/";
 
   const [showOnboarding, setShowOnboarding] = React.useState(false);
   const [showSplash, setShowSplash] = React.useState(true);
@@ -106,23 +108,29 @@ export default function RootLayout({
         <meta name="msapplication-TileColor" content="#0B1120" />
         <meta name="msapplication-TileImage" content="/icons/rick-investments-logo.png" />
       </head>
-      <body className={isDashboardRoute ? "theme-dashboard" : "theme-home-aligned"}>
-        {showSplash ? <SplashScreen /> : null}
+      <body className={isFrontPage ? undefined : isDashboardRoute ? "theme-dashboard" : "theme-home-aligned"}>
+        {showSplash && !isFrontPage ? <SplashScreen /> : null}
         {/* ThemeToggle removed: app is always light mode */}
         <PrivacyProvider>
           <AuthProvider>
-            <AuthContentWrapper>
-              {children}
-            </AuthContentWrapper>
+            {isFrontPage ? (
+              children
+            ) : (
+              <AuthContentWrapper>{children}</AuthContentWrapper>
+            )}
           </AuthProvider>
         </PrivacyProvider>
-        <AppFooter />
-        <PWAInstallBanner />
-        <OnboardingModal
-          open={showOnboarding}
-          onClose={handleOnboardingClose}
-        />
-        <PushNotificationPrompt />
+        {isFrontPage ? null : (
+          <>
+            <AppFooter />
+            <PWAInstallBanner />
+            <OnboardingModal
+              open={showOnboarding}
+              onClose={handleOnboardingClose}
+            />
+            <PushNotificationPrompt />
+          </>
+        )}
         <Analytics />
         <script
           dangerouslySetInnerHTML={{

@@ -1,4 +1,4 @@
-# Environment Configuration for RILSTACK
+# Environment Configuration for Rick Investments Limited
 
 ## Payment Gateway Setup
 

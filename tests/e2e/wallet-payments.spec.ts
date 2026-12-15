@@ -11,7 +11,7 @@ test("wallet setup, deposit verify and withdrawal api flows", async ({ page }) =
         success: true,
         wallet: {
           accountNumber: "1234567890",
-          accountName: "RILSTACK USER",
+          accountName: "TEST USER",
           bankName: "Wema Bank",
           balance: 0,
           customerCode: "CUS_test123",
@@ -101,7 +101,7 @@ test("wallet setup, deposit verify and withdrawal api flows", async ({ page }) =
         amount: 1000,
         accountNumber: "1234567890",
         bankCode: "035",
-        recipientName: "RILSTACK USER",
+        recipientName: "TEST USER",
         userEmail: "wallet.user@example.com",
       }),
     });

@@ -1,4 +1,4 @@
-RILSTACK SeaTable Express Backend
+Rick Investments Limited SeaTable Express Backend
 
 This is a standalone Express.js backend implementation for SeaTable-backed registration, login, and profile management with NIN uniqueness.
 

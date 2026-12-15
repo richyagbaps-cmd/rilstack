@@ -253,7 +253,7 @@ export default function AccountBalance() {
         setProcessError(error.message || "Payment verification failed.");
       } finally {
         setIsVerifyingPayment(false);
-        router.replace("/?section=account", { scroll: false });
+        router.replace("/dashboard", { scroll: false });
       }
     };
 
@@ -308,7 +308,7 @@ export default function AccountBalance() {
     setProcessSuccess(null);
 
     try {
-      const callbackUrl = `${window.location.origin}/?section=account`;
+      const callbackUrl = `${window.location.origin}/dashboard`;
       const response = await fetch("/api/payment/deposit", {
         method: "POST",
         headers: {

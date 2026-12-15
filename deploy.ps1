@@ -1,9 +1,9 @@
 #!/usr/bin/env pwsh
-# RILSTACK Automated Installation & Deployment Script
-# This script will install Node.js and deploy the RILSTACK app
+# Rick Investments Limited Automated Installation & Deployment Script
+# This script will install Node.js and deploy the Rick Investments Limited app
 
 Write-Host "================================" -ForegroundColor Cyan
-Write-Host "  RILSTACK Auto-Deployment" -ForegroundColor Cyan
+Write-Host "  Rick Investments Limited Auto-Deployment" -ForegroundColor Cyan
 Write-Host "================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -89,7 +89,7 @@ Write-Host "  3. INTERSWITCH credentials (optional)" -ForegroundColor White
 Write-Host ""
 
 # Start the development server
-Write-Host "🚀 Starting RILSTACK server..." -ForegroundColor Green
+Write-Host "🚀 Starting Rick Investments Limited server..." -ForegroundColor Green
 Write-Host ""
 npm run dev
 

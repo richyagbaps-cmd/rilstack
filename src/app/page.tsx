@@ -1,42 +1,136 @@
-"use client";
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+export const metadata: Metadata = {
+  title: "Rick Investments Limited",
+  description:
+    "Rick Investments Limited is a Nigerian company focused on budgeting, saving and investing. Lagos, Nigeria.",
+};
+
+const EMAIL = "rickinvestmentslimited@gmail.com";
+
+const SERVICES = [
+  {
+    title: "Budgeting",
+    text: "Plan where your money goes, set limits and keep track of your goals.",
+  },
+  {
+    title: "Saving",
+    text: "Put money aside for a goal and keep it there until the date you choose.",
+  },
+  {
+    title: "Investing",
+    text: "Mutual funds, fixed-income securities and shares. All investments carry risk.",
+  },
+];
 
 export default function Home() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (status === "authenticated") {
-      const u = session?.user as any;
-      const profileComplete = u?.profileComplete;
-      const dashboardAccessGranted = u?.dashboardAccessGranted;
-      // Block only when profile is explicitly incomplete AND access was NOT granted
-      if (profileComplete === false && dashboardAccessGranted !== true) {
-        router.replace("/profile/complete");
-      } else {
-        router.replace("/dashboard");
-      }
-    }
-  }, [status, router, session]);
-
-  if (status === "loading" || status === "authenticated") {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#060B1E] text-[#F0F4FF]">
-        <p className="text-sm font-semibold tracking-wide">Loading Rick Investments Limited...</p>
-      </div>
-    );
-  }
-
   return (
-    <main className="min-h-screen bg-[#060B1E]">
-      <iframe
-        src="/rilstack-homepage.html"
-        title="Rick Investments Limited Homepage"
-        className="h-screen w-full border-0"
-      />
-    </main>
+    <div className="min-h-screen bg-white text-[#1b2f4b]">
+      <header className="border-b border-slate-200">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <Image
+              src="/icons/rick-investments-logo.png"
+              alt=""
+              width={44}
+              height={44}
+              priority
+            />
+            <span className="font-bold leading-tight sm:text-lg">
+              Rick Investments Limited
+            </span>
+          </div>
+          <nav className="flex gap-6 text-sm font-medium" aria-label="Main">
+            <a href="#services" className="hidden hover:underline sm:block">
+              What we do
+            </a>
+            <a href="#contact" className="hover:underline">
+              Contact
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <main>
+        <section className="mx-auto max-w-5xl px-6 py-20 sm:py-28">
+          <h1 className="max-w-2xl text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl">
+            Your wealth. Your rules.
+          </h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
+            Rick Investments Limited helps Nigerians budget, save and invest
+            with confidence.
+          </p>
+          <a
+            href={`mailto:${EMAIL}`}
+            className="mt-9 inline-block rounded-lg bg-[#1b3f5f] px-6 py-3 font-semibold text-white hover:bg-[#1b2f4b]"
+          >
+            Email us
+          </a>
+        </section>
+
+        <section id="services" className="bg-slate-50">
+          <div className="mx-auto max-w-5xl px-6 py-16">
+            <h2 className="text-2xl font-bold">What we do</h2>
+            <div className="mt-8 grid gap-10 sm:grid-cols-3">
+              {SERVICES.map((service) => (
+                <div key={service.title}>
+                  <h3 className="text-lg font-semibold">{service.title}</h3>
+                  <p className="mt-2 leading-relaxed text-slate-600">
+                    {service.text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="contact" className="mx-auto max-w-5xl px-6 py-16">
+          <h2 className="text-2xl font-bold">Contact</h2>
+          <dl className="mt-8 grid gap-8 sm:grid-cols-3">
+            <div>
+              <dt className="text-sm text-slate-500">Email</dt>
+              <dd className="mt-1 break-words font-medium">
+                <a href={`mailto:${EMAIL}`} className="hover:underline">
+                  {EMAIL}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-slate-500">Phone</dt>
+              <dd className="mt-1 font-medium">
+                <a href="tel:+2348116883025" className="hover:underline">
+                  +234 811 688 3025
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-slate-500">Office</dt>
+              <dd className="mt-1 font-medium">
+                Plot 233 Ago Palace Way, Okota, Lagos, Nigeria
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </main>
+
+      <footer className="border-t border-slate-200">
+        <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-4 px-6 py-6 text-sm text-slate-600">
+          <p>
+            &copy; {new Date().getFullYear()} Rick Investments Limited. RC
+            7875041
+          </p>
+          <div className="flex gap-6">
+            <Link href="/terms" className="hover:underline">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:underline">
+              Privacy
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-# 🚀 RILSTACK - DEPLOYMENT QUICK START
+# 🚀 Rick Investments Limited - DEPLOYMENT QUICK START
 
 ## ONE COMMAND DEPLOYMENT
 
@@ -109,6 +109,6 @@ INTERSWITCH_CLIENT_SECRET=your_client_secret_here
 
 ## 🎉 YOU'RE READY!
 
-Your RILSTACK app is 100% ready to deploy. Just follow the commands above!
+Your Rick Investments Limited app is 100% ready to deploy. Just follow the commands above!
 
 Questions? Check the DEPLOYMENT_GUIDE.md file.
