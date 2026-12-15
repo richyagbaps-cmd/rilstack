@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { COMPANY } from "../company";
+import { COMPANY } from "../../company";
 
 export const metadata: Metadata = { title: "Privacy" };
 
@@ -17,9 +17,14 @@ export default function Privacy() {
 
       <h2>What we collect</h2>
       <p>
-        This website has no accounts or forms. If you email or call us, we
-        receive your contact details and whatever you choose to tell us. We use
-        them to reply to you.
+        Customers cannot open accounts on this website. If you email or call us,
+        we receive your contact details and whatever you choose to tell us. We
+        use them to reply to you.
+      </p>
+      <p>
+        When you place an order with our staff, we record your name, phone
+        number, delivery address, what you ordered and how you paid. We use this
+        to fulfil the order and keep our accounts.
       </p>
       <p>
         Our hosting provider, Vercel, processes technical information such as

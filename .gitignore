@@ -39,3 +39,6 @@ data/users.json
 *.tsbuildinfo
 next-env.d.ts
 .env*.local
+
+# local test database
+/.data/

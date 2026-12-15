@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { COMPANY } from "./company";
+import { COMPANY } from "../company";
 
 const SERVICES = [
   {

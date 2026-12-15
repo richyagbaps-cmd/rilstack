@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { COMPANY } from "../company";
+import { COMPANY } from "../../company";
 
 export const metadata: Metadata = { title: "Terms" };
 
