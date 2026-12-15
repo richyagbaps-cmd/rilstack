@@ -62,17 +62,22 @@ export async function openLocal(dir?: string): Promise<Database> {
   };
 }
 
+/** Test mode: kept on disk locally, but only in memory (so temporary) on Vercel. */
+async function openTest() {
+  const { addTestStaff } = await import("./test-mode.ts");
+  const database = await openLocal(
+    process.env.VERCEL ? undefined : path.join(process.cwd(), ".data", "orders"),
+  );
+  await addTestStaff(database);
+  return database;
+}
+
 const store = globalThis as unknown as { __orders_db?: Promise<Database> };
 
 export async function db(): Promise<Database> {
   if (!store.__orders_db) {
     const url = process.env.ORDERS_DATABASE_URL;
-    if (!url && process.env.VERCEL) {
-      throw new Error("ORDERS_DATABASE_URL is not set");
-    }
-    store.__orders_db = url
-      ? openPostgres(url)
-      : openLocal(path.join(process.cwd(), ".data", "orders"));
+    store.__orders_db = url ? openPostgres(url) : openTest();
   }
   return store.__orders_db;
 }

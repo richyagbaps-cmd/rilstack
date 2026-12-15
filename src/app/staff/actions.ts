@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { db } from "../../lib/db.ts";
 import { MIN_PASSWORD, checkPassword, hashPassword } from "../../lib/passwords.ts";
 import { ROLES } from "../../lib/rules.ts";
-import { endSession, requireUser, startSession } from "../../lib/session.ts";
+import { endSession, requireUser, startSession, startTestSession } from "../../lib/session.ts";
+import { isTestMode, testEmail } from "../../lib/test-mode.ts";
 import { Refused, act, createOrder, type Input } from "../../lib/workflow.ts";
 
 export type Result = { error?: string; done?: string } | null;
@@ -32,6 +33,14 @@ async function attempt(run: () => Promise<void>): Promise<Result> {
 
 export async function login(_: Result, form: FormData): Promise<Result> {
   const input = read(form);
+  if (isTestMode()) {
+    const role = input.role ?? "";
+    if (!Object.hasOwn(ROLES, role)) return { error: "Choose a role." };
+    const code = await checkPassword(await db(), testEmail(role), input.password ?? "");
+    if (!code.ok) return { error: code.error.replace("email or password", "code") };
+    await startTestSession(role);
+    redirect("/staff");
+  }
   const check = await checkPassword(await db(), input.email ?? "", input.password ?? "");
   if (!check.ok) return { error: check.error };
   await startSession(check.id);
@@ -65,6 +74,7 @@ export async function orderAction(_: Result, form: FormData): Promise<Result> {
 }
 
 function newPassword(value = "") {
+  if (isTestMode()) throw new Refused("Passwords cannot be changed in the test version.");
   if (value.length < MIN_PASSWORD) {
     throw new Refused(`Use a password of at least ${MIN_PASSWORD} characters.`);
   }
@@ -72,6 +82,7 @@ function newPassword(value = "") {
 }
 
 async function requireDirector() {
+  if (isTestMode()) throw new Refused("Staff accounts cannot be changed in the test version.");
   const user = await requireUser();
   if (user.role !== "director") throw new Refused("Only the director can manage staff.");
   return user;

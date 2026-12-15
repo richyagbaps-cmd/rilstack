@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "./db.ts";
 import type { User } from "./rules.ts";
+import { TEST_CODE, isTestMode, testEmail } from "./test-mode.ts";
 
 const COOKIE = "staff_session";
 const HOURS = 12;
@@ -36,10 +37,35 @@ export async function endSession() {
   jar.delete({ name: COOKIE, path: "/staff" });
 }
 
+// Test sessions live in the cookie alone, because the test database can reset at any time.
+const testToken = (role: string) => `test.${role}.${digest(`${TEST_CODE}:${role}`)}`;
+
+export async function startTestSession(role: string) {
+  (await cookies()).set(COOKIE, testToken(role), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/staff",
+  });
+}
+
+async function testUser(token: string): Promise<User | undefined> {
+  const role = token.split(".")[1] ?? "";
+  if (token !== testToken(role)) return undefined;
+  const [user] = await (await db()).query(
+    "select id, name, email, role from ops.users where email = $1",
+    [testEmail(role)],
+  );
+  return user as User | undefined;
+}
+
 /** The signed-in staff member, or a redirect to the login page. */
 export const requireUser = cache(async (): Promise<User> => {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (token) {
+  if (token && isTestMode()) {
+    const user = await testUser(token);
+    if (user) return user;
+  } else if (token) {
     const [user] = await (await db()).query(
       `select u.id, u.name, u.email, u.role from ops.sessions s
        join ops.users u on u.id = s.user_id

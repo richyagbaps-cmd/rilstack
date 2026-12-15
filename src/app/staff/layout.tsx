@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isTestMode } from "../../lib/test-mode.ts";
 
 export const metadata: Metadata = {
   title: "Staff",
@@ -7,15 +8,15 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
-  if (process.env.VERCEL && !process.env.ORDERS_DATABASE_URL) {
-    return (
-      <main className="mx-auto max-w-md px-5 py-24">
-        <h1 className="text-2xl font-bold">Staff area</h1>
-        <p className="mt-4 text-slate-600">
-          The order system is not set up yet. Please check back later.
+  return (
+    <>
+      {isTestMode() && (
+        <p className="bg-amber-100 px-5 py-2 text-center text-sm text-amber-950">
+          <strong>Test version.</strong> Orders here are not saved permanently. Do not enter real
+          customers or payments.
         </p>
-      </main>
-    );
-  }
-  return children;
+      )}
+      {children}
+    </>
+  );
 }

@@ -12,6 +12,7 @@ import {
   type Status,
   type User,
 } from "../../lib/rules.ts";
+import { isTestMode } from "../../lib/test-mode.ts";
 import { orderAction } from "./actions.ts";
 import { ActionForm, ItemsEditor, field } from "./forms.tsx";
 
@@ -302,7 +303,7 @@ function Review({ doc, name, form }: { doc: Row; name: string; form: FormProps }
       ) : (
         <ActionForm {...form("sign", on)} submit={`Sign ${name}`}>
           <Text
-            label="Your password"
+            label={isTestMode() ? "Access code" : "Your password"}
             name="password"
             type="password"
             autoComplete="current-password"
