@@ -40,7 +40,7 @@ export default function DashboardTopBar({ onMenuClick }: DashboardTopBarProps) {
       {/* Logo */}
       <div className="flex items-center gap-1.5">
         <Image
-          src="/icons/rick-investments-logo.png"
+          src="/icons/rick-investments-badge.png"
           alt="Rick Investments Limited"
           width={28}
           height={28}

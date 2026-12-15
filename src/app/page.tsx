@@ -32,7 +32,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
             <Image
-              src="/icons/rick-investments-logo.png"
+              src="/icons/rick-investments-badge.png"
               alt=""
               width={44}
               height={44}
@@ -54,20 +54,32 @@ export default function Home() {
       </header>
 
       <main>
-        <section className="mx-auto max-w-5xl px-6 py-20 sm:py-28">
-          <h1 className="max-w-2xl text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl">
-            Your wealth. Your rules.
-          </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
-            Rick Investments Limited helps Nigerians budget, save and invest
-            with confidence.
-          </p>
-          <a
-            href={`mailto:${EMAIL}`}
-            className="mt-9 inline-block rounded-lg bg-[#1b3f5f] px-6 py-3 font-semibold text-white hover:bg-[#1b2f4b]"
-          >
-            Email us
-          </a>
+        <section className="mx-auto flex max-w-5xl flex-col items-center gap-12 px-6 py-14 text-center md:flex-row-reverse md:justify-between md:py-24 md:text-left">
+          <Image
+            src="/images/rick-investments-logo.png"
+            alt="Rick Investments Limited, established 2024"
+            width={871}
+            height={900}
+            className="h-auto w-64 md:w-80"
+            priority
+          />
+          <div>
+            <h1 className="max-w-2xl text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
+              Your wealth.
+              <br />
+              Your rules.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
+              Rick Investments Limited helps Nigerians budget, save and invest
+              with confidence.
+            </p>
+            <a
+              href={`mailto:${EMAIL}`}
+              className="mt-9 inline-block rounded-lg bg-[#1b3f5f] px-6 py-3 font-semibold text-white hover:bg-[#1b2f4b]"
+            >
+              Email us
+            </a>
+          </div>
         </section>
 
         <section id="services" className="bg-slate-50">

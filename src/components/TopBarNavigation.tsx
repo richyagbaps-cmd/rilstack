@@ -42,7 +42,7 @@ export default function TopBarNavigation() {
             className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5F7A]"
           >
             <Image
-              src="/icons/rick-investments-logo.png"
+              src="/icons/rick-investments-badge.png"
               alt="Rick Investments Limited logo"
               width={40}
               height={40}

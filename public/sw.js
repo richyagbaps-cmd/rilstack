@@ -1,8 +1,8 @@
-const CACHE_NAME = "rick-investments-v4";
+const CACHE_NAME = "rick-investments-v5";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
-  "/icons/rick-investments-logo.png",
+  "/icons/rick-investments-badge.png",
   "/offline",
 ];
 
