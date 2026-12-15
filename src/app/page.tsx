@@ -11,8 +11,8 @@ const SERVICES = [
     text: "Food items that are packed and ready for sale.",
   },
   {
-    title: "Medicines and supplements",
-    text: "Medicines and health supplements.",
+    title: "Supplements",
+    text: "Health and food supplements.",
   },
   {
     title: "Agricultural products",
@@ -43,7 +43,7 @@ export default function Home() {
             Limited
           </h1>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-600">
-            We trade food, medicines, supplements and agricultural products, and
+            We trade food, supplements and agricultural products, and
             take on field contracts. Based in Okota, Lagos.
           </p>
           <a

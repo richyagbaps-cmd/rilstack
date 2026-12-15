@@ -7,7 +7,7 @@ import "../styles/globals.css";
 
 export const metadata: Metadata = {
   title: { default: COMPANY.name, template: `%s | ${COMPANY.name}` },
-  description: `${COMPANY.name}, a consumables trading company in Lagos, Nigeria. Food, medicines, supplements, agricultural products and field contracts.`,
+  description: `${COMPANY.name}, a consumables trading company in Lagos, Nigeria. Food, supplements, agricultural products and field contracts.`,
   icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
 };
 
