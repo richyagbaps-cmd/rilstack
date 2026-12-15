@@ -3,7 +3,7 @@ cd C:\Users\hp\.ms-ad
 echo === STAGING ===
 git add .
 echo === COMMITTING ===
-git commit -m "Add Resend email + OPay wallet - %date% %time%"
+git commit -m "Update website - %date% %time%"
 echo === PUSHING ===
 git push origin main
 echo.
