@@ -15,7 +15,15 @@ export const schema = () =>
 
 export async function openPostgres(url: string): Promise<Database> {
   const { Pool } = (await import("pg")).default;
-  const pool = new Pool({ connectionString: url, max: 5 });
+  // Always encrypted, except to a database on this machine. Set ORDERS_DATABASE_CA to
+  // the provider's certificate to also verify the server's identity.
+  const local = ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
+  const ca = process.env.ORDERS_DATABASE_CA;
+  const pool = new Pool({
+    connectionString: url,
+    max: 5,
+    ssl: local ? false : ca ? { ca } : { rejectUnauthorized: false },
+  });
   return {
     query: async (text, params) => (await pool.query(text, params)).rows,
     exec: async (sql) => void (await pool.query(sql)),
