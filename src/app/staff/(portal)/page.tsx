@@ -17,7 +17,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="text-2xl font-bold">Waiting on you ({mine.length})</h1>
+        <h1 className="font-slab text-2xl font-bold">Waiting on you ({mine.length})</h1>
         {signs && (
           <nav className="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Type of document">
             {[["", "All"], ...Object.entries(DOCS).map(([kind, name]) => [kind, `${name}s`])].map(([kind, name]) => {
@@ -28,7 +28,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
                   key={kind}
                   href={kind ? `/staff?gate=${kind}` : "/staff"}
                   aria-current={on ? "page" : undefined}
-                  className={`rounded-full border px-3 py-1 ${on ? "border-[#1b3f5f] bg-[#1b3f5f] text-white" : "border-slate-400"}`}
+                  className={`rounded-full border px-3 py-1 ${on ? "border-ink bg-ink text-white" : "border-slate-400"}`}
                 >
                   {name} ({count})
                 </Link>

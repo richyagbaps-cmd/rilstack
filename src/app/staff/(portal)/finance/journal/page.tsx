@@ -23,7 +23,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="text-2xl font-bold">{chosen ? `${chosen.code} ${chosen.name}` : "Journal"}</h1>
+        <h1 className="font-slab text-2xl font-bold">{chosen ? `${chosen.code} ${chosen.name}` : "Journal"}</h1>
         {chosen && <p className="mt-1">Balance {naira(chosen.balance)}</p>}
         {has(user, "accountant") && !account && !source && !open && (
           <details className="mt-4 rounded-lg border border-slate-300 p-5">

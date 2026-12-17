@@ -21,7 +21,7 @@ export default async function PortalLayout({ children }: { children: React.React
   ];
   return (
     <>
-      <header className="border-b border-slate-300 print:hidden">
+      <header className="bg-ink text-white print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
           <nav className="flex flex-wrap gap-x-5 gap-y-2 font-medium" aria-label="Staff">
             {links

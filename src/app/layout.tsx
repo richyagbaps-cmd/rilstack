@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import { Figtree, Hepta_Slab } from "next/font/google";
 import { COMPANY } from "./company";
 import "../styles/globals.css";
+
+const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
+const slab = Hepta_Slab({ subsets: ["latin"], variable: "--font-slab" });
 
 export const metadata: Metadata = {
   title: { default: COMPANY.name, template: `%s | ${COMPANY.name}` },
@@ -14,7 +18,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${body.variable} ${slab.variable}`}>
       <body>{children}</body>
     </html>
   );

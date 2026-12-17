@@ -34,7 +34,7 @@ export default async function Team() {
   return (
     <div className="max-w-3xl space-y-10">
       <section>
-        <h1 className="text-2xl font-bold">Staff</h1>
+        <h1 className="font-slab text-2xl font-bold">Staff</h1>
         <ul className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
           {staff.map((s) => (
             <li key={s.id} className="py-3">

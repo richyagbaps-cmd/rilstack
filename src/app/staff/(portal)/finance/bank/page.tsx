@@ -34,7 +34,7 @@ export default async function Bank() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="text-2xl font-bold">Bank matching</h1>
+        <h1 className="font-slab text-2xl font-bold">Bank matching</h1>
         <p className="mt-2 text-slate-600">
           Checks the bank&apos;s own statement against our books, so nothing is missing from either.
         </p>

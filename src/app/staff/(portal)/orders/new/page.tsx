@@ -13,7 +13,7 @@ export default async function NewOrder() {
   const choices = await productChoices((await db()).query);
   return (
     <div className="max-w-3xl">
-      <h1 className="text-2xl font-bold">
+      <h1 className="font-slab text-2xl font-bold">
         {user.role === "field_marketer" ? "New order request" : "Place an order"}
       </h1>
       <p className="mb-6 mt-2 text-slate-600">It goes to the marketing manager to accept.</p>

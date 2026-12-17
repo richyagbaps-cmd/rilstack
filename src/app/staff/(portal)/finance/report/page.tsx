@@ -35,9 +35,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           To
           <input className={field} type="date" name="to" defaultValue={to} />
         </label>
-        <button className="rounded-md bg-[#1b3f5f] px-4 py-2 font-semibold text-white hover:bg-[#1b2f4b]">Show</button>
+        <button className="rounded-md bg-ink px-4 py-2 font-semibold text-white hover:bg-[#243d5e]">Show</button>
       </form>
-      <h1 className="text-2xl font-bold">{report.title}</h1>
+      <h1 className="font-slab text-2xl font-bold">{report.title}</h1>
       {report.rows.length ? (
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">

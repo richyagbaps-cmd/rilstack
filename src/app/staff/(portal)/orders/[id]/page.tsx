@@ -35,7 +35,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     <div className="space-y-8">
       <header>
         <p className="text-sm text-slate-600">{order.number}</p>
-        <h1 className="text-2xl font-bold">{order.customer_name}</h1>
+        <h1 className="font-slab text-2xl font-bold">{order.customer_name}</h1>
         <p className="mt-1">
           {STATUSES[status]}
           {waiting && `, waiting on ${ROLES[waiting.role].toLowerCase()} for ${age(order.waiting_since)}`}

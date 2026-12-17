@@ -8,9 +8,19 @@ import { Text } from "../order-forms.tsx";
 export default function Login() {
   const test = isTestMode();
   return (
-    <main className="mx-auto max-w-sm px-5 py-16">
-      <Image src="/images/rick-investments-logo.png" alt="Rick Investments Limited" width={116} height={120} priority />
-      <h1 className="mb-6 mt-6 text-2xl font-bold">Staff login</h1>
+    <main className="grid min-h-screen md:grid-cols-2">
+      <div className="flex items-center justify-center bg-maize p-6">
+        <Image
+          src="/images/rick-investments-logo.png"
+          alt="Rick Investments Limited"
+          width={871}
+          height={900}
+          className="h-auto w-36 mix-blend-multiply md:w-3/5"
+          priority
+        />
+      </div>
+      <div className="mx-auto w-full max-w-md self-center px-6 py-10">
+      <h1 className="mb-6 font-slab text-3xl font-bold">Staff login</h1>
       <ActionForm action={login} submit="Log in">
         {test ? (
           <>
@@ -38,6 +48,7 @@ export default function Login() {
           Forgotten your password? Ask the director to set a new one.
         </p>
       )}
+      </div>
     </main>
   );
 }

@@ -18,7 +18,7 @@ export default async function Finance() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="text-2xl font-bold">Finance</h1>
+        <h1 className="font-slab text-2xl font-bold">Finance</h1>
         {(alerts.length > 0 || asked > 0) && (
           <ul className="mt-4 space-y-1 rounded-lg bg-amber-50 p-5 text-amber-950">
             {asked > 0 && (

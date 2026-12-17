@@ -20,7 +20,7 @@ export default async function Verify() {
     <main className="mx-auto max-w-md px-5 py-16">
       {setup ? (
         <>
-          <h1 className="text-2xl font-bold">Protect your account</h1>
+          <h1 className="font-slab text-2xl font-bold">Protect your account</h1>
           <p className="mt-2 text-slate-600">
             From now on you log in with your password and a code from your phone. You set this up once.
           </p>

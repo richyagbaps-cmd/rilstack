@@ -21,7 +21,7 @@ export default async function SiteContent() {
   const site = await getSite();
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold">Website content</h1>
+      <h1 className="font-slab text-2xl font-bold">Website content</h1>
       <p className="mb-6 mt-2 text-slate-600">
         Anyone can read this. Products are chosen on the Products page.
       </p>

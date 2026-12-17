@@ -15,7 +15,7 @@ export default async function Products() {
   return (
     <div className="max-w-3xl space-y-10">
       <section>
-        <h1 className="text-2xl font-bold">Products</h1>
+        <h1 className="font-slab text-2xl font-bold">Products</h1>
         {!products.length && <p className="mt-3 text-slate-600">No products yet.</p>}
         <ul className="mt-4 divide-y divide-slate-200">
           {products.map((p) => (

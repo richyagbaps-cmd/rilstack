@@ -26,7 +26,7 @@ export default async function Accounts() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="text-2xl font-bold">Accounts</h1>
+        <h1 className="font-slab text-2xl font-bold">Accounts</h1>
         {Object.entries(TYPES).map(([type, label]) => (
           <div key={type} className="mt-5 max-w-xl text-sm">
             <h2 className="font-semibold">{label}</h2>

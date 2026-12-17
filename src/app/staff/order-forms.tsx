@@ -146,7 +146,7 @@ export function OrderActions({
   return (
     <>
       {mine && waiting && (
-        <section className="rounded-lg border-2 border-[#1b3f5f] p-5">
+        <section className="rounded-lg border-2 border-ink p-5">
           <h2 className="mb-4 text-lg font-semibold">{waiting.task}</h2>
           <div className="space-y-6">
             {order.refund_request ? (

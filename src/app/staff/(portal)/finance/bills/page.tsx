@@ -21,7 +21,7 @@ export default async function Bills() {
   const posts = has(user, "accountant");
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">Bills and expenses</h1>
+      <h1 className="font-slab text-2xl font-bold">Bills and expenses</h1>
       {posts && (
         <details className="rounded-lg border border-slate-300 p-5">
           <summary className="cursor-pointer font-medium">Record a bill or expense</summary>

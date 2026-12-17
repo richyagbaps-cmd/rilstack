@@ -9,8 +9,8 @@ export const field =
   "mt-1 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base";
 
 const BUTTONS = {
-  primary: "bg-[#1b3f5f] text-white hover:bg-[#1b2f4b]",
-  plain: "border border-slate-400 bg-white text-[#1b2f4b] hover:bg-slate-100",
+  primary: "bg-ink text-white hover:bg-[#243d5e]",
+  plain: "border border-slate-400 bg-white text-ink hover:bg-slate-100",
   danger: "bg-red-700 text-white hover:bg-red-800",
 };
 

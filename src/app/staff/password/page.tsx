@@ -10,7 +10,7 @@ export default async function ChoosePassword() {
   if (!user.must_change) redirect("/staff");
   return (
     <main className="mx-auto max-w-sm px-5 py-16">
-      <h1 className="text-2xl font-bold">Choose your own password</h1>
+      <h1 className="font-slab text-2xl font-bold">Choose your own password</h1>
       <p className="mb-6 mt-2 text-slate-600">Replace the temporary one you were given, so only you know it.</p>
       <ActionForm action={changePassword} submit="Save password">
         <Text label="Temporary password" name="password" type="password" autoComplete="current-password" />

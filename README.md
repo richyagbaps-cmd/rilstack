@@ -32,6 +32,16 @@ The director then adds everyone else from the Staff page.
 - `src/lib/catalog.ts`: products and website content. The public pages read only the
   `ops.public_products` and `ops.public_site` views.
 
+### Backups
+
+Windows Task Scheduler runs `scripts/backup.ps1` at 21:00 every night on the office computer ("Rick
+Investments backup"), or as soon as the computer is next on. Copies and `log.txt` are in
+`%USERPROFILE%\RickBackups`: the last 30 days, and the first of every month. The finance page warns the
+director when none has been saved for 2 days. Copies hold customer details, so keep them private.
+
+To restore, set `ORDERS_DATABASE_URL` to a new, empty database and run
+`node scripts/backup.ts restore <file>`. Everyone then sets up their phone codes again.
+
 ### Security
 
 - Logging in takes a password and a six-digit code from a phone app. Each recovery code works once.

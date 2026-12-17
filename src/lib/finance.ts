@@ -581,9 +581,13 @@ export async function overview(q: Query) {
        and not exists (select 1 from ops.closed_periods where period = $1) as due`,
     [last],
   );
+  const [saved] = await q(
+    "select (value->>'at')::timestamptz < now() - interval '2 days' as late from ops.settings where key = 'backup'",
+  );
   const old = owed.filter((o) => o.days > 30).length;
   const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
   const alerts = [
+    (!saved || saved.late) && "No backup has been saved for over 2 days. Check the office computer.",
     settings.low_cash && cash < settings.low_cash && `Cash and bank is below ${naira(settings.low_cash)}.`,
     unsigned.late && `${count(unsigned.late, "invoice has", "invoices have")} waited over a day for a signature.`,
     bank.n && `${count(bank.n, "bank line is", "bank lines are")} not matched.`,

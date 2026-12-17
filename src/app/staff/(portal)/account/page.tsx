@@ -8,7 +8,7 @@ export default async function Account() {
   const user = await requireUser();
   return (
     <div className="max-w-md">
-      <h1 className="text-2xl font-bold">Your account</h1>
+      <h1 className="font-slab text-2xl font-bold">Your account</h1>
       <p className="mb-6 mt-2 text-slate-600">{user.email}</p>
       <ActionForm action={changePassword} submit="Change password">
         <Text label="Current password" name="password" type="password" autoComplete="current-password" />

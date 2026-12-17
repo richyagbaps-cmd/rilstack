@@ -22,7 +22,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
   }
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">Orders</h1>
+      <h1 className="font-slab text-2xl font-bold">Orders</h1>
       <form className="grid items-end gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <label className="text-sm font-medium lg:col-span-2">
           Order number, customer or phone
@@ -58,7 +58,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
           To
           <input className={field} name="to" type="date" defaultValue={filter.to} />
         </label>
-        <button className="rounded-md bg-[#1b3f5f] px-4 py-2 font-semibold text-white hover:bg-[#1b2f4b]">Search</button>
+        <button className="rounded-md bg-ink px-4 py-2 font-semibold text-white hover:bg-[#243d5e]">Search</button>
       </form>
       <section>
         <p className="text-sm text-slate-600">

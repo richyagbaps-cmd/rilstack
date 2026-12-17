@@ -5,8 +5,8 @@ export const metadata: Metadata = { title: "Privacy" };
 
 export default function Privacy() {
   return (
-    <article className="mx-auto max-w-2xl px-6 py-16 leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-[#1b2f4b] [&_p]:mt-3">
-      <h1 className="text-3xl font-bold text-[#1b2f4b]">Privacy policy</h1>
+    <article className="mx-auto max-w-2xl px-6 py-16 leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-ink [&_p]:mt-3">
+      <h1 className="font-slab text-4xl font-bold text-ink">Privacy policy</h1>
       <p>Last updated: December 15, 2026</p>
 
       <h2>Who we are</h2>

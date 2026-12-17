@@ -27,7 +27,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
   const last = rows.at(-1);
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Audit log</h1>
+      <h1 className="font-slab text-2xl font-bold">Audit log</h1>
       <p className="text-slate-600">Every step, change and login. Nothing here can be edited or removed in the app.</p>
       <nav className="flex flex-wrap gap-2 text-sm" aria-label="Type of record">
         {Object.entries(KINDS).map(([value, label]) => (
@@ -35,7 +35,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
             key={value}
             href={value ? `/staff/audit?kind=${value}` : "/staff/audit"}
             aria-current={kind === value ? "page" : undefined}
-            className={`rounded-full border px-3 py-1 ${kind === value ? "border-[#1b3f5f] bg-[#1b3f5f] text-white" : "border-slate-400"}`}
+            className={`rounded-full border px-3 py-1 ${kind === value ? "border-ink bg-ink text-white" : "border-slate-400"}`}
           >
             {label}
           </Link>
