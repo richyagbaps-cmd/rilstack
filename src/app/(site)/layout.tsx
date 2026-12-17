@@ -24,16 +24,17 @@ export default function SiteLayout({
               {COMPANY.name}
             </span>
           </Link>
-          <nav className="flex gap-6 text-sm font-medium" aria-label="Main">
-            <Link
-              href="/#services"
-              className="hidden hover:underline sm:block"
-            >
-              What we do
-            </Link>
-            <Link href="/#contact" className="hover:underline">
-              Contact
-            </Link>
+          <nav className="flex flex-wrap justify-end gap-x-5 gap-y-1 text-sm font-medium" aria-label="Main">
+            {[
+              ["/services", "What we do"],
+              ["/products", "Products"],
+              ["/about", "About us"],
+              ["/contact", "Contact"],
+            ].map(([href, label]) => (
+              <Link key={href} href={href} className="hover:underline">
+                {label}
+              </Link>
+            ))}
           </nav>
         </div>
       </header>

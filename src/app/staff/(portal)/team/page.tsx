@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { db } from "../../../../lib/db.ts";
 import { MIN_PASSWORD } from "../../../../lib/passwords.ts";
-import { ROLES, type Role } from "../../../../lib/rules.ts";
+import { ROLES, has, type Role } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
 import { addStaff, updateStaff } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
@@ -18,15 +18,18 @@ const OwnPassword = () => (
 
 export default async function Team() {
   const user = await requireUser();
-  if (user.role !== "director") redirect("/staff");
+  if (!has(user, "director")) redirect("/staff");
   const database = await db();
   const staff = await database.query(
-    `select id, name, email, role, active, totp_secret is not null as enrolled
+    `select id, name, email, role, extra_roles, active,
+            case when signer_until > now() then
+              ((signer_until at time zone 'Africa/Lagos')::date - 1)::text end as signs_until, totp_secret is not null as enrolled
      from ops.users order by active desc, name`,
   );
   const log = await database.query(
     `select l.id, l.event, l.ip, l.created_at, u.name from ops.security_log l
-     left join ops.users u on u.id = l.user_id order by l.id desc limit 50`,
+     left join ops.users u on u.id = l.user_id
+     where l.kind = 'security' order by l.id desc limit 50`,
   );
   return (
     <div className="max-w-3xl space-y-10">
@@ -36,14 +39,61 @@ export default async function Team() {
           {staff.map((s) => (
             <li key={s.id} className="py-3">
               <p>
-                <span className="font-semibold">{s.name}</span>, {ROLES[s.role as Role].toLowerCase()}
+                <span className="font-semibold">{s.name}</span>, {[s.role, ...s.extra_roles].map((r) => ROLES[r as Role].toLowerCase()).join(", ")}
                 {!s.active && <span className="text-red-800"> (access removed)</span>}
               </p>
-              <p className="text-sm text-slate-600">{s.email}, {s.enrolled ? "phone codes on" : "phone codes not set up yet"}</p>
+              <p className="text-sm text-slate-600">{s.email}, {s.enrolled ? "phone codes on" : "phone codes not set up yet"}
+                {s.signs_until && `, signs for the director until ${s.signs_until}`}</p>
               {s.id !== user.id && (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-sm underline">Manage</summary>
                   <div className="mt-4 space-y-6">
+                    <ActionForm
+                      key={`${s.role}-${s.extra_roles}`}
+                      action={updateStaff}
+                      hidden={{ user_id: s.id, action: "roles" }}
+                      submit="Save roles"
+                      tone="plain"
+                    >
+                      <label className="block text-sm font-medium">
+                        Main role
+                        <select className={field} name="role" defaultValue={s.role}>
+                          {Object.entries(ROLES).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <fieldset className="text-sm">
+                        <legend className="font-medium">Also works as</legend>
+                        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                          {Object.entries(ROLES).map(([value, label]) => (
+                            <label key={value} className="flex items-center gap-2">
+                              <input type="checkbox" name={`also_${value}`} defaultChecked={s.extra_roles.includes(value)} />
+                              {label}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <OwnPassword />
+                    </ActionForm>
+                    <ActionForm
+                      key={`signs-${s.signs_until}`}
+                      action={updateStaff}
+                      hidden={{ user_id: s.id, action: "stand_in" }}
+                      submit="Save stand-in"
+                      tone="plain"
+                    >
+                      <Text
+                        label="Signs for the director until"
+                        name="until"
+                        type="date"
+                        value={s.signs_until ?? ""}
+                        hint="For when you are away, at most 30 days. Clear the date to stop it. They cannot sign what they prepared."
+                      />
+                      <OwnPassword />
+                    </ActionForm>
                     <ActionForm
                       action={updateStaff}
                       hidden={{ user_id: s.id, action: "reset" }}

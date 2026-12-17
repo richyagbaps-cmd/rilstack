@@ -1,11 +1,15 @@
+import type { Choice } from "../../lib/catalog.ts";
 import type { Row } from "../../lib/db.ts";
 import {
   DOCS,
   GATES,
+  ROLES,
   canCancel,
+  covers,
+  has,
   naira,
+  rolesOf,
   today,
-  waitingOn,
   type DocStatus,
   type PricedItem,
   type RequestedItem,
@@ -13,7 +17,9 @@ import {
   type User,
 } from "../../lib/rules.ts";
 import { isTestMode } from "../../lib/test-mode.ts";
+import { isMine, nextFor } from "../../lib/workflow.ts";
 import { orderAction } from "./actions.ts";
+import { Changes } from "./document.tsx";
 import { ActionForm, ItemsEditor, field } from "./forms.tsx";
 
 export function Text({
@@ -108,7 +114,13 @@ export function OrderActions({
   docs,
   payments,
   docStatus,
+  refunded,
+  banks,
+  choices,
 }: {
+  refunded: number;
+  banks: Bank[];
+  choices: Choice[];
   user: User;
   order: Row;
   items: RequestedItem[];
@@ -117,31 +129,84 @@ export function OrderActions({
   docStatus: DocStatus | null;
 }) {
   const status = order.status as Status;
-  const waiting = waitingOn(status, docStatus, order.source, order.fulfilment);
-  const mine =
-    waiting?.role === user.role && (status !== "returned" || order.submitted_by === user.id);
+  const waiting = nextFor(order);
+  const mine = isMine(user, order);
+  // The director can step in for the marketing manager or warehouse, recorded as the director.
+  const standsIn = !mine && waiting && covers(user, waiting.role) && status !== "returned";
+  const held = payments.filter((p) => !p.voided_at).reduce((sum, p) => sum + Number(p.amount_kobo), 0);
+  const list = docs.findLast((d) => d.kind === "item_list" && d.status === "approved");
+  const owed = list ? (JSON.parse(list.content).total as number) - held : 0;
+  const accountant = has(user, "accountant");
   const form = (action: string, extra: Record<string, string> = {}) => ({
     action: orderAction,
     hidden: { order_id: order.id as string, action, ...extra },
   });
+  const step = <CurrentStep {...{ user, order, items, docs, payments, docStatus, status, form, banks, choices }} />;
 
   return (
     <>
-      {mine && (
+      {mine && waiting && (
         <section className="rounded-lg border-2 border-[#1b3f5f] p-5">
           <h2 className="mb-4 text-lg font-semibold">{waiting.task}</h2>
           <div className="space-y-6">
-            <CurrentStep {...{ order, items, docs, payments, docStatus, status, form }} />
+            {order.refund_request ? (
+              <RefundDecision {...{ order, held, form }} />
+            ) : order.refund_due ? (
+              <PayRefund {...{ left: held - refunded, banks, form }} />
+            ) : (
+              step
+            )}
           </div>
         </section>
       )}
-      {canCancel(user.role, status, !!order.payment_confirmed_at) && (
+      {!mine && waiting && (
+        <section className="rounded-lg border border-slate-300 p-5">
+          <button disabled className="rounded-md bg-slate-200 px-4 py-2 font-semibold text-slate-600">
+            {waiting.task}
+          </button>
+          <p className="mt-2 text-sm text-slate-600">
+            {docStatus === "in_review" && order.doc_author === user.id && user.signs
+              ? "You prepared this document, so the director has to decide on it."
+              : `Waiting on the ${ROLES[waiting.role].toLowerCase()}. Nothing is needed from you.`}
+          </p>
+          {standsIn && (
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm underline">
+                Do this step yourself for the {ROLES[waiting.role].toLowerCase()}
+              </summary>
+              <div className="mt-4 space-y-6">{step}</div>
+            </details>
+          )}
+        </section>
+      )}
+      <Amend {...{ user, order, items, docs, status, form, choices }} />
+      {accountant && !!order.payment_confirmed_at && status !== "cancelled" && owed > 0 && (
+        <details className="rounded-lg border border-slate-300 p-5">
+          <summary className="cursor-pointer font-medium">Record more payment ({naira(owed)} still owed)</summary>
+          <div className="mt-4">
+            <PaymentForm {...{ left: owed, banks, form }} />
+          </div>
+        </details>
+      )}
+      {accountant && !!order.payment_confirmed_at && status !== "cancelled" &&
+        payments.filter((p) => !p.voided_at && p.can_void).map((p) => <VoidPayment key={p.id} {...{ p, form }} />)}
+      {accountant && !order.refund_request && (status === "payment_confirmed" || status === "invoice_review") && (
+        <details className="rounded-lg border border-slate-300 p-5">
+          <summary className="cursor-pointer font-medium">Ask the director for a refund</summary>
+          <div className="mt-4">
+            <ActionForm {...form("request_refund")} submit="Send request" tone="plain">
+              <Area label="Reason" name="note" />
+            </ActionForm>
+          </div>
+        </details>
+      )}
+      {rolesOf(user).some((role) => canCancel(role, status, !!order.payment_confirmed_at)) && (
         <details className="rounded-lg border border-slate-300 p-5">
           <summary className="cursor-pointer font-medium">Cancel this order</summary>
           <div className="mt-4">
-            {payments.some((p) => !p.voided_at) && (
+            {held > 0 && (
               <p className="mb-4 text-sm text-slate-600">
-                Payments recorded on this order stay on record. Any refund has to be handled separately.
+                The customer has paid {naira(held)}. It goes to the accountant to refund.
               </p>
             )}
             <ActionForm {...form("cancel")} submit="Cancel order" tone="danger">
@@ -154,7 +219,110 @@ export function OrderActions({
   );
 }
 
+export type Bank = { code: string; name: string };
+
+/** A new version of something already approved or signed, sent back through its gate. */
+function Amend({
+  user,
+  order,
+  docs,
+  status,
+  form,
+  choices,
+}: {
+  user: User;
+  order: Row;
+  docs: Row[];
+  status: Status;
+  form: FormProps;
+  choices: Choice[];
+}) {
+  const able = {
+    items_approved: ["marketing_manager", "item_list", "amend_items"],
+    invoice_signed: ["accountant", "invoice", "amend_invoice"],
+    waybill_signed: ["warehouse", "waybill", "amend_waybill"],
+  } as const;
+  if (!Object.hasOwn(able, status)) return null;
+  const [role, kind, action] = able[status as keyof typeof able];
+  const doc = docs.findLast((d) => d.kind === kind);
+  if (!doc || !covers(user, role)) return null;
+  const content = JSON.parse(doc.content);
+  const name = DOCS[kind].toLowerCase();
+  return (
+    <details className="rounded-lg border border-slate-300 p-5">
+      <summary className="cursor-pointer font-medium">Request a change to the {name}</summary>
+      <div className="mt-4">
+        <ActionForm {...form(action)} submit="Send new version to director" tone="plain">
+          <p className="text-sm text-slate-600">
+            The current version stays on record. The order waits until the director decides on the new one.
+          </p>
+          <Area label="Reason for the change" name="note" />
+          {kind === "item_list" && <ItemsEditor priced choices={choices} initial={editable(content.items)} />}
+          {kind === "invoice" && <InvoiceFields order={order} content={content} />}
+          {kind === "waybill" && <WaybillFields order={order} content={content} />}
+        </ActionForm>
+      </div>
+    </details>
+  );
+}
+
+const editable = (items: PricedItem[]) =>
+  items.map((i) => ({
+    product: i.product,
+    quantity: i.quantity,
+    unit: i.unit,
+    price: (i.unit_price / 100).toFixed(2),
+  }));
+
+function RefundDecision({ order, held, form }: { order: Row; held: number; form: FormProps }) {
+  return (
+    <>
+      <p>
+        The accountant asks to cancel this order and refund {naira(held)}: {order.refund_request}
+      </p>
+      <ActionForm {...form("cancel")} submit="Approve: cancel and refund" tone="danger">
+        <Area label="Note" name="note" />
+      </ActionForm>
+      <ActionForm {...form("decline_refund")} submit="Decline: carry on with the order" tone="plain">
+        <Area label="Reason" name="note" />
+      </ActionForm>
+    </>
+  );
+}
+
+export function BankSelect({ banks, label = "Bank or cash account", empty }: { banks: Bank[]; label?: string; empty?: string }) {
+  return (
+    <label className="block text-sm font-medium">
+      {label}
+      <select className={field} name="account" defaultValue="">
+        <option value="" disabled={!empty}>
+          {empty ?? "Choose"}
+        </option>
+        {banks.map((b) => (
+          <option key={b.code} value={b.code}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function PayRefund({ left, banks, form }: { left: number; banks: Bank[]; form: FormProps }) {
+  return (
+    <ActionForm key={left} {...form("pay_refund")} submit="Refund has been paid">
+      <p className="text-sm text-slate-600">Pay the customer first, then record it here.</p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Text label="Amount (₦)" name="amount" value={(left / 100).toFixed(2)} />
+        <BankSelect banks={banks} label="Paid from" />
+        <Text label="Reference (optional)" name="reference" />
+      </div>
+    </ActionForm>
+  );
+}
+
 function CurrentStep({
+  user,
   order,
   items,
   docs,
@@ -162,7 +330,12 @@ function CurrentStep({
   docStatus,
   status,
   form,
+  banks,
+  choices,
 }: {
+  user: User;
+  banks: Bank[];
+  choices: Choice[];
   order: Row;
   items: RequestedItem[];
   docs: Row[];
@@ -179,7 +352,11 @@ function CurrentStep({
     const doc = docs.filter((d) => d.kind === gate.kind).at(-1);
     if (!doc) return null;
     const name = DOCS[gate.kind].toLowerCase();
-    if (docStatus === "in_review") return <Review {...{ doc, name, form }} />;
+    if (docStatus === "in_review") {
+      return has(user, "director") || user.signs ? (
+        <Review {...{ doc, name, form, before: docs.filter((d) => d.kind === doc.kind).at(-2) }} />
+      ) : null;
+    }
 
     const content = JSON.parse(doc.content);
     const queried = docStatus === "queried";
@@ -193,15 +370,7 @@ function CurrentStep({
         )}
         <Area label={queried ? "Your answer" : "What you corrected (optional)"} name="note" />
         {gate.kind === "item_list" && (
-          <ItemsEditor
-            priced
-            initial={(content.items as PricedItem[]).map((i) => ({
-              product: i.product,
-              quantity: i.quantity,
-              unit: i.unit,
-              price: (i.unit_price / 100).toFixed(2),
-            }))}
-          />
+          <ItemsEditor priced choices={choices} initial={editable(content.items)} />
         )}
         {gate.kind === "invoice" && <InvoiceFields order={order} content={content} />}
         {gate.kind === "waybill" && <WaybillFields order={order} content={content} />}
@@ -213,11 +382,14 @@ function CurrentStep({
     case "submitted":
       return (
         <>
-          <ActionForm {...form("accept")} submit="Accept order">
-            <p className="text-sm text-slate-600">
-              Correct anything that is wrong before accepting. You set the items and prices in the next step.
-            </p>
-            <CustomerFields order={order} />
+          <ActionForm {...form("accept_items")} submit="Accept and send item list to director">
+            <div className="grid gap-8 lg:grid-cols-2">
+              <div className="space-y-4">
+                <p className="text-sm text-slate-600">What was submitted. Correct anything that is wrong.</p>
+                <CustomerFields order={order} />
+              </div>
+              <ItemsEditor priced choices={choices} initial={items} />
+            </div>
           </ActionForm>
           <details>
             <summary className="cursor-pointer font-medium">Return it instead</summary>
@@ -233,17 +405,17 @@ function CurrentStep({
       return (
         <ActionForm {...form("resubmit")} submit="Resubmit order">
           <CustomerFields order={order} />
-          <ItemsEditor initial={items} />
+          <ItemsEditor initial={items} choices={choices} />
         </ActionForm>
       );
     case "accepted":
       return (
         <ActionForm {...form("submit_items")} submit="Send to director">
-          <ItemsEditor priced initial={items} />
+          <ItemsEditor priced initial={items} choices={choices} />
         </ActionForm>
       );
     case "items_approved":
-      return <Payment {...{ docs, payments, form }} />;
+      return <Payment {...{ docs, payments, form, banks }} />;
     case "payment_confirmed":
       return (
         <ActionForm {...form("submit_invoice")} submit="Generate invoice and send to director">
@@ -291,13 +463,14 @@ function CurrentStep({
 
 type FormProps = Parameters<typeof CurrentStep>[0]["form"];
 
-function Review({ doc, name, form }: { doc: Row; name: string; form: FormProps }) {
+function Review({ doc, name, form, before }: { doc: Row; name: string; form: FormProps; before?: Row }) {
   const on = { document_id: doc.id as string, hash: doc.hash as string };
   return (
     <>
       <p className="text-sm text-slate-600">
         You are deciding on {doc.number}, version {doc.version}, shown below.
       </p>
+      {before && <Changes before={before} after={doc} />}
       {doc.kind === "item_list" ? (
         <ActionForm {...form("approve", on)} submit="Approve item list" />
       ) : (
@@ -331,8 +504,45 @@ function Review({ doc, name, form }: { doc: Row; name: string; form: FormProps }
   );
 }
 
-function Payment({ docs, payments, form }: { docs: Row[]; payments: Row[]; form: FormProps }) {
-  const list = docs.find((d) => d.kind === "item_list" && d.status === "approved");
+function VoidPayment({ p, form }: { p: Row; form: FormProps }) {
+  return (
+    <details>
+      <summary className="cursor-pointer text-sm">
+        Void {naira(Number(p.amount_kobo))} by {p.method}
+        {p.reference && `, ref ${p.reference}`}
+      </summary>
+      <div className="mt-4">
+        <ActionForm {...form("void_payment", { payment_id: p.id })} submit="Void this entry" tone="danger">
+          <Area label="Reason" name="note" />
+        </ActionForm>
+      </div>
+    </details>
+  );
+}
+
+function PaymentForm({ left, banks, form }: { left: number; banks: Bank[]; form: FormProps }) {
+  return (
+    <ActionForm key={left} {...form("record_payment")} submit="Record payment">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Text label="Amount (₦)" name="amount" value={left > 0 ? (left / 100).toFixed(2) : ""} />
+        <label className="block text-sm font-medium">
+          Method
+          <select className={field} name="method" defaultValue="transfer">
+            <option value="transfer">Transfer</option>
+            <option value="pos">POS</option>
+            <option value="cash">Cash</option>
+          </select>
+        </label>
+        <Text label="Reference number" name="reference" hint="Optional for cash." />
+        <Text label="Date paid" name="paid_on" type="date" value={today()} />
+        <BankSelect banks={banks} label="Paid into" empty="Usual account for this method" />
+      </div>
+    </ActionForm>
+  );
+}
+
+function Payment({ docs, payments, form, banks }: { docs: Row[]; payments: Row[]; form: FormProps; banks: Bank[] }) {
+  const list = docs.findLast((d) => d.kind === "item_list" && d.status === "approved");
   const total = list ? (JSON.parse(list.content).total as number) : 0;
   const valid = payments.filter((p) => !p.voided_at);
   const paid = valid.reduce((sum, p) => sum + Number(p.amount_kobo), 0);
@@ -352,40 +562,24 @@ function Payment({ docs, payments, form }: { docs: Row[]; payments: Row[]; form:
         ))}
       </dl>
       {left === 0 && <ActionForm {...form("confirm_payment")} submit="Confirm payment" />}
-      {left < 0 && (
-        <p className="text-sm text-red-800">
-          More has been recorded than was approved. Void the wrong entry before confirming.
-        </p>
-      )}
-      {left > 0 && (
-        <ActionForm key={valid.length} {...form("record_payment")} submit="Record payment">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Text label="Amount (₦)" name="amount" value={(left / 100).toFixed(2)} />
-            <label className="block text-sm font-medium">
-              Method
-              <select className={field} name="method" defaultValue="transfer">
-                <option value="transfer">Transfer</option>
-                <option value="pos">POS</option>
-                <option value="cash">Cash</option>
-              </select>
-            </label>
-            <Text label="Reference number" name="reference" hint="Optional for cash." />
-            <Text label="Date paid" name="paid_on" type="date" value={today()} />
-          </div>
-        </ActionForm>
-      )}
-      {valid.map((p) => (
-        <details key={p.id}>
-          <summary className="cursor-pointer text-sm">
-            Void {naira(Number(p.amount_kobo))} by {p.method}
-            {p.reference && `, ref ${p.reference}`}
-          </summary>
+      {left !== 0 && paid > 0 && (
+        <details>
+          <summary className="cursor-pointer font-medium">Go ahead with a different amount</summary>
           <div className="mt-4">
-            <ActionForm {...form("void_payment", { payment_id: p.id })} submit="Void this entry" tone="danger">
-              <Area label="Reason" name="note" />
+            <ActionForm {...form("confirm_payment")} submit={`Confirm ${naira(paid)} instead of ${naira(total)}`} tone="plain">
+              <p className="text-sm text-slate-600">
+                {left > 0
+                  ? "The rest stays owed by the customer, and you can record it later."
+                  : "The extra stays on the books as money held for the customer."}
+              </p>
+              <Area label="Why the amount is different" name="note" />
             </ActionForm>
           </div>
         </details>
+      )}
+      {left > 0 && <PaymentForm {...{ left, banks, form }} />}
+      {valid.map((p) => (
+        <VoidPayment key={p.id} {...{ p, form }} />
       ))}
     </>
   );

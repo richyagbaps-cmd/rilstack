@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, startTransition, type ReactNode } from "react";
+import { useActionState, useId, useState, startTransition, type ReactNode } from "react";
+import type { Choice } from "../../lib/catalog.ts";
 import { lineTotal, naira, parseNaira, parseQuantity } from "../../lib/rules.ts";
 import type { Result } from "./actions.ts";
 
@@ -66,7 +67,9 @@ type Line = { key: number; product: string; quantity: string; unit: string; pric
 export function ItemsEditor({
   initial,
   priced = false,
+  choices = [],
 }: {
+  choices?: Choice[];
   initial: { product: string; quantity: string; unit: string; price?: string }[];
   priced?: boolean;
 }) {
@@ -77,8 +80,14 @@ export function ItemsEditor({
       key,
     })),
   );
-  const change = (key: number, name: keyof Line, value: string) =>
-    setLines((all) => all.map((l) => (l.key === key ? { ...l, [name]: value } : l)));
+  const listId = useId();
+  const change = (key: number, name: keyof Line, value: string) => {
+    // Picking a known product fills in its unit.
+    const known = name === "product" && choices.find((c) => c.name === value);
+    setLines((all) =>
+      all.map((l) => (l.key === key ? { ...l, [name]: value, ...(known && { unit: known.unit }) } : l)),
+    );
+  };
   const totals = lines.map((l) => {
     const quantity = parseQuantity(l.quantity);
     const price = parseNaira(l.price);
@@ -88,6 +97,13 @@ export function ItemsEditor({
   return (
     <fieldset>
       <legend className="font-medium">Items</legend>
+      <datalist id={listId}>
+        {choices.map((c) => (
+          <option key={c.name} value={c.name}>
+            {c.stock}
+          </option>
+        ))}
+      </datalist>
       <input
         type="hidden"
         name="items"
@@ -97,14 +113,20 @@ export function ItemsEditor({
       />
       <ul className="mt-2 space-y-4">
         {lines.map((line, i) => (
-          <li key={line.key} className="flex flex-wrap items-end gap-3 border-b border-slate-200 pb-4">
+          <li key={line.key} className="flex flex-wrap items-start gap-3 border-b border-slate-200 pb-4">
             <label className="min-w-48 flex-[3] text-sm">
               Product
               <input
                 className={field}
+                list={listId}
                 value={line.product}
                 onChange={(e) => change(line.key, "product", e.target.value)}
               />
+              {choices.some((c) => c.name === line.product && c.stock !== "In stock") && (
+                <span className="mt-1 block font-medium text-amber-900">
+                  {choices.find((c) => c.name === line.product)!.stock}
+                </span>
+              )}
             </label>
             <label className="w-24 flex-1 text-sm">
               Quantity
@@ -126,7 +148,7 @@ export function ItemsEditor({
             </label>
             {priced && (
               <label className="w-32 flex-1 text-sm">
-                Unit price (₦)
+                Price (₦)
                 <input
                   className={field}
                   inputMode="decimal"
@@ -136,12 +158,12 @@ export function ItemsEditor({
               </label>
             )}
             {priced && (
-              <p className="w-32 pb-2 text-right text-sm tabular-nums">{naira(totals[i])}</p>
+              <p className="w-32 pt-8 text-right text-sm tabular-nums">{naira(totals[i])}</p>
             )}
             {lines.length > 1 && (
               <button
                 type="button"
-                className="pb-2 text-sm underline"
+                className="pt-8 text-sm underline"
                 aria-label={`Remove ${line.product || `item ${i + 1}`}`}
                 onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}
               >
@@ -169,6 +191,57 @@ export function ItemsEditor({
             Total {naira(totals.reduce((a, b) => a + b, 0))}
           </p>
         )}
+      </div>
+    </fieldset>
+  );
+}
+
+/** The lines of a manual journal entry, with running totals. */
+export function JournalLines({ accounts }: { accounts: { code: string; name: string }[] }) {
+  const blank = { account: "", debit: "", credit: "" };
+  const [lines, setLines] = useState([blank, blank]);
+  const sum = (side: "debit" | "credit") => lines.reduce((t, l) => t + (parseNaira(l[side]) ?? 0), 0);
+  const set = (i: number, change: Partial<typeof blank>) =>
+    setLines((all) => all.map((l, j) => (i === j ? { ...l, ...change } : l)));
+  const gap = sum("debit") - sum("credit");
+  return (
+    <fieldset className="space-y-3">
+      <legend className="font-medium">Lines</legend>
+      <input type="hidden" name="lines" value={JSON.stringify(lines)} />
+      {lines.map((line, i) => (
+        <div key={i} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+          <label className="text-sm">
+            Account
+            <select className={field} value={line.account} onChange={(e) => set(i, { account: e.target.value })}>
+              <option value="">Choose</option>
+              {accounts.map((a) => (
+                <option key={a.code} value={a.code}>
+                  {a.code} {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(["debit", "credit"] as const).map((side) => (
+            <label key={side} className="text-sm capitalize">
+              {side}
+              <input
+                className={field}
+                inputMode="decimal"
+                value={line[side]}
+                onChange={(e) => set(i, { [side]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+      ))}
+      <div className="flex flex-wrap justify-between gap-3 text-sm">
+        <button type="button" className="underline" onClick={() => setLines((all) => [...all, blank])}>
+          Add a line
+        </button>
+        <p className="tabular-nums">
+          Debits {naira(sum("debit"))}, credits {naira(sum("credit"))}
+          {gap !== 0 && <span className="ml-2 font-semibold text-red-800">out by {naira(Math.abs(gap))}</span>}
+        </p>
       </div>
     </fieldset>
   );

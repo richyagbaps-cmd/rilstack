@@ -1,12 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { saveProduct, saveSite } from "../../lib/catalog.ts";
 import { db } from "../../lib/db.ts";
+import { finance } from "../../lib/finance.ts";
 import { checkCode, enrol } from "../../lib/codes.ts";
 import { countFailure, isThrottled, record } from "../../lib/guard.ts";
 import { checkPassword, hashPassword, passwordProblem } from "../../lib/passwords.ts";
-import { ROLES, type Role } from "../../lib/rules.ts";
+import { ROLES, has, today, type Role } from "../../lib/rules.ts";
 import {
   endSession,
   requirePending,
@@ -114,11 +117,54 @@ export async function placeOrder(_: Result, form: FormData): Promise<Result> {
 export async function orderAction(_: Result, form: FormData): Promise<Result> {
   const user = await requireUser();
   const input = read(form);
+  const from = {
+    ip: await visitorIp(),
+    agent: ((await headers()).get("user-agent") ?? "").slice(0, 300),
+  };
   const result = await attempt(async () =>
-    act(await db(), user, input.order_id ?? "", input.action ?? "", input),
+    act(await db(), user, input.order_id ?? "", input.action ?? "", input, from),
   );
   revalidatePath("/staff", "layout");
   return result;
+}
+
+/** Everything done to the books. The audit line is saved together with the change. */
+export async function bookAction(_: Result, form: FormData): Promise<Result> {
+  const user = await requireUser();
+  const input = read(form);
+  const ip = await visitorIp();
+  let done = "";
+  const result = await attempt(async () => {
+    const database = await db();
+    done = await finance(database, user, input.action ?? "", input, (query, event) =>
+      record({ ...database, query }, event, ip, user.id, "change"),
+    );
+  });
+  revalidatePath("/staff", "layout");
+  return result ?? { done: `${done}.` };
+}
+
+export async function productAction(_: Result, form: FormData): Promise<Result> {
+  const user = await requireUser();
+  const result = await attempt(async () => {
+    const database = await db();
+    const event = await saveProduct(database, user, read(form));
+    await record(database, event, await visitorIp(), user.id, "change");
+  });
+  revalidatePath("/staff/products");
+  revalidatePath("/products");
+  return result ?? { done: "Saved." };
+}
+
+export async function siteAction(_: Result, form: FormData): Promise<Result> {
+  const user = await requireUser();
+  const result = await attempt(async () => {
+    const database = await db();
+    const event = await saveSite(database, user, read(form));
+    await record(database, event, await visitorIp(), user.id, "change");
+  });
+  revalidatePath("/", "layout");
+  return result ?? { done: "Saved. The website now shows this." };
 }
 
 function newPassword(value = "", about: string[] = []) {
@@ -132,7 +178,7 @@ function newPassword(value = "", about: string[] = []) {
 async function requireDirector(input: Input) {
   if (isTestMode()) throw new Refused("Staff accounts cannot be changed in the test version.");
   const user = await requireUser();
-  if (user.role !== "director") throw new Refused("Only the director can manage staff.");
+  if (!has(user, "director")) throw new Refused("Only the director can manage staff.");
   const check = await checkPassword(await db(), user.email, input.own_password ?? "");
   if (!check.ok) {
     throw new Refused(check.error.startsWith("Wrong") ? "Your own password is wrong." : check.error);
@@ -188,6 +234,30 @@ export async function updateStaff(_: Result, form: FormData): Promise<Result> {
         "update ops.users set totp_secret = null, recovery_hashes = '{}' where id::text = $1",
         [input.user_id],
       );
+    } else if (input.action === "roles") {
+      const role = input.role ?? "";
+      if (!Object.hasOwn(ROLES, role)) throw new Refused("Choose a role.");
+      const extra = Object.keys(ROLES).filter((r) => r !== role && input[`also_${r}`] === "on");
+      const names = [role, ...extra].map((r) => ROLES[r as Role].toLowerCase()).join(", ");
+      did = `Set the roles of ${person.name} to ${names}.`;
+      await database.query("update ops.users set role = $2, extra_roles = $3 where id::text = $1", [
+        input.user_id,
+        role,
+        extra,
+      ]);
+    } else if (input.action === "stand_in") {
+      const until = input.until ?? "";
+      if (until && (until < today() || Date.parse(until) > Date.now() + 31 * 86_400_000)) {
+        throw new Refused("Choose a last day within the next 30 days.");
+      }
+      did = until
+        ? `Let ${person.name} sign for the director until the end of ${until}.`
+        : `Stopped ${person.name} signing for the director.`;
+      await database.query(
+        `update ops.users set signer_until = ($2::date + 1)::timestamp at time zone 'Africa/Lagos'
+         where id::text = $1`,
+        [input.user_id, until || null],
+      );
     } else {
       did = `${input.action === "activate" ? "Restored" : "Removed"} access for ${person.name}.`;
       await database.query("update ops.users set active = $2 where id::text = $1", [
@@ -195,7 +265,10 @@ export async function updateStaff(_: Result, form: FormData): Promise<Result> {
         input.action === "activate",
       ]);
     }
-    await database.query("delete from ops.sessions where user_id::text = $1", [input.user_id]);
+    // Roles are read on every request; only these changes must end open sessions.
+    if (input.action !== "roles" && input.action !== "stand_in") {
+      await database.query("delete from ops.sessions where user_id::text = $1", [input.user_id]);
+    }
     await record(database, did, await visitorIp(), director.id);
   });
   revalidatePath("/staff/team");

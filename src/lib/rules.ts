@@ -8,7 +8,31 @@ export const ROLES = {
   warehouse: "Warehouse",
 } as const;
 export type Role = keyof typeof ROLES;
-export type User = { id: string; name: string; email: string; role: Role };
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  extra_roles?: Role[];
+  /** A temporary stand-in for the director at the three gates, and nothing else. */
+  signs?: boolean;
+};
+export const rolesOf = (user: User): Role[] => [...new Set([user.role, ...(user.extra_roles ?? [])])];
+export const has = (user: User, ...roles: Role[]) => rolesOf(user).some((role) => roles.includes(role));
+/** The director may also do the marketing manager's and warehouse's steps, never the accountant's. */
+export const covers = (user: User, role: Role) =>
+  has(user, role) ||
+  (has(user, "director") && (role === "marketing_manager" || role === "warehouse"));
+export const seesPrices = (user: User) =>
+  has(user, "marketing_manager", "accountant", "director") || !!user.signs;
+
+/** Where an order came from, and who corrects it if it is returned. */
+export const SOURCES: Record<string, Role> = {
+  field_marketer: "field_marketer",
+  officer: "marketing_officer",
+  manager: "marketing_manager",
+  director: "director",
+};
 
 export const STATUSES = {
   submitted: "Submitted",
@@ -58,7 +82,10 @@ export function waitingOn(
   docStatus: DocStatus | null,
   source: string,
   fulfilment: string,
+  refund: { requested?: boolean; due?: boolean } = {},
 ): { role: Role; task: string } | null {
+  if (refund.requested) return { role: "director", task: "Decide on the refund request" };
+  if (refund.due) return { role: "accountant", task: "Pay the refund" };
   const gate = GATES[status];
   if (gate) {
     const name = DOCS[gate.kind].toLowerCase();
@@ -73,10 +100,10 @@ export function waitingOn(
   }
   switch (status) {
     case "submitted":
-      return { role: "marketing_manager", task: "Accept or return the order" };
+      return { role: "marketing_manager", task: "Accept and price, or return" };
     case "returned":
       return {
-        role: source === "officer" ? "marketing_officer" : "field_marketer",
+        role: SOURCES[source] ?? "field_marketer",
         task: "Correct and resubmit",
       };
     case "accepted":

@@ -21,9 +21,16 @@ export async function countFailure(database: Database, ip: string) {
 }
 
 /** Adds to the record of logins and account changes that the director sees. */
-export const record = (database: Database, event: string, ip: string, userId?: string) =>
-  database.query("insert into ops.security_log (user_id, event, ip) values ($1,$2,$3)", [
+export const record = (
+  database: Database,
+  event: string,
+  ip: string,
+  userId?: string,
+  kind: "security" | "change" | "read" = "security",
+) =>
+  database.query("insert into ops.security_log (user_id, event, ip, kind) values ($1,$2,$3,$4)", [
     userId ?? null,
     event,
     ip,
+    kind,
   ]);

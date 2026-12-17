@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test tests/workflow.test.ts tests/security.test.ts",
+    "test": "node --test tests/workflow.test.ts tests/security.test.ts tests/finance.test.ts",
     "staff": "node scripts/staff.ts"
   },
   "dependencies": {

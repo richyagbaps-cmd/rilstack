@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { openLocal, type Database } from "../src/lib/db.ts";
 import { hashPassword } from "../src/lib/passwords.ts";
-import { ROLES, lineTotal, parseNaira, parseQuantity, type Role, type User } from "../src/lib/rules.ts";
+import { ROLES, covers, lineTotal, parseNaira, parseQuantity, type Role, type User } from "../src/lib/rules.ts";
 import { Refused, act, createOrder, getOrder, listOrders, type Input } from "../src/lib/workflow.ts";
 
 let database: Database;
@@ -124,7 +124,7 @@ test("at every stage, only the right role can do only the right action", async (
       const owner = allowed[0]?.role;
       const input = { ...everything, ...(from.endsWith("_review") ? await review(id) : {}) };
       for (const role of roles) {
-        if (valid && role === owner) continue;
+        if (valid && covers(people[role], owner)) continue;
         await assert.rejects(run(role, id, action, input), Refused, `${role} ${action} at ${from}`);
       }
     }
@@ -133,7 +133,7 @@ test("at every stage, only the right role can do only the right action", async (
 });
 
 test("a returned order goes back to the person who sent it, and only them", async () => {
-  await no(createOrder(database, people.accountant, DELIVERY), /Only field marketers/);
+  await no(createOrder(database, people.accountant, DELIVERY), /cannot submit orders/);
   const id = await createOrder(database, people.marketing_officer, DELIVERY);
   await no(run("marketing_manager", id, "return"), /reason/);
   await run("marketing_manager", id, "return", { note: "No phone" });

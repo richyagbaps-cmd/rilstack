@@ -1,15 +1,23 @@
 import { createHash } from "node:crypto";
 import type { Database, Query, Row } from "./db.ts";
+import { Refused, isDate, optional, refuse, text, type Input } from "./input.ts";
+import { bankAccount, entryDate, nextNumber, post, reverse, vatWithin } from "./ledger.ts";
 import { checkPassword } from "./passwords.ts";
 import {
   DOCS,
   GATES,
+  SOURCES,
   canCancel,
+  covers,
+  has,
   lineTotal,
   naira,
   parseNaira,
   parseQuantity,
+  rolesOf,
+  seesPrices,
   today,
+  waitingOn,
   type DocKind,
   type DocStatus,
   type PricedItem,
@@ -19,24 +27,11 @@ import {
   type User,
 } from "./rules.ts";
 
-/** A refusal the person can read and act on. Anything else is a bug. */
-export class Refused extends Error {}
-function refuse(message: string): never {
-  throw new Refused(message);
-}
-
-export type Input = Record<string, string>;
+export { Refused, type Input };
+/** Where a request came from, kept with signatures and history. */
+export type From = { ip: string; agent: string };
 
 // ---------- reading input ----------
-
-function text(input: Input, key: string, label: string, max = 300) {
-  const value = (input[key] ?? "").trim();
-  if (!value) refuse(`${label} is required.`);
-  if (value.length > max) refuse(`${label} is too long.`);
-  return value;
-}
-const optional = (input: Input, key: string, max = 1000) =>
-  (input[key] ?? "").trim().slice(0, max);
 
 function rows(input: Input): Input[] {
   let parsed: unknown;
@@ -118,15 +113,6 @@ export const documentHash = (
     .update([kind, number, version, content].join("\n"))
     .digest("hex");
 
-async function nextNumber(q: Query, prefix: string) {
-  const [row] = await q(
-    `insert into ops.counters as c (name, value) values ($1, 1)
-     on conflict (name) do update set value = c.value + 1 returning value`,
-    [prefix],
-  );
-  return `${prefix}-${String(row.value).padStart(5, "0")}`;
-}
-
 /** The only way an order changes state: the event and the state move together. */
 async function log(
   q: Query,
@@ -139,17 +125,21 @@ async function log(
 ) {
   await q(
     `insert into ops.events (order_id, action, actor_id, actor_name, actor_role, from_status, to_status,
-       note, document_id, doc_kind, doc_version, doc_hash)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+       note, document_id, doc_kind, doc_version, doc_hash, ip)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
     [
       order.id, action, user.id, user.name, user.role, order.status, to, note,
       doc?.id ?? null, doc?.kind ?? null, doc?.version ?? null, doc?.hash ?? null,
+      order.from_ip ?? "",
     ],
   );
-  await q("update ops.orders set status = $2, waiting_since = now() where id = $1", [
-    order.id,
-    to,
-  ]);
+  // Recording money does not restart the clock for whoever the order is waiting on.
+  const restart = order.status !== to || !/^payment_/.test(action);
+  await q(
+    "update ops.orders set status = $2, waiting_since = case when $3 then now() else waiting_since end where id = $1",
+    [order.id, to, restart],
+  );
+  order.status = to;
 }
 
 const latest = async (q: Query, orderId: string, kind: DocKind): Promise<Row | undefined> =>
@@ -166,13 +156,13 @@ async function newVersion(
   orderId: string,
   kind: DocKind,
   content: object,
+  amending = false,
 ) {
   const previous = await latest(q, orderId, kind);
-  if (previous?.status === "signed" || previous?.status === "approved") {
-    refuse(`The ${DOCS[kind].toLowerCase()} is already final.`);
-  }
-  // A rejected version stays marked as rejected; a queried one is replaced.
-  if (previous && previous.status !== "rejected") {
+  const final = previous?.status === "signed" || previous?.status === "approved";
+  if (final && !amending) refuse(`The ${DOCS[kind].toLowerCase()} is already final.`);
+  // Final and rejected versions keep their mark; a queried one is replaced.
+  if (previous && !final && previous.status !== "rejected") {
     await q("update ops.documents set status = 'superseded' where id = $1", [previous.id]);
   }
   const prefix = { item_list: "LST", invoice: "INV", waybill: "WBL" }[kind];
@@ -207,6 +197,7 @@ async function invoiceContent(q: Query, order: Row, input: Input) {
     notes: optional(input, "notes"),
     items: approved.items,
     total: approved.total,
+    ...(await vatWithin(q, approved.total)),
   };
 }
 
@@ -250,12 +241,10 @@ export async function createOrder(
   user: User,
   input: Input,
 ): Promise<string> {
-  if (user.role !== "field_marketer" && user.role !== "marketing_officer") {
-    refuse("Only field marketers and marketing officers can submit orders.");
-  }
+  const source = Object.keys(SOURCES).find((key) => has(user, SOURCES[key]));
+  if (!source) return refuse("Your role cannot submit orders.");
   const d = details(input);
   const items = requestedItems(input);
-  const source = user.role === "field_marketer" ? "field_marketer" : "officer";
   return database.tx(async (q) => {
     const [order] = await q(
       `insert into ops.orders (number, source, submitted_by, customer_name, customer_phone,
@@ -266,14 +255,14 @@ export async function createOrder(
         d.fulfilment, d.address, d.notes, JSON.stringify(items),
       ],
     );
-    await log(q, user, { id: order.id, status: null }, "submitted", "submitted");
+    await log(q, { ...user, role: SOURCES[source] }, { id: order.id, status: null }, "submitted", "submitted");
     return order.id as string;
   });
 }
 
 // ---------- everything that happens to an order afterwards ----------
 
-type Context = { q: Query; user: User; order: Row; input: Input };
+type Context = { q: Query; user: User; order: Row; input: Input; from: From };
 type Step = { role: Role; from: Status[]; run: (c: Context) => Promise<void> };
 
 /** Saves corrected customer details and describes what changed, for the history. */
@@ -339,6 +328,69 @@ const reviseDocument = (role: Role, status: Status): Step => ({
   },
 });
 
+/** A final document is never edited: a new version goes back through its gate. */
+const amendDocument = (role: Role, from: Status, kind: DocKind, gate: Status): Step => ({
+  role,
+  from: [from],
+  run: async (c) => {
+    const note = text(c.input, "note", "A reason for the change", 2000);
+    const doc = await newVersion(c.q, c.user, c.order.id, kind, await contentFor(kind, c), true);
+    await log(c.q, c.user, c.order, `${kind}_amended`, gate, note, doc);
+  },
+});
+
+/** The money for an order enters the ledger when it is confirmed, never before. */
+async function postPayment(c: Context, payment: Row, credit: string) {
+  const amount = Number(payment.amount_kobo);
+  const entry = await post(c.q, c.user, {
+    date: await entryDate(c.q, payment.paid),
+    memo: `Payment for ${c.order.number}, ${c.order.customer_name}`,
+    source_type: "payment",
+    source_id: c.order.id,
+    lines: [
+      { account: payment.account ?? (payment.method === "cash" ? "1000" : "1010"), debit: amount },
+      { account: credit, credit: amount },
+    ],
+  });
+  await c.q("update ops.payments set entry_id = $2 where id = $1", [payment.id, entry]);
+}
+
+async function postUnposted(c: Context) {
+  const waiting = await c.q(
+    `select *, paid_on::text as paid from ops.payments
+     where order_id = $1 and voided_at is null and entry_id is null order by created_at`,
+    [c.order.id],
+  );
+  for (const payment of waiting) await postPayment(c, payment, "2100");
+}
+
+const PAYABLE: Status[] = [
+  "items_approved", "payment_confirmed", "invoice_review", "invoice_signed", "invoice_recorded",
+  "goods_loaded", "waybill_review", "waybill_signed", "dispatched", "picked_up", "completed",
+];
+
+/** Cost of the goods that left, for every product whose cost is known. */
+async function postGoods(c: Context) {
+  const { items } = await approvedItems(c.q, c.order.id);
+  let cost = 0;
+  const unknown: string[] = [];
+  for (const item of items) {
+    const [product] = await c.q(
+      "select cost_kobo from ops.products where lower(name) = lower($1) and lower(unit) = lower($2)",
+      [item.product, item.unit],
+    );
+    if (product?.cost_kobo) cost += lineTotal(parseQuantity(item.quantity)!, Number(product.cost_kobo));
+    else unknown.push(item.product);
+  }
+  await post(c.q, c.user, {
+    date: await entryDate(c.q),
+    memo: `Goods for ${c.order.number}${unknown.length ? `. No cost set for: ${unknown.join(", ")}` : ""}`,
+    source_type: "goods",
+    source_id: c.order.id,
+    lines: [{ account: "5000", debit: cost }, { account: "1200", credit: cost }],
+  });
+}
+
 const sendBack = (to: "queried" | "rejected", label: string): Step => ({
   role: "director",
   from: ["item_list_review", "invoice_review", "waybill_review"],
@@ -363,6 +415,19 @@ const STEPS: Record<string, Step> = {
     run: (c) =>
       log(c.q, c.user, c.order, "returned", "returned", text(c.input, "note", "A reason", 2000)),
   },
+  accept_items: {
+    role: "marketing_manager",
+    from: ["submitted"],
+    run: async (c) => {
+      const content = await contentFor("item_list", c);
+      await log(c.q, c.user, c.order, "accepted", "accepted", await updateDetails(c));
+      const doc = await newVersion(c.q, c.user, c.order.id, "item_list", content);
+      await log(c.q, c.user, c.order, "item_list_submitted", "item_list_review", "", doc);
+    },
+  },
+  amend_items: amendDocument("marketing_manager", "items_approved", "item_list", "item_list_review"),
+  amend_invoice: amendDocument("accountant", "invoice_signed", "invoice", "invoice_review"),
+  amend_waybill: amendDocument("warehouse", "waybill_signed", "waybill", "waybill_review"),
   submit_items: submitDocument("marketing_manager", "accepted", "item_list", "item_list_review"),
   revise_items: reviseDocument("marketing_manager", "item_list_review"),
 
@@ -385,9 +450,12 @@ const STEPS: Record<string, Step> = {
       const doc = await reviewed(c);
       await c.q("update ops.documents set status = 'signed' where id = $1", [doc.id]);
       await c.q(
-        `insert into ops.signatures (document_id, version, hash, signer_id, signer_name)
-         values ($1,$2,$3,$4,$5)`,
-        [doc.id, doc.version, doc.hash, c.user.id, c.user.name],
+        `insert into ops.signatures (document_id, version, hash, signer_id, signer_name, signer_role, ip, user_agent)
+         values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [
+          doc.id, doc.version, doc.hash, c.user.id, c.user.name,
+          has(c.user, "director") ? "director" : "stand-in", c.from.ip, c.from.agent,
+        ],
       );
       const to: Status = doc.kind === "invoice" ? "invoice_signed" : "waybill_signed";
       await log(c.q, c.user, c.order, to, to, "", doc);
@@ -396,7 +464,7 @@ const STEPS: Record<string, Step> = {
 
   record_payment: {
     role: "accountant",
-    from: ["items_approved"],
+    from: PAYABLE,
     run: async (c) => {
       const amount = parseNaira(c.input.amount ?? "") || refuse("Enter a valid amount.");
       const method = c.input.method ?? "";
@@ -418,28 +486,40 @@ const STEPS: Record<string, Step> = {
         );
         if (used.length) refuse("That reference number has already been recorded.");
       }
-      await c.q(
-        `insert into ops.payments (order_id, amount_kobo, method, reference, paid_on, recorded_by)
-         values ($1,$2,$3,$4,$5,$6)`,
-        [c.order.id, amount, method, reference, paidOn, c.user.id],
+      // After confirmation, what comes in is the rest of a part-payment.
+      const later = c.order.status !== "items_approved";
+      if (later) {
+        const owed = (await approvedItems(c.q, c.order.id)).total - (await paidSoFar(c.q, c.order.id));
+        if (amount > owed) refuse(`Only ${naira(Math.max(owed, 0))} is still owed on this order.`);
+      }
+      const account = await bankAccount(c.q, c.input.account || (method === "cash" ? "1000" : "1010"));
+      const [payment] = await c.q(
+        `insert into ops.payments (order_id, amount_kobo, method, reference, paid_on, recorded_by, account)
+         values ($1,$2,$3,$4,$5,$6,$7) returning *, paid_on::text as paid`,
+        [c.order.id, amount, method, reference, paidOn, c.user.id, account],
       );
+      if (later) await postPayment(c, payment, c.order.released_at ? "1100" : "2100");
       const ref = reference ? `, ref ${reference}` : "";
-      await log(c.q, c.user, c.order, "payment_recorded", "items_approved",
+      await log(c.q, c.user, c.order, "payment_recorded", c.order.status,
         `${naira(amount)} by ${method}${ref}, paid ${paidOn}`);
     },
   },
   void_payment: {
     role: "accountant",
-    from: ["items_approved"],
+    from: PAYABLE,
     run: async (c) => {
       const note = text(c.input, "note", "A reason", 2000);
+      // Money already confirmed, or set against the invoice, cannot be voided on its own.
       const [payment] = await c.q(
-        `update ops.payments set voided_at = now()
-         where id::text = $1 and order_id = $2 and voided_at is null returning *`,
+        `update ops.payments p set voided_at = now() from ops.orders o
+         where p.id::text = $1 and p.order_id = $2 and p.voided_at is null and o.id = p.order_id
+           and (o.payment_confirmed_at is null or p.created_at > coalesce(o.released_at, o.payment_confirmed_at))
+         returning p.*`,
         [c.input.payment_id ?? "", c.order.id],
       );
-      if (!payment) refuse("That payment was not found.");
-      await log(c.q, c.user, c.order, "payment_voided", "items_approved",
+      if (!payment) return refuse("That payment is already confirmed and cannot be voided.");
+      if (payment.entry_id) await reverse(c.q, c.user, [payment.entry_id], `Payment voided: ${note}`);
+      await log(c.q, c.user, c.order, "payment_voided", c.order.status,
         `${naira(Number(payment.amount_kobo))} by ${payment.method}: ${note}`);
     },
   },
@@ -449,11 +529,17 @@ const STEPS: Record<string, Step> = {
     run: async (c) => {
       const { total } = await approvedItems(c.q, c.order.id);
       const paid = await paidSoFar(c.q, c.order.id);
-      if (paid !== total) {
-        refuse(`Payments recorded (${naira(paid)}) do not match the approved total (${naira(total)}).`);
+      if (!paid) refuse("Record a payment first.");
+      const note = optional(c.input, "note", 2000);
+      if (paid !== total && !note) {
+        refuse(
+          `Payments recorded (${naira(paid)}) do not match the approved total (${naira(total)}). Write a note to go ahead.`,
+        );
       }
+      await postUnposted(c);
       await c.q("update ops.orders set payment_confirmed_at = now() where id = $1", [c.order.id]);
-      await log(c.q, c.user, c.order, "payment_confirmed", "payment_confirmed", naira(paid));
+      await log(c.q, c.user, c.order, "payment_confirmed", "payment_confirmed",
+        paid === total ? naira(paid) : `${naira(paid)} of ${naira(total)}: ${note}`);
     },
   },
   submit_invoice: submitDocument("accountant", "payment_confirmed", "invoice", "invoice_review"),
@@ -462,6 +548,26 @@ const STEPS: Record<string, Step> = {
     role: "accountant",
     from: ["invoice_signed"],
     run: async (c) => {
+      const invoice = (await latest(c.q, c.order.id, "invoice"))!;
+      const { total, tax = 0 } = JSON.parse(invoice.content) as { total: number; tax?: number };
+      const common = { date: await entryDate(c.q), source_id: c.order.id as string };
+      await post(c.q, c.user, {
+        ...common,
+        memo: `Invoice ${invoice.number}, ${c.order.customer_name}`,
+        source_type: "invoice",
+        lines: [
+          { account: "1100", debit: total },
+          { account: "4000", credit: total - tax },
+          { account: "2200", credit: tax },
+        ],
+      });
+      const advance = Math.min(await paidSoFar(c.q, c.order.id), total);
+      await post(c.q, c.user, {
+        ...common,
+        memo: `Advance applied to ${invoice.number}, ${c.order.customer_name}`,
+        source_type: "advance",
+        lines: [{ account: "2100", debit: advance }, { account: "1100", credit: advance }],
+      });
       await c.q("update ops.orders set released_at = now() where id = $1", [c.order.id]);
       await log(c.q, c.user, c.order, "invoice_recorded", "invoice_recorded");
     },
@@ -477,7 +583,8 @@ const STEPS: Record<string, Step> = {
   release: {
     role: "warehouse",
     from: ["waybill_signed"],
-    run: (c) => {
+    run: async (c) => {
+      await postGoods(c);
       const to: Status = c.order.fulfilment === "pickup" ? "picked_up" : "dispatched";
       return log(c.q, c.user, c.order, to, to, optional(c.input, "note"));
     },
@@ -487,7 +594,62 @@ const STEPS: Record<string, Step> = {
     from: ["dispatched", "picked_up"],
     run: (c) => log(c.q, c.user, c.order, "completed", "completed", optional(c.input, "note")),
   },
+
+  request_refund: {
+    role: "accountant",
+    from: ["payment_confirmed", "invoice_review"],
+    run: async (c) => {
+      const note = text(c.input, "note", "A reason", 2000);
+      await c.q("update ops.orders set refund_request = $2 where id = $1", [c.order.id, note]);
+      await log(c.q, c.user, c.order, "refund_requested", c.order.status, note);
+    },
+  },
+  decline_refund: {
+    role: "director",
+    from: ["payment_confirmed", "invoice_review"],
+    run: async (c) => {
+      if (!c.order.refund_request) refuse("No refund has been asked for.");
+      const note = text(c.input, "note", "A reason", 2000);
+      await c.q("update ops.orders set refund_request = null where id = $1", [c.order.id]);
+      await log(c.q, c.user, c.order, "refund_declined", c.order.status, note);
+    },
+  },
+  pay_refund: {
+    role: "accountant",
+    from: ["cancelled"],
+    run: async (c) => {
+      const left = (await paidSoFar(c.q, c.order.id)) - (await refunded(c.q, c.order.id));
+      const amount = parseNaira(c.input.amount ?? "") || refuse("Enter a valid amount.");
+      if (amount > left) refuse(`Only ${naira(left)} is left to refund.`);
+      const account = await bankAccount(c.q, c.input.account ?? "");
+      const reference = optional(c.input, "reference", 100);
+      const date = await entryDate(c.q);
+      const entry = await post(c.q, c.user, {
+        date,
+        memo: `Refund for ${c.order.number}, ${c.order.customer_name}`,
+        source_type: "refund",
+        source_id: c.order.id,
+        lines: [{ account: "2100", debit: amount }, { account, credit: amount }],
+      });
+      await c.q(
+        `insert into ops.refunds (order_id, amount_kobo, account, reference, paid_on, recorded_by, entry_id)
+         values ($1,$2,$3,$4,$5,$6,$7)`,
+        [c.order.id, amount, account, reference, date, c.user.id, entry],
+      );
+      await c.q("update ops.orders set refund_due = $2 where id = $1", [c.order.id, amount < left]);
+      const ref = reference ? `, ref ${reference}` : "";
+      await log(c.q, c.user, c.order, "refund_paid", "cancelled", naira(amount) + ref);
+    },
+  },
 };
+
+async function refunded(q: Query, orderId: string): Promise<number> {
+  const [row] = await q(
+    "select coalesce(sum(amount_kobo), 0) as total from ops.refunds where order_id = $1",
+    [orderId],
+  );
+  return Number(row.total);
+}
 
 async function resubmit(c: Context) {
   if (c.order.status !== "returned" || c.order.submitted_by !== c.user.id) {
@@ -504,13 +666,52 @@ async function resubmit(c: Context) {
 
 async function cancel(c: Context) {
   const status = c.order.status as Status;
-  if (!canCancel(c.user.role, status, !!c.order.payment_confirmed_at)) {
-    refuse("You cannot cancel this order at this stage.");
-  }
+  const role = rolesOf(c.user).find((r) => canCancel(r, status, !!c.order.payment_confirmed_at));
+  if (!role) return refuse("You cannot cancel this order at this stage.");
+  c.user = { ...c.user, role };
   const reason = text(c.input, "note", "A reason", 2000);
   const left = status === "dispatched" || status === "picked_up";
   const action = left ? "cancelled_after_dispatch_exception" : "cancelled";
+  const paid = await paidSoFar(c.q, c.order.id);
+  // Whatever the customer has paid becomes money owed back to them.
+  await postUnposted(c);
+  if (c.order.released_at) {
+    const entries = await c.q(
+      `select id from ops.journal_entries
+       where source_id = $1 and source_type in ('invoice','advance') and reverses is null`,
+      [c.order.id],
+    );
+    await reverse(c.q, c.user, entries.map((e) => e.id), `${c.order.number} cancelled`);
+    const [row] = await c.q(
+      `select coalesce(sum(amount_kobo), 0) as total from ops.payments
+       where order_id = $1 and voided_at is null and created_at > $2`,
+      [c.order.id, c.order.released_at],
+    );
+    const later = Number(row.total);
+    await post(c.q, c.user, {
+      date: await entryDate(c.q),
+      memo: `${c.order.number} cancelled: later payments owed back`,
+      source_type: "cancellation",
+      source_id: c.order.id,
+      lines: [{ account: "1100", debit: later }, { account: "2100", credit: later }],
+    });
+  }
+  await c.q("update ops.orders set refund_request = null, refund_due = $2 where id = $1", [
+    c.order.id,
+    paid > 0,
+  ]);
   await log(c.q, c.user, c.order, action, "cancelled", reason);
+}
+
+/** The role a step is recorded under, or a refusal. */
+function actingRole(user: User, step: Step, action: string, doc?: Row): Role {
+  if (has(user, step.role)) return step.role;
+  if (covers(user, step.role)) return "director";
+  if (user.signs && ["query", "reject", "approve", "sign"].includes(action)) {
+    if (doc?.created_by === user.id) refuse("You prepared this document, so someone else must decide on it.");
+    return user.role;
+  }
+  return refuse("Your role cannot do this.");
 }
 
 export async function act(
@@ -519,10 +720,11 @@ export async function act(
   orderId: string,
   action: string,
   input: Input,
+  from: From = { ip: "", agent: "" },
 ): Promise<void> {
   // Signing needs the password again, not just an open session.
   if (action === "sign") {
-    if (user.role !== "director") refuse("Only the director can sign.");
+    if (!has(user, "director") && !user.signs) refuse("Only the director can sign.");
     const check = await checkPassword(database, user.email, input.password ?? "");
     if (!check.ok) {
       refuse(
@@ -536,15 +738,21 @@ export async function act(
     // Locking the order makes simultaneous actions happen one after the other.
     const [order] = await q("select * from ops.orders where id::text = $1 for update", [orderId]);
     if (!order || !canSee(user, order)) refuse("Order not found.");
-    const c: Context = { q, user, order, input };
+    order.from_ip = from.ip;
+    const c: Context = { q, user, order, input, from };
     if (action === "resubmit") return resubmit(c);
     if (action === "cancel") return cancel(c);
 
     const step = Object.hasOwn(STEPS, action) ? STEPS[action] : null;
     if (!step) return refuse("Unknown action.");
-    if (user.role !== step.role) refuse("Your role cannot do this.");
+    const gate = GATES[order.status as Status];
+    const doc = gate && (await latest(q, order.id, gate.kind));
+    c.user = { ...user, role: actingRole(user, step, action, doc) };
     if (!step.from.includes(order.status)) {
       refuse("This order has moved on. Reload the page to see where it is now.");
+    }
+    if (order.refund_request && action !== "decline_refund") {
+      refuse("This order is on hold until the director decides on the refund.");
     }
     await step.run(c);
   });
@@ -552,8 +760,11 @@ export async function act(
 
 // ---------- who can see what ----------
 
-function canSee(user: User, order: Row): boolean {
-  switch (user.role) {
+const canSee = (user: User, order: Row) =>
+  !!user.signs || rolesOf(user).some((role) => roleSees(role, user, order));
+
+function roleSees(role: Role, user: User, order: Row): boolean {
+  switch (role) {
     case "director":
     case "marketing_manager":
       return true;
@@ -568,53 +779,110 @@ function canSee(user: User, order: Row): boolean {
 
 const VISIBLE_DOCS: Record<Role, DocKind[]> = {
   director: ["item_list", "invoice", "waybill"],
-  marketing_manager: ["item_list", "invoice", "waybill"],
+  marketing_manager: ["item_list"],
   accountant: ["item_list", "invoice"],
   warehouse: ["waybill"],
   field_marketer: [],
   marketing_officer: [],
 };
 
-// The warehouse and the people who submit orders get a history without financial detail.
+/** Full access to an order's money: payments, invoices and every note. */
+const seesMoney = (user: User) => has(user, "director", "accountant") || !!user.signs;
+
+// Everyone else gets a history without the details their role must not see.
 function visibleEvents(user: User, events: Row[]): Row[] {
-  if (user.role === "warehouse") {
-    return events.slice(events.findIndex((e) => e.action === "invoice_recorded"));
+  if (seesMoney(user)) return events;
+  const money = (e: Row) => /^(payment|refund)_/.test(e.action);
+  if (has(user, "marketing_manager")) {
+    return events.map((e) =>
+      money(e) || e.doc_kind === "invoice" || e.doc_kind === "waybill"
+        ? { ...e, note: "", doc_hash: null }
+        : e,
+    );
   }
-  if (user.role === "field_marketer" || user.role === "marketing_officer") {
-    const shared = ["returned", "resubmitted", "accepted", "cancelled"];
-    return events
-      .filter((e) => e.from_status !== e.to_status)
-      .map((e) => ({ ...e, doc_hash: null, note: shared.includes(e.action) ? e.note : "" }));
+  if (has(user, "warehouse")) {
+    const start = events.findIndex((e) => e.action === "invoice_recorded");
+    return start < 0 ? [] : events.slice(start).filter((e) => !money(e));
   }
-  return events;
+  const shared = ["returned", "resubmitted", "accepted", "cancelled"];
+  return events
+    .filter((e) => e.from_status !== e.to_status)
+    .map((e) => ({ ...e, doc_hash: null, note: shared.includes(e.action) ? e.note : "" }));
 }
 
-export async function listOrders(database: Database, user: User): Promise<Row[]> {
-  const where = {
-    director: "true",
-    marketing_manager: "true",
-    accountant: "o.items_approved_at is not null",
-    warehouse: "o.released_at is not null",
-    field_marketer: "o.submitted_by = $1",
-    marketing_officer: "o.submitted_by = $1",
-  }[user.role];
-  return database.query(
+/** Who an order is waiting on, and for what. */
+export const nextFor = (o: Row) =>
+  waitingOn(o.status, o.doc_status, o.source, o.fulfilment, {
+    requested: !!o.refund_request,
+    due: o.refund_due,
+  });
+
+/** Whether that is this person. */
+export function isMine(user: User, o: Row) {
+  const next = nextFor(o);
+  if (!next) return false;
+  if (o.status === "returned") return o.submitted_by === user.id;
+  if (has(user, next.role)) return true;
+  const gate = GATES[o.status as Status] && o.doc_status === "in_review" && !o.refund_request;
+  return !!user.signs && !!gate && o.doc_author !== user.id;
+}
+
+export type Filter = { q?: string; status?: string; source?: string; from?: string; to?: string };
+
+export async function listOrders(database: Database, user: User, filter: Filter = {}): Promise<Row[]> {
+  const params: unknown[] = [];
+  const param = (value: unknown) => `$${params.push(value)}`;
+  const own = () => `o.submitted_by = ${param(user.id)}`;
+  const scope: Record<Role, () => string> = {
+    director: () => "true",
+    marketing_manager: () => "true",
+    accountant: () => "o.items_approved_at is not null",
+    warehouse: () => "o.released_at is not null",
+    field_marketer: own,
+    marketing_officer: own,
+  };
+  const where = [user.signs ? "true" : `(${rolesOf(user).map((role) => scope[role]()).join(" or ")})`];
+  if (filter.q?.trim()) {
+    const like = param(`%${filter.q.trim().replace(/[\\%_]/g, "\\$&")}%`);
+    where.push(`(o.number ilike ${like} or o.customer_name ilike ${like} or o.customer_phone ilike ${like})`);
+  }
+  if (filter.status) where.push(`o.status = ${param(filter.status)}`);
+  if (filter.source) where.push(`o.source = ${param(filter.source)}`);
+  const placed = "(o.created_at at time zone 'Africa/Lagos')::date";
+  if (isDate(filter.from)) where.push(`${placed} >= ${param(filter.from)}::date`);
+  if (isDate(filter.to)) where.push(`${placed} <= ${param(filter.to)}::date`);
+  const orders = await database.query(
     `select o.id, o.number, o.source, o.customer_name, o.fulfilment, o.status, o.waiting_since,
-            o.submitted_by, u.name as submitted_by_name,
-            (select d.status from ops.documents d
-              where d.order_id = o.id and d.kind = case o.status
-                when 'item_list_review' then 'item_list'
-                when 'invoice_review' then 'invoice'
-                when 'waybill_review' then 'waybill' end
-              order by d.version desc limit 1) as doc_status
+            o.submitted_by, o.created_at, u.name as submitted_by_name, o.refund_due, o.refund_request,
+            o.requested_items, d.status as doc_status, d.kind as doc_kind, d.version as doc_version,
+            d.created_by as doc_author, a.name as doc_author_name, l.content as list_content
      from ops.orders o join ops.users u on u.id = o.submitted_by
-     where ${where}
-     order by o.status in ('completed','cancelled'),
-              case when o.status not in ('completed','cancelled') then o.waiting_since end,
+     left join lateral (select * from ops.documents d
+        where d.order_id = o.id and d.kind = case o.status
+          when 'item_list_review' then 'item_list'
+          when 'invoice_review' then 'invoice'
+          when 'waybill_review' then 'waybill' end
+        order by d.version desc limit 1) d on true
+     left join ops.users a on a.id = d.created_by
+     left join lateral (select content from ops.documents l
+        where l.order_id = o.id and l.kind = 'item_list' order by l.version desc limit 1) l on true
+     where ${where.join(" and ")}
+     order by o.status in ('completed','cancelled') and not o.refund_due,
+              case when o.status not in ('completed','cancelled') or o.refund_due then o.waiting_since end,
               o.waiting_since desc
      limit 500`,
-    where.includes("$1") ? [user.id] : [],
+    params,
   );
+  // Prices and refund reasons stop here for anyone whose role must not see them.
+  return orders.map(({ list_content, requested_items, refund_request, ...order }) => {
+    const list = list_content && JSON.parse(list_content);
+    return {
+      ...order,
+      refund_request: refund_request ? "asked" : null,
+      item_count: (list ? list.items : JSON.parse(requested_items)).length,
+      total: seesPrices(user) && list ? (list.total as number) : null,
+    };
+  });
 }
 
 export async function getOrder(database: Database, user: User, id: string) {
@@ -625,20 +893,25 @@ export async function getOrder(database: Database, user: User, id: string) {
   );
   if (!order || !canSee(user, order)) return null;
   const allDocs = await database.query(
-    `select d.*, s.signer_name, s.signed_at, u.name as created_by_name
+    `select d.*, s.signer_name, s.signer_role, s.signed_at, u.name as created_by_name,
+            exists (select 1 from ops.documents n where n.order_id = d.order_id
+              and n.kind = d.kind and n.version > d.version) as replaced
      from ops.documents d join ops.users u on u.id = d.created_by
      left join ops.signatures s on s.document_id = d.id
      where d.order_id = $1 order by d.created_at, d.version`,
     [order.id],
   );
-  const events = await database.query(
-    "select * from ops.events where order_id = $1 order by id",
-    [order.id],
-  );
-  const payments = ["director", "marketing_manager", "accountant"].includes(user.role)
+  const events = await database.query("select * from ops.events where order_id = $1 order by id", [
+    order.id,
+  ]);
+  const money = seesMoney(user);
+  const payments = money
     ? await database.query(
-        `select id, amount_kobo, method, reference, paid_on::text as paid_on, voided_at
-         from ops.payments where order_id = $1 order by created_at`,
+        `select p.id, p.amount_kobo, p.method, p.reference, p.paid_on::text as paid_on, p.voided_at,
+                (o.payment_confirmed_at is null
+                  or p.created_at > coalesce(o.released_at, o.payment_confirmed_at)) as can_void
+         from ops.payments p join ops.orders o on o.id = p.order_id
+         where p.order_id = $1 order by p.created_at`,
         [order.id],
       )
     : [];
@@ -646,17 +919,24 @@ export async function getOrder(database: Database, user: User, id: string) {
   const current = gate && allDocs.filter((d) => d.kind === gate.kind).at(-1);
 
   // Once approved, show what was approved rather than what was first asked for.
-  const approved = allDocs.find((d) => d.kind === "item_list" && d.status === "approved");
+  const approved = allDocs.findLast((d) => d.kind === "item_list" && d.status === "approved");
   const items: RequestedItem[] = approved
     ? (JSON.parse(approved.content).items as PricedItem[]).map(
         ({ product, quantity, unit }) => ({ product, quantity, unit }),
       )
     : JSON.parse(order.requested_items);
+  const kinds = user.signs ? VISIBLE_DOCS.director : rolesOf(user).flatMap((role) => VISIBLE_DOCS[role]);
   return {
-    order,
-    docs: allDocs.filter((d) => VISIBLE_DOCS[user.role].includes(d.kind)),
+    order: {
+      ...order,
+      refund_request: money ? order.refund_request : order.refund_request && "asked",
+      doc_status: current?.status ?? null,
+      doc_author: current?.created_by ?? null,
+    } as Row,
+    docs: allDocs.filter((d) => kinds.includes(d.kind)),
     events: visibleEvents(user, events),
     payments,
+    refunded: money ? await refunded(database.query, order.id) : 0,
     items,
     docStatus: (current?.status ?? null) as DocStatus | null,
   };

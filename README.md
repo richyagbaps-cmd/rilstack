@@ -23,6 +23,15 @@ To go live, set `ORDERS_DATABASE_URL` to a Postgres connection string (locally f
 
 The director then adds everyone else from the Staff page.
 
+### Where things are
+
+- `src/lib/workflow.ts`: order steps, gates, amendments, refunds, and who can see what.
+- `src/lib/ledger.ts`, `src/lib/finance.ts`: the double-entry books, bills, bank matching and reports.
+  Orders post themselves. Posted entries are only ever reversed; the database refuses edits,
+  unbalanced entries, and anything dated in a closed month.
+- `src/lib/catalog.ts`: products and website content. The public pages read only the
+  `ops.public_products` and `ops.public_site` views.
+
 ### Security
 
 - Logging in takes a password and a six-digit code from a phone app. Each recovery code works once.

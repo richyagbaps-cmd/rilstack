@@ -13,7 +13,7 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
   const { id, doc: docId } = await params;
   const doc = (await getOrder(await db(), user, id))?.docs.find((d) => d.id === docId);
   if (!doc) notFound();
-  const final = doc.status === "signed" || doc.status === "approved";
+  const final = (doc.status === "signed" || doc.status === "approved") && !doc.replaced;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center justify-between print:hidden">
@@ -33,7 +33,7 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
           </p>
         </div>
       </header>
-      {!final && <p className="border-2 border-red-800 p-3 font-bold text-red-800">NOT SIGNED. NOT VALID.</p>}
+      {!final && <p className="border-2 border-red-800 p-3 font-bold text-red-800">{doc.replaced ? "REPLACED BY A NEWER VERSION." : "NOT SIGNED."} NOT VALID.</p>}
       <DocumentView doc={doc} />
     </div>
   );

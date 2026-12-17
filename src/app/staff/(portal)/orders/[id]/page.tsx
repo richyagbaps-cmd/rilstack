@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { productChoices } from "../../../../../lib/catalog.ts";
 import { db, type Row } from "../../../../../lib/db.ts";
-import { ROLES, STATUSES, age, naira, waitingOn, when, type Role, type Status } from "../../../../../lib/rules.ts";
-import { requireUser } from "../../../../../lib/session.ts";
-import { getOrder } from "../../../../../lib/workflow.ts";
+import { ROLES, SOURCES, STATUSES, age, has, naira, when, type Role, type Status } from "../../../../../lib/rules.ts";
+import { noteRead, requireUser } from "../../../../../lib/session.ts";
+import { getOrder, nextFor } from "../../../../../lib/workflow.ts";
 import { DocumentView } from "../../../document.tsx";
 import { OrderActions } from "../../../order-forms.tsx";
 
@@ -17,11 +18,15 @@ const sentence = (action: string) => {
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
-  const found = await getOrder(await db(), user, (await params).id);
+  const database = await db();
+  const found = await getOrder(database, user, (await params).id);
   if (!found) notFound();
-  const { order, docs, events, payments, items, docStatus } = found;
+  const { order, docs, events, payments, items, docStatus, refunded } = found;
+  if (has(user, "accountant", "director")) await noteRead(user, `Opened order ${order.number}`);
+  const banks = await database.query("select code, name from ops.accounts where is_bank and active order by code");
+  const choices = await productChoices(database.query);
   const status = order.status as Status;
-  const waiting = waitingOn(status, docStatus, order.source, order.fulfilment);
+  const waiting = nextFor(order);
   const lastNote = events.findLast((e) => /_(queried|rejected)$|^returned$/.test(e.action));
   const showNote = lastNote && (docStatus === "queried" || docStatus === "rejected" || status === "returned");
   const latest = [...docs].reverse();
@@ -47,8 +52,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       )}
 
       <OrderActions
-        key={`${status}-${docStatus}-${docs.at(-1)?.id}`}
-        {...{ user, order, items, docs, payments, docStatus }}
+        key={`${status}-${docStatus}-${docs.at(-1)?.id}-${!!order.refund_request}`}
+        {...{ user, order, items, docs, payments, docStatus, refunded, choices }}
+        banks={banks as { code: string; name: string }[]}
       />
 
       <section>
@@ -57,7 +63,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           {[
             ["Phone", order.customer_phone],
             [order.fulfilment === "pickup" ? "Pickup" : "Delivery", order.address || "Customer collects"],
-            ["Submitted by", `${order.submitted_by_name} (${order.source === "officer" ? "marketing officer" : "field marketer"})`],
+            ["Submitted by", `${order.submitted_by_name} (${ROLES[SOURCES[order.source]].toLowerCase()})`],
             ["Placed", when(order.created_at)],
             ["Notes", order.notes],
           ]
@@ -110,7 +116,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 {p.reference && `, ref ${p.reference}`}, paid {p.paid_on}
               </li>
             ))}
+            {refunded > 0 && <li className="border-b border-slate-200 py-2">{naira(refunded)} refunded</li>}
           </ul>
+          {has(user, "accountant", "director") && (
+            <Link className="mt-3 inline-block text-sm underline" href={`/staff/finance/journal?source=${order.id}`}>
+              Entries in the books
+            </Link>
+          )}
         </section>
       )}
 

@@ -35,7 +35,8 @@ export function DocumentView({ doc }: { doc: Row }) {
           {DOCS[doc.kind as DocKind]} {doc.number}
         </h3>
         <p className="text-sm text-slate-600">
-          Version {doc.version}. {DOC_STATUSES[doc.status as DocStatus]}. Prepared by {doc.created_by_name},{" "}
+          Version {doc.version}. {DOC_STATUSES[doc.status as DocStatus]}
+          {doc.replaced && doc.status !== "superseded" && ", then replaced by a newer version"}. Prepared by {doc.created_by_name},{" "}
           {when(doc.created_at)}.
         </p>
       </div>
@@ -79,16 +80,62 @@ export function DocumentView({ doc }: { doc: Row }) {
                 </td>
                 <td className="py-2 text-right tabular-nums">{naira(content.total)}</td>
               </tr>
+              {content.tax > 0 && (
+                <tr>
+                  <td colSpan={3}>Includes VAT at {content.vat_percent}%</td>
+                  <td className="text-right tabular-nums">{naira(content.tax)}</td>
+                </tr>
+              )}
             </tfoot>
           )}
         </table>
       </div>
       {doc.signed_at && (
         <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
-          Signed by {doc.signer_name}, {when(doc.signed_at)}, version {doc.version}.
+          Signed by {doc.signer_name}
+          {doc.signer_role === "stand-in" && " for the director"}, {when(doc.signed_at)}, version {doc.version}.
         </p>
       )}
       <p className="break-all text-xs text-slate-600">Document hash: {doc.hash}</p>
+    </div>
+  );
+}
+
+const FIELDS: Record<string, string> = {
+  bill_to: "Bill to", bill_address: "Address", notes: "Notes", person: "Person", person_phone: "Phone",
+  vehicle: "Vehicle", address: "Delivery address", method: "Method", total: "Total",
+};
+
+/** What a new version changed, so a second review does not mean reading it all again. */
+export function Changes({ before, after }: { before: Row; after: Row }) {
+  const [old, now] = [JSON.parse(before.content), JSON.parse(after.content)];
+  const show = (key: string, value: unknown) =>
+    key === "total" ? naira(Number(value)) : String(value || "nothing");
+  const line = (item?: PricedItem) =>
+    item &&
+    `${item.quantity} ${item.unit} ${item.product}${item.unit_price ? ` at ${naira(item.unit_price)}` : ""}`;
+  const rows: [string, string | undefined, string | undefined][] = [];
+  for (let i = 0; i < Math.max(old.items.length, now.items.length); i++) {
+    const [a, b] = [line(old.items[i]), line(now.items[i])];
+    if (a !== b) rows.push([`Item ${i + 1}`, a, b]);
+  }
+  for (const [key, label] of Object.entries(FIELDS)) {
+    if ((old[key] ?? "") !== (now[key] ?? "")) rows.push([label, show(key, old[key]), show(key, now[key])]);
+  }
+  return (
+    <div className="rounded-md bg-amber-50 p-4 text-sm text-amber-950">
+      <h3 className="font-semibold">
+        Changed since version {before.version} ({DOC_STATUSES[before.status as DocStatus].toLowerCase()})
+      </h3>
+      {rows.length === 0 && <p className="mt-1">Nothing in the document itself.</p>}
+      <ul className="mt-2 space-y-2">
+        {rows.map(([label, a, b]) => (
+          <li key={label}>
+            <span className="font-medium">{label}: </span>
+            {a ? <del>{a}</del> : "added"} {b ? <ins className="font-semibold no-underline">{b}</ins> : "removed"}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Setup } from "./codes.ts";
 import { db } from "./db.ts";
+import { record } from "./guard.ts";
 import type { User } from "./rules.ts";
 import { TEST_CODE, isTestMode, testEmail } from "./test-mode.ts";
 
@@ -53,7 +54,7 @@ async function testUser(token: string): Promise<User | undefined> {
   const role = token.split(".")[1] ?? "";
   if (token !== testToken(role)) return undefined;
   const [user] = await (await db()).query(
-    "select id, name, email, role from ops.users where email = $1",
+    "select id, name, email, role, extra_roles from ops.users where email = $1",
     [testEmail(role)],
   );
   return user as User | undefined;
@@ -73,7 +74,8 @@ const currentSession = cache(async (): Promise<Session | undefined> => {
     `update ops.sessions s set last_seen = now() from ops.users u
      where u.id = s.user_id and s.token_hash = $1 and u.active
        and s.expires_at > now() and s.last_seen > now() - interval '1 hour'
-     returning u.id, u.name, u.email, u.role, u.must_change, s.verified, s.setup,
+     returning u.id, u.name, u.email, u.role, u.extra_roles,
+       coalesce(u.signer_until > now(), false) as signs, u.must_change, s.verified, s.setup,
        u.totp_secret is not null as enrolled`,
     [digest(token)],
   );
@@ -82,9 +84,9 @@ const currentSession = cache(async (): Promise<Session | undefined> => {
 
 /** The fully signed-in staff member, or a redirect to the step they still have to do. */
 export const requireUser = cache(async (): Promise<User> => {
-  const { id, name, email, role, must_change } = await requireVerified();
+  const { id, name, email, role, extra_roles, signs, must_change } = await requireVerified();
   if (must_change) redirect("/staff/password");
-  return { id, name, email, role };
+  return { id, name, email, role, extra_roles, signs };
 });
 
 /** Like requireUser, but also lets in someone who still has to choose their own password. */
@@ -112,3 +114,8 @@ export async function saveSetup(setup: Setup): Promise<Setup> {
   );
   return (row?.setup as Setup) ?? redirect("/staff/login");
 }
+
+/** Keeps a record of who opened financial records. */
+export const noteRead = cache(async (user: User, what: string) =>
+  record(await db(), what, await visitorIp(), user.id, "read"),
+);
