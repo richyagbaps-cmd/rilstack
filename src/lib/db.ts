@@ -15,14 +15,19 @@ export const schema = () =>
 
 export async function openPostgres(url: string): Promise<Database> {
   const { Pool } = (await import("pg")).default;
-  // Always encrypted, except to a database on this machine. Set ORDERS_DATABASE_CA to
-  // the provider's certificate to also verify the server's identity.
-  const local = ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
+  // Always encrypted and with the server's identity checked, except on this machine. Set
+  // ORDERS_DATABASE_CA if the provider's certificate is not from a public authority.
+  const address = new URL(url);
+  const local = ["localhost", "127.0.0.1"].includes(address.hostname);
   const ca = process.env.ORDERS_DATABASE_CA;
+  // Options in the address would override the ones below.
+  for (const name of [...address.searchParams.keys()]) {
+    if (name.startsWith("ssl") || name === "uselibpqcompat") address.searchParams.delete(name);
+  }
   const pool = new Pool({
-    connectionString: url,
+    connectionString: address.toString(),
     max: 5,
-    ssl: local ? false : ca ? { ca } : { rejectUnauthorized: false },
+    ssl: local ? false : { rejectUnauthorized: true, ...(ca && { ca }) },
   });
   // The provider closes idle connections; the pool opens a new one when it is needed.
   pool.on("error", (error) => console.warn("Idle database connection closed:", error.message));
@@ -68,12 +73,10 @@ export async function openLocal(dir?: string): Promise<Database> {
   };
 }
 
-/** Test mode, for use on one computer only. The staff layout blocks it on Vercel. */
+/** Test mode, for use on one computer only. */
 async function openTest() {
   const { addTestStaff } = await import("./test-mode.ts");
-  const database = await openLocal(
-    process.env.VERCEL ? undefined : path.join(process.cwd(), ".data", "orders"),
-  );
+  const database = await openLocal(path.join(process.cwd(), ".data", "orders"));
   await addTestStaff(database);
   return database;
 }
@@ -83,6 +86,7 @@ const store = globalThis as unknown as { __orders_db?: Promise<Database> };
 export async function db(): Promise<Database> {
   if (!store.__orders_db) {
     const url = process.env.ORDERS_DATABASE_URL;
+    if (!url && process.env.VERCEL) throw new Error("ORDERS_DATABASE_URL is not set.");
     store.__orders_db = url ? openPostgres(url) : openTest();
   }
   return store.__orders_db;

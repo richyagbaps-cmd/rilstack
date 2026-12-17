@@ -3,11 +3,11 @@ import { hashPassword } from "./passwords.ts";
 import { ROLES, type Role } from "./rules.ts";
 
 /**
- * Until a real database is connected, the staff area is a test version that
- * anyone with this code can open. It must never hold real orders.
+ * Without a database, on your own computer only, the staff area is a test version
+ * that anyone with this code can open. It must never hold real orders.
  */
 export const TEST_CODE = "1234";
-export const isTestMode = () => !process.env.ORDERS_DATABASE_URL;
+export const isTestMode = () => !process.env.ORDERS_DATABASE_URL && !process.env.VERCEL;
 export const testEmail = (role: string) => `${role}@test.invalid`;
 
 export async function addTestStaff(database: Database) {

@@ -22,3 +22,13 @@ To go live, set `ORDERS_DATABASE_URL` to a Postgres connection string (locally f
 - `npm run staff add "Full Name" name@example.com director`
 
 The director then adds everyone else from the Staff page.
+
+### Security
+
+- Logging in takes a password and a six-digit code from a phone app. Each recovery code works once.
+- Five wrong attempts lock an account for 15 minutes; 30 from one connection block that connection.
+- Temporary passwords must be replaced at first login. Sessions end after an hour idle, or 12 hours.
+- Logins and account changes are recorded permanently and shown to the director on the Staff page.
+- A director who loses both phone and recovery codes: `npm run staff reset name@example.com`.
+
+After changing `db/schema.sql`, run `npm run staff migrate` against the live database before deploying.

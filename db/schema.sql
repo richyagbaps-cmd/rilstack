@@ -132,3 +132,30 @@ end $$;
 drop trigger if exists documents_locked on ops.documents;
 create trigger documents_locked before update or delete on ops.documents
   for each row execute function ops.guard_document();
+
+-- Login security: a second step, forced password changes, idle time-outs and a record of access.
+alter table ops.users add column if not exists must_change boolean not null default false;
+alter table ops.users add column if not exists totp_secret text;
+alter table ops.users add column if not exists totp_step bigint not null default 0;
+alter table ops.users add column if not exists recovery_hashes text[] not null default '{}';
+alter table ops.sessions add column if not exists verified boolean not null default false;
+alter table ops.sessions add column if not exists last_seen timestamptz not null default now();
+-- The authenticator key and recovery codes being set up; removed once they are in use.
+alter table ops.sessions add column if not exists setup jsonb;
+
+create table if not exists ops.throttle (
+  key text primary key,
+  failures int not null,
+  resets_at timestamptz not null
+);
+
+create table if not exists ops.security_log (
+  id bigserial primary key,
+  user_id uuid references ops.users(id),
+  event text not null,
+  ip text not null default '',
+  created_at timestamptz not null default now()
+);
+drop trigger if exists security_log_locked on ops.security_log;
+create trigger security_log_locked before update or delete on ops.security_log
+  for each row execute function ops.refuse_change();

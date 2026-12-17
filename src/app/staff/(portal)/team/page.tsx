@@ -1,16 +1,32 @@
 import { redirect } from "next/navigation";
 import { db } from "../../../../lib/db.ts";
+import { MIN_PASSWORD } from "../../../../lib/passwords.ts";
 import { ROLES, type Role } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
 import { addStaff, updateStaff } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Text } from "../../order-forms.tsx";
 
+const when = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Africa/Lagos",
+});
+const OwnPassword = () => (
+  <Text label="Your own password" name="own_password" type="password" autoComplete="current-password" />
+);
+
 export default async function Team() {
   const user = await requireUser();
   if (user.role !== "director") redirect("/staff");
-  const staff = await (await db()).query(
-    "select id, name, email, role, active from ops.users order by active desc, name",
+  const database = await db();
+  const staff = await database.query(
+    `select id, name, email, role, active, totp_secret is not null as enrolled
+     from ops.users order by active desc, name`,
+  );
+  const log = await database.query(
+    `select l.id, l.event, l.ip, l.created_at, u.name from ops.security_log l
+     left join ops.users u on u.id = l.user_id order by l.id desc limit 50`,
   );
   return (
     <div className="max-w-3xl space-y-10">
@@ -23,7 +39,7 @@ export default async function Team() {
                 <span className="font-semibold">{s.name}</span>, {ROLES[s.role as Role].toLowerCase()}
                 {!s.active && <span className="text-red-800"> (access removed)</span>}
               </p>
-              <p className="text-sm text-slate-600">{s.email}</p>
+              <p className="text-sm text-slate-600">{s.email}, {s.enrolled ? "phone codes on" : "phone codes not set up yet"}</p>
               {s.id !== user.id && (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-sm underline">Manage</summary>
@@ -35,13 +51,30 @@ export default async function Team() {
                       tone="plain"
                     >
                       <Text label="New password" name="password" type="password" autoComplete="new-password" />
+                      <OwnPassword />
                     </ActionForm>
+                    {s.enrolled && (
+                      <ActionForm
+                        action={updateStaff}
+                        hidden={{ user_id: s.id, action: "new_phone" }}
+                        submit="Set up a new phone"
+                        tone="plain"
+                      >
+                        <p className="text-sm text-slate-600">
+                          For a lost or changed phone. Speak to them first: the next person to log in with
+                          their password sets up the new phone.
+                        </p>
+                        <OwnPassword />
+                      </ActionForm>
+                    )}
                     <ActionForm
                       action={updateStaff}
                       hidden={{ user_id: s.id, action: s.active ? "deactivate" : "activate" }}
                       submit={s.active ? "Remove access" : "Restore access"}
                       tone={s.active ? "danger" : "plain"}
-                    />
+                    >
+                      <OwnPassword />
+                    </ActionForm>
                   </div>
                 </details>
               )}
@@ -73,10 +106,30 @@ export default async function Team() {
               name="password"
               type="password"
               autoComplete="new-password"
-              hint="At least 10 characters. Ask them to change it."
+              hint={`At least ${MIN_PASSWORD} characters. They must replace it when they first log in.`}
             />
+            <OwnPassword />
           </div>
         </ActionForm>
+      </section>
+      <section>
+        <h2 className="text-lg font-semibold">Security log</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          The last 50 logins and account changes. If you see one nobody made, set that person a new password.
+        </p>
+        <ul className="mt-4 divide-y divide-slate-200 border-y border-slate-200 text-sm">
+          {log.map((l) => (
+            <li key={l.id} className="py-2">
+              <p>
+                {l.name && <strong>{l.name}: </strong>}
+                {l.event}
+              </p>
+              <p className="text-slate-600">
+                {when.format(new Date(l.created_at))}, from {l.ip}
+              </p>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

@@ -1,3 +1,4 @@
+import { MIN_PASSWORD } from "../../../../lib/passwords.ts";
 import { requireUser } from "../../../../lib/session.ts";
 import { changePassword } from "../../actions.ts";
 import { ActionForm } from "../../forms.tsx";
@@ -16,7 +17,7 @@ export default async function Account() {
           name="new_password"
           type="password"
           autoComplete="new-password"
-          hint="At least 10 characters."
+          hint={`At least ${MIN_PASSWORD} characters. Four unrelated words work well.`}
         />
       </ActionForm>
     </div>

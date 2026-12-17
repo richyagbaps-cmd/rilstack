@@ -1,31 +1,36 @@
 import { createHash, randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import type { Setup } from "./codes.ts";
 import { db } from "./db.ts";
 import type { User } from "./rules.ts";
 import { TEST_CODE, isTestMode, testEmail } from "./test-mode.ts";
 
-const COOKIE = "staff_session";
+const live = process.env.NODE_ENV === "production";
+const COOKIE = live ? "__Secure-staff" : "staff_session";
 const HOURS = 12;
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+const options = { httpOnly: true, secure: live, sameSite: "lax", path: "/staff" } as const;
 
-export async function startSession(userId: string) {
+/** Vercel sets this header itself, so a visitor cannot fake it. */
+export async function visitorIp() {
+  return ((await headers()).get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 64) || "unknown";
+}
+
+/** `verified` is false between the password and the code; such a session opens nothing. */
+export async function startSession(userId: string, verified: boolean) {
+  await endSession();
   const token = randomBytes(32).toString("hex");
-  const expires = new Date(Date.now() + HOURS * 3_600_000);
+  const hours = verified ? HOURS : 0.25;
+  const expires = new Date(Date.now() + hours * 3_600_000);
   const database = await db();
   await database.query("delete from ops.sessions where expires_at < now()");
   await database.query(
-    "insert into ops.sessions (token_hash, user_id, expires_at) values ($1,$2,$3)",
-    [digest(token), userId, expires.toISOString()],
+    "insert into ops.sessions (token_hash, user_id, expires_at, verified) values ($1,$2,$3,$4)",
+    [digest(token), userId, expires.toISOString(), verified],
   );
-  (await cookies()).set(COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/staff",
-    expires,
-  });
+  (await cookies()).set(COOKIE, token, { ...options, expires });
 }
 
 export async function endSession() {
@@ -41,12 +46,7 @@ export async function endSession() {
 const testToken = (role: string) => `test.${role}.${digest(`${TEST_CODE}:${role}`)}`;
 
 export async function startTestSession(role: string) {
-  (await cookies()).set(COOKIE, testToken(role), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/staff",
-  });
+  (await cookies()).set(COOKIE, testToken(role), options);
 }
 
 async function testUser(token: string): Promise<User | undefined> {
@@ -59,20 +59,56 @@ async function testUser(token: string): Promise<User | undefined> {
   return user as User | undefined;
 }
 
-/** The signed-in staff member, or a redirect to the login page. */
-export const requireUser = cache(async (): Promise<User> => {
+type Session = User & { verified: boolean; must_change: boolean; enrolled: boolean; setup: Setup | null };
+
+/** Whoever holds this browser's cookie. Ends after an hour without use. */
+const currentSession = cache(async (): Promise<Session | undefined> => {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (token && isTestMode()) {
+  if (!token) return undefined;
+  if (isTestMode()) {
     const user = await testUser(token);
-    if (user) return user;
-  } else if (token) {
-    const [user] = await (await db()).query(
-      `select u.id, u.name, u.email, u.role from ops.sessions s
-       join ops.users u on u.id = s.user_id
-       where s.token_hash = $1 and s.expires_at > now() and u.active`,
-      [digest(token)],
-    );
-    if (user) return user as User;
+    return user && { ...user, verified: true, must_change: false, enrolled: true, setup: null };
   }
-  redirect("/staff/login");
+  const [row] = await (await db()).query(
+    `update ops.sessions s set last_seen = now() from ops.users u
+     where u.id = s.user_id and s.token_hash = $1 and u.active
+       and s.expires_at > now() and s.last_seen > now() - interval '1 hour'
+     returning u.id, u.name, u.email, u.role, u.must_change, s.verified, s.setup,
+       u.totp_secret is not null as enrolled`,
+    [digest(token)],
+  );
+  return row as Session | undefined;
 });
+
+/** The fully signed-in staff member, or a redirect to the step they still have to do. */
+export const requireUser = cache(async (): Promise<User> => {
+  const { id, name, email, role, must_change } = await requireVerified();
+  if (must_change) redirect("/staff/password");
+  return { id, name, email, role };
+});
+
+/** Like requireUser, but also lets in someone who still has to choose their own password. */
+export async function requireVerified() {
+  const session = await currentSession();
+  if (!session) redirect("/staff/login");
+  if (!session.verified) redirect("/staff/verify");
+  return session;
+}
+
+/** Someone who has given the right password and not yet the code. */
+export async function requirePending() {
+  const session = await currentSession();
+  if (!session) redirect("/staff/login");
+  if (session.verified) redirect("/staff");
+  return session;
+}
+
+/** Keeps the key being set up, and returns the one in force if two pages load at once. */
+export async function saveSetup(setup: Setup): Promise<Setup> {
+  const token = (await cookies()).get(COOKIE)?.value ?? "";
+  const [row] = await (await db()).query(
+    "update ops.sessions set setup = coalesce(setup, $2::jsonb) where token_hash = $1 returning setup",
+    [digest(token), JSON.stringify(setup)],
+  );
+  return (row?.setup as Setup) ?? redirect("/staff/login");
+}

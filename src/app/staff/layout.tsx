@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
-  // Vercel runs many servers that share no memory, so test orders would vanish between clicks.
-  if (isTestMode() && process.env.VERCEL) {
+  // Online, a missing database closes the staff area. It never falls back to the test version.
+  if (!process.env.ORDERS_DATABASE_URL && !isTestMode()) {
     return (
       <main className="mx-auto max-w-md px-5 py-24">
         <h1 className="text-2xl font-bold">Staff area</h1>
