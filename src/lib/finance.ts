@@ -1,7 +1,7 @@
 import type { Database, Query, Row } from "./db.ts";
 import { date, optional, refuse, text, type Input } from "./input.ts";
 import { bankAccount, financeSettings, nextNumber, post, reverse } from "./ledger.ts";
-import { has, naira, parseNaira, today, type PricedItem, type User } from "./rules.ts";
+import { covers, has, naira, parseNaira, today, type PricedItem, type User } from "./rules.ts";
 
 // ---------- what the accountant and director can do ----------
 
@@ -298,7 +298,7 @@ export async function finance(
   log: (q: Query, event: string) => Promise<unknown>,
 ) {
   const found = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : refuse("Unknown action.");
-  if (!has(user, found.role)) refuse("Your role cannot do this.");
+  if (!covers(user, found.role)) refuse("Your role cannot do this.");
   return database.tx(async (q) => {
     const event = await found.run({ q, user, input });
     await log(q, event);

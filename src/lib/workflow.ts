@@ -10,6 +10,7 @@ import {
   canCancel,
   covers,
   has,
+  kiloPrice,
   lineTotal,
   naira,
   parseNaira,
@@ -260,6 +261,52 @@ export async function createOrder(
   });
 }
 
+const WEBSITE = "website@system.invalid";
+
+/**
+ * An order typed by a customer on the public website. Prices come from the price list, never from the
+ * customer, and it waits for the marketing manager like any other until someone confirms it.
+ */
+export async function createWebOrder(database: Database, input: Input) {
+  const d = details(input);
+  if (d.customer_phone.replace(/\D/g, "").length < 7) refuse("Enter a phone number we can call you on.");
+  const wanted = requestedItems(input);
+  return database.tx(async (q) => {
+    const list = await q("select * from ops.public_products where price_kobo is not null");
+    let total = 0;
+    const items = wanted.map((w) => {
+      const p = list.find((row) => row.name === w.product);
+      if (!p) return refuse(`${w.product} is no longer on the price list. Reload the page.`);
+      if (p.availability === "out") refuse(`${p.name} is out of stock.`);
+      const kilos = w.unit === "kg" && p.unit !== "kg";
+      if (kilos ? !p.unit_kg : w.unit !== p.unit) refuse(`Choose how to buy ${p.name}.`);
+      const milli = parseQuantity(w.quantity)!;
+      if (!kilos && milli % 1000) refuse(`${p.name}: order whole ${p.unit}s, or buy by the kilo.`);
+      if (milli > 10_000_000) refuse(`For that much ${p.name}, please call us.`);
+      const price = kilos ? kiloPrice(Number(p.price_kobo), Number(p.unit_kg)) : Number(p.price_kobo);
+      total += lineTotal(milli, price);
+      return { ...w, price: (price / 100).toFixed(2) };
+    });
+    if (String(total) !== input.total) refuse("Our prices have changed. Reload the page to see the new total.");
+    // Orders belong to somebody; this one cannot log in.
+    const [site] = await q(
+      `insert into ops.users (name, email, role, password_hash, active)
+       values ('A customer on the website', $1, 'field_marketer', '-', false)
+       on conflict (email) do update set active = false returning *`,
+      [WEBSITE],
+    );
+    const number = await nextNumber(q, "ORD");
+    const [order] = await q(
+      `insert into ops.orders (number, source, submitted_by, customer_name, customer_phone,
+         fulfilment, address, notes, requested_items, status)
+       values ($1,'website',$2,$3,$4,$5,$6,$7,$8,'submitted') returning id`,
+      [number, site.id, d.customer_name, d.customer_phone, d.fulfilment, d.address, d.notes, JSON.stringify(items)],
+    );
+    await log(q, site as User, { id: order.id, status: null }, "submitted", "submitted");
+    return { id: order.id as string, number, total };
+  });
+}
+
 // ---------- everything that happens to an order afterwards ----------
 
 type Context = { q: Query; user: User; order: Row; input: Input; from: From };
@@ -376,10 +423,13 @@ async function postGoods(c: Context) {
   const unknown: string[] = [];
   for (const item of items) {
     const [product] = await c.q(
-      "select cost_kobo from ops.products where lower(name) = lower($1) and lower(unit) = lower($2)",
+      `select cost_kobo, case when lower(unit) = lower($2) then 1 else unit_kg end as size from ops.products
+       where lower(name) = lower($1) and (lower(unit) = lower($2) or (lower($2) = 'kg' and unit_kg is not null))`,
       [item.product, item.unit],
     );
-    if (product?.cost_kobo) cost += lineTotal(parseQuantity(item.quantity)!, Number(product.cost_kobo));
+    if (product?.cost_kobo) {
+      cost += Math.round(lineTotal(parseQuantity(item.quantity)!, Number(product.cost_kobo)) / Number(product.size));
+    }
     else unknown.push(item.product);
   }
   await post(c.q, c.user, {
@@ -412,8 +462,12 @@ const STEPS: Record<string, Step> = {
   return: {
     role: "marketing_manager",
     from: ["submitted"],
-    run: (c) =>
-      log(c.q, c.user, c.order, "returned", "returned", text(c.input, "note", "A reason", 2000)),
+    run: (c) => {
+      if (c.order.source === "website") {
+        refuse("A website customer cannot correct an order here. Call them and correct it yourself, or cancel it.");
+      }
+      return log(c.q, c.user, c.order, "returned", "returned", text(c.input, "note", "A reason", 2000));
+    },
   },
   accept_items: {
     role: "marketing_manager",
@@ -652,9 +706,10 @@ async function refunded(q: Query, orderId: string): Promise<number> {
 }
 
 async function resubmit(c: Context) {
-  if (c.order.status !== "returned" || c.order.submitted_by !== c.user.id) {
+  if (c.order.status !== "returned" || !(c.order.submitted_by === c.user.id || has(c.user, "director"))) {
     refuse("This order cannot be resubmitted.");
   }
+  if (c.order.submitted_by !== c.user.id) c.user = { ...c.user, role: "director" };
   const items = JSON.stringify(requestedItems(c.input));
   const changes = [await updateDetails(c)];
   if (items !== c.order.requested_items) {
@@ -811,11 +866,13 @@ function visibleEvents(user: User, events: Row[]): Row[] {
 }
 
 /** Who an order is waiting on, and for what. */
-export const nextFor = (o: Row) =>
-  waitingOn(o.status, o.doc_status, o.source, o.fulfilment, {
+export function nextFor(o: Row) {
+  const next = waitingOn(o.status, o.doc_status, o.source, o.fulfilment, {
     requested: !!o.refund_request,
     due: o.refund_due,
   });
+  return next && o.source === "website" && o.status === "submitted" ? { ...next, task: "Call the customer to confirm" } : next;
+}
 
 /** Whether that is this person. */
 export function isMine(user: User, o: Row) {
@@ -924,11 +981,14 @@ export async function getOrder(database: Database, user: User, id: string) {
     ? (JSON.parse(approved.content).items as PricedItem[]).map(
         ({ product, quantity, unit }) => ({ product, quantity, unit }),
       )
-    : JSON.parse(order.requested_items);
+    : (JSON.parse(order.requested_items) as RequestedItem[]).map(({ price, ...item }) =>
+        price && seesPrices(user) ? { ...item, price } : item,
+      );
+  const { requested_items: _, ...shown } = order;
   const kinds = user.signs ? VISIBLE_DOCS.director : rolesOf(user).flatMap((role) => VISIBLE_DOCS[role]);
   return {
     order: {
-      ...order,
+      ...shown,
       refund_request: money ? order.refund_request : order.refund_request && "asked",
       doc_status: current?.status ?? null,
       doc_author: current?.created_by ?? null,

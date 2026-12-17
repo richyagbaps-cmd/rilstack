@@ -5,13 +5,14 @@ import { COMPANY } from "./company.ts";
 /** What the website says until the director changes it at /staff/site. */
 const DEFAULTS: Site = {
   intro:
-    "We trade food, supplements and agricultural products, and take on field contracts. Based in Okota, Lagos.",
-  about: `${COMPANY.name} is a consumables trading company in Lagos, Nigeria, registered with the Corporate Affairs Commission under RC ${COMPANY.rc}.\n\nWe trade raw food items, packaged food, supplements and general agricultural products, and we take on field-related contracts.`,
+    "We trade fish, food, supplements and agricultural products, and take on field contracts. Based in Okota, Lagos.",
+  about: `${COMPANY.name} is a consumables trading company in Lagos, Nigeria, registered with the Corporate Affairs Commission under RC ${COMPANY.rc}.\n\nWe trade frozen fish, stockfish, raw food items, packaged food, supplements and general agricultural products, and we take on field-related contracts.`,
   hotlines: [COMPANY.phone],
   hours: "",
   address: COMPANY.address,
   email: COMPANY.email,
   services: [
+    { title: "Frozen fish and stockfish", text: "Mackerel, herring, hake, croaker and stockfish, by the pack or by the kilo." },
     { title: "Raw food items", text: "Unprocessed food items, traded in their raw form." },
     { title: "Packaged food items", text: "Food items that are packed and ready for sale." },
     { title: "Supplements", text: "Health and food supplements." },
@@ -41,6 +42,6 @@ export async function getSite(): Promise<Site> {
   return { ...DEFAULTS, ...(row?.value as Site | undefined) };
 }
 export const getProducts = () =>
-  fetchRows("select name, description, availability from ops.public_products order by lower(name)");
+  fetchRows("select name, description, availability, unit, price_kobo, unit_kg from ops.public_products order by lower(name)");
 
 export const telephone = (number: string) => `tel:${number.replace(/[^+\d]/g, "")}`;

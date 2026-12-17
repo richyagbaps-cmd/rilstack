@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "../../../../../lib/db.ts";
 import { canSeeFinance, chart } from "../../../../../lib/finance.ts";
 import { financeSettings } from "../../../../../lib/ledger.ts";
-import { has, naira, today } from "../../../../../lib/rules.ts";
+import { covers, naira, today } from "../../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { bookAction } from "../../../actions.ts";
 import { ActionForm, field } from "../../../forms.tsx";
@@ -22,19 +22,19 @@ export default async function Accounts() {
     "select distinct to_char(date, 'YYYY-MM') as period from ops.journal_entries order by 1 desc limit 24",
   )).map((r) => r.period as string);
   const months = used.filter((m) => m < today().slice(0, 7) && !closed.includes(m));
-  const posts = has(user, "accountant");
+  const posts = covers(user, "accountant");
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="font-slab text-2xl font-bold">Accounts</h1>
+        <h1 className="title">Accounts</h1>
         {Object.entries(TYPES).map(([type, label]) => (
-          <div key={type} className="mt-5 max-w-xl text-sm">
-            <h2 className="font-semibold">{label}</h2>
+          <div key={type} className="card mt-4 max-w-2xl text-sm">
+            <h2 className="heading">{label}</h2>
             <ul className="mt-1">
               {accounts
                 .filter((a) => a.type === type)
                 .map((a) => (
-                  <li key={a.code} className="flex justify-between gap-4 border-b border-slate-200 py-1.5">
+                  <li key={a.code} className="flex justify-between gap-4 border-b border-ink/10 py-1.5">
                     <Link className="hover:underline" href={`/staff/finance/journal?account=${a.code}`}>
                       {a.code} {a.name}
                     </Link>
@@ -45,8 +45,8 @@ export default async function Accounts() {
           </div>
         ))}
         {posts && (
-          <details className="mt-5 rounded-lg border border-slate-300 p-5">
-            <summary className="cursor-pointer font-medium">Add an account</summary>
+          <details className="mt-5 card">
+            <summary className="row">Add an account</summary>
             <div className="mt-4">
               <ActionForm key={accounts.length} action={bookAction} hidden={{ action: "add_account" }} submit="Add account">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -83,8 +83,8 @@ export default async function Accounts() {
         )}
       </section>
       <section>
-        <h2 className="text-lg font-semibold">Closing a month</h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <h2 className="heading">Closing a month</h2>
+        <p className="mt-1 text-sm text-ink/75">
           Once a month is closed, nothing can be posted into it. {closed.length ? `Closed: ${closed.join(", ")}.` : "No month is closed yet."}
         </p>
         {posts && (
@@ -100,7 +100,7 @@ export default async function Accounts() {
             )}
             {closed.length > 0 && (
               <details>
-                <summary className="cursor-pointer text-sm underline">Reopen a month</summary>
+                <summary className="more">Reopen a month</summary>
                 <div className="mt-3">
                   <ActionForm key={closed.join()} action={bookAction} hidden={{ action: "reopen_period" }} submit="Reopen" tone="danger">
                     <select className={field} name="period" aria-label="Month to reopen">
@@ -116,8 +116,8 @@ export default async function Accounts() {
           </div>
         )}
       </section>
-      <section className="max-w-xl">
-        <h2 className="mb-4 text-lg font-semibold">Settings</h2>
+      <section className="card max-w-2xl">
+        <h2 className="mb-4 heading">Settings</h2>
         {posts ? (
           <ActionForm key={JSON.stringify(settings)} action={bookAction} hidden={{ action: "settings" }} submit="Save settings">
             <Text

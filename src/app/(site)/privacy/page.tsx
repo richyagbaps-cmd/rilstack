@@ -5,9 +5,9 @@ export const metadata: Metadata = { title: "Privacy" };
 
 export default function Privacy() {
   return (
-    <article className="mx-auto max-w-2xl px-6 py-16 leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-ink [&_p]:mt-3">
-      <h1 className="font-slab text-4xl font-bold text-ink">Privacy policy</h1>
-      <p>Last updated: December 15, 2026</p>
+    <article className="mx-auto max-w-2xl px-6 pb-20 pt-32 leading-relaxed text-ink/85 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_p]:mt-3">
+      <h1 className="headline text-ink">Privacy policy</h1>
+      <p>Last updated: December 17, 2026</p>
 
       <h2>Who we are</h2>
       <p>
@@ -22,7 +22,7 @@ export default function Privacy() {
         use them to reply to you.
       </p>
       <p>
-        When you place an order with our staff, we record your name, phone
+        When you place an order on this website or with our staff, we record your name, phone
         number, delivery address, what you ordered and how you paid. We use this
         to fulfil the order and keep our accounts.
       </p>

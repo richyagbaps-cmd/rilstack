@@ -5,9 +5,9 @@ export const metadata: Metadata = { title: "Terms" };
 
 export default function Terms() {
   return (
-    <article className="mx-auto max-w-2xl px-6 py-16 leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-ink [&_p]:mt-3">
-      <h1 className="font-slab text-4xl font-bold text-ink">Website terms</h1>
-      <p>Last updated: December 15, 2026</p>
+    <article className="mx-auto max-w-2xl px-6 pb-20 pt-32 leading-relaxed text-ink/85 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_p]:mt-3">
+      <h1 className="headline text-ink">Website terms</h1>
+      <p>Last updated: December 17, 2026</p>
 
       <h2>About this website</h2>
       <p>
@@ -18,9 +18,15 @@ export default function Terms() {
 
       <h2>Information only</h2>
       <p>
-        Nothing on this website is financial, investment or legal advice, or an
-        offer to buy or sell anything. You cannot open an account or make a
+        Nothing on this website is financial, investment or legal advice. You cannot open an account or make a
         payment here.
+      </p>
+
+      <h2>Orders and prices</h2>
+      <p>
+        An order placed here is a request. It becomes final only when we call
+        you and confirm the goods, the total and the delivery. Prices can
+        change until then. Do not pay before we confirm.
       </p>
 
       <h2>Former customers</h2>

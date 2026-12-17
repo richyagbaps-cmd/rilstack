@@ -1,12 +1,13 @@
 import { db } from "../../../../../lib/db.ts";
 import { canSeeFinance, chart } from "../../../../../lib/finance.ts";
-import { has, naira, today } from "../../../../../lib/rules.ts";
+import { covers, naira, today } from "../../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { bookAction } from "../../../actions.ts";
 import { ActionForm, field } from "../../../forms.tsx";
 import { Area, BankSelect, Text } from "../../../order-forms.tsx";
 
-export default async function Bills() {
+export default async function Bills({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
+  const adding = !!(await searchParams).add;
   const user = await requireUser();
   if (!canSeeFinance(user)) return null;
   await noteRead(user, "Opened the bills");
@@ -18,13 +19,13 @@ export default async function Bills() {
      from ops.bills b join ops.accounts a on a.code = b.category
      order by b.paid_on is not null or b.voided_at is not null, coalesce(b.due_on, b.billed_on), b.number limit 300`,
   );
-  const posts = has(user, "accountant");
+  const posts = covers(user, "accountant");
   return (
     <div className="space-y-8">
-      <h1 className="font-slab text-2xl font-bold">Bills and expenses</h1>
+      <h1 className="title">Bills and expenses</h1>
       {posts && (
-        <details className="rounded-lg border border-slate-300 p-5">
-          <summary className="cursor-pointer font-medium">Record a bill or expense</summary>
+        <details className="card" open={adding}>
+          <summary className="row">Record a bill or expense</summary>
           <div className="mt-4">
             <ActionForm key={bills.length} action={bookAction} hidden={{ action: "add_bill" }} submit="Record">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -54,17 +55,17 @@ export default async function Bills() {
           </div>
         </details>
       )}
-      {!bills.length && <p className="text-slate-600">No bills yet.</p>}
-      <ul className="divide-y divide-slate-200 border-y border-slate-200 text-sm">
+      {!bills.length && <p className="text-ink/75">No bills yet.</p>}
+      <ul className="card-list text-sm">
         {bills.map((b) => {
           const late = !b.paid && !b.voided_at && b.due && b.due < today();
           return (
-            <li key={b.id} className={`py-3 ${b.voided_at ? "text-slate-600" : ""}`}>
+            <li key={b.id} className={`py-3 ${b.voided_at ? "text-ink/75" : ""}`}>
               <p className="flex flex-wrap justify-between gap-4">
                 <span className="font-semibold">{b.supplier}</span>
                 <span className="tabular-nums">{naira(Number(b.amount_kobo))}</span>
               </p>
-              <p className={late ? "font-medium text-red-800" : "text-slate-600"}>
+              <p className={late ? "font-medium text-red-800" : "text-ink/75"}>
                 {b.number}, {b.category_name.toLowerCase()}, {b.billed}
                 {b.description && `, ${b.description}`}.{" "}
                 {b.voided_at ? "Voided." : b.paid ? `Paid ${b.paid}.` : `Not paid${b.due ? `, due ${b.due}` : ""}.`}
@@ -73,7 +74,7 @@ export default async function Bills() {
                 <div className="mt-2 flex flex-wrap gap-6">
                   {!b.paid && (
                     <details>
-                      <summary className="cursor-pointer underline">Record payment</summary>
+                      <summary className="more">Record payment</summary>
                       <div className="mt-3">
                         <ActionForm action={bookAction} hidden={{ action: "pay_bill", bill_id: b.id }} submit="Bill is paid">
                           <Text label="Date paid" name="paid_on" type="date" value={today()} />
@@ -83,7 +84,7 @@ export default async function Bills() {
                     </details>
                   )}
                   <details>
-                    <summary className="cursor-pointer underline">Void</summary>
+                    <summary className="more">Void</summary>
                     <div className="mt-3">
                       <ActionForm action={bookAction} hidden={{ action: "void_bill", bill_id: b.id }} submit="Void this bill" tone="danger">
                         <Area label="Reason" name="note" />

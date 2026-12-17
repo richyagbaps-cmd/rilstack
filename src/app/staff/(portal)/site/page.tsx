@@ -11,7 +11,7 @@ function Long({ label, name, value, rows, hint }: { label: string; name: string;
     <label className="block text-sm font-medium">
       {label}
       <textarea className={field} name={name} rows={rows} defaultValue={value} />
-      {hint && <span className="mt-1 block font-normal text-slate-600">{hint}</span>}
+      {hint && <span className="mt-1 block font-normal text-ink/75">{hint}</span>}
     </label>
   );
 }
@@ -21,10 +21,11 @@ export default async function SiteContent() {
   const site = await getSite();
   return (
     <div className="max-w-2xl">
-      <h1 className="font-slab text-2xl font-bold">Website content</h1>
-      <p className="mb-6 mt-2 text-slate-600">
+      <h1 className="title">Website content</h1>
+      <p className="mb-6 mt-2 text-ink/75">
         Anyone can read this. Products are chosen on the Products page.
       </p>
+      <div className="card">
       <ActionForm key={JSON.stringify(site)} action={siteAction} submit="Save and publish">
         <Long label="Introduction on the front page" name="intro" rows={3} value={site.intro} />
         <Long
@@ -40,6 +41,7 @@ export default async function SiteContent() {
         <Text label="Address" name="address" value={site.address} />
         <Text label="Email" name="email" type="email" value={site.email} />
       </ActionForm>
+      </div>
     </div>
   );
 }

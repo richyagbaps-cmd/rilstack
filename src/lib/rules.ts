@@ -19,10 +19,8 @@ export type User = {
 };
 export const rolesOf = (user: User): Role[] => [...new Set([user.role, ...(user.extra_roles ?? [])])];
 export const has = (user: User, ...roles: Role[]) => rolesOf(user).some((role) => roles.includes(role));
-/** The director may also do the marketing manager's and warehouse's steps, never the accountant's. */
-export const covers = (user: User, role: Role) =>
-  has(user, role) ||
-  (has(user, "director") && (role === "marketing_manager" || role === "warehouse"));
+/** The director may do every role's work. It is recorded as done by the director. */
+export const covers = (user: User, role: Role) => has(user, role) || has(user, "director");
 export const seesPrices = (user: User) =>
   has(user, "marketing_manager", "accountant", "director") || !!user.signs;
 
@@ -32,7 +30,11 @@ export const SOURCES: Record<string, Role> = {
   officer: "marketing_officer",
   manager: "marketing_manager",
   director: "director",
+  website: "marketing_manager",
 };
+/** Who to show an order as coming from. */
+export const sourceName = (source: string) =>
+  source === "website" ? "website" : ROLES[SOURCES[source]].toLowerCase();
 
 export const STATUSES = {
   submitted: "Submitted",
@@ -136,7 +138,8 @@ export function canCancel(role: Role, status: Status, paymentConfirmed: boolean)
   return role === "director" || (role === "marketing_manager" && !paymentConfirmed);
 }
 
-export type RequestedItem = { product: string; quantity: string; unit: string };
+/** `price` is what the website showed the customer, in naira. */
+export type RequestedItem = { product: string; quantity: string; unit: string; price?: string };
 export type PricedItem = RequestedItem & { unit_price: number; line_total: number };
 
 /** "1,250.50" -> 125050 kobo, or null if it is not a valid amount. */
@@ -186,3 +189,6 @@ export function age(since: string | Date, now = Date.now()) {
   const days = Math.floor(hours / 24);
   return days === 1 ? "1 day" : `${days} days`;
 }
+
+/** Kobo for one kilo of something sold in packs, rounded up so that kilos never undercut the pack. */
+export const kiloPrice = (packKobo: number, packKilos: number) => Math.ceil(Math.round((packKobo / packKilos) * 1000) / 1000);

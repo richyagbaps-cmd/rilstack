@@ -209,7 +209,8 @@ const entry = (debit: string, credit: string, date = today()): Input => ({
 
 test("journal entries balance, are never edited, and are reversed instead", async () => {
   await no(books("accountant", "journal", entry("100", "99")), /equal/);
-  await no(books("director", "journal", entry("100", "100")), /role cannot/);
+  await no(books("marketing_manager", "journal", entry("100", "100")), /role cannot/);
+  await no(books("warehouse", "journal", entry("100", "100")), /role cannot/);
   await books("accountant", "journal", entry("100", "100"));
   assert.equal(await balance("6000"), 10000);
   const [e] = await journal(database.query, { account: "6000" });

@@ -166,7 +166,7 @@ alter table ops.users add column if not exists signer_until timestamptz;
 
 alter table ops.orders drop constraint if exists orders_source_check;
 alter table ops.orders add constraint orders_source_check
-  check (source in ('field_marketer','officer','manager','director'));
+  check (source in ('field_marketer','officer','manager','director','website'));
 alter table ops.orders add column if not exists refund_request text;
 alter table ops.orders add column if not exists refund_due boolean not null default false;
 
@@ -194,9 +194,13 @@ create table if not exists ops.products (
 create unique index if not exists products_name on ops.products (lower(name));
 create table if not exists ops.settings (key text primary key, value jsonb not null);
 
+-- The price for one unit, such as a carton, and how many kilos are in it.
+alter table ops.products add column if not exists price_kobo bigint check (price_kobo > 0);
+alter table ops.products add column if not exists unit_kg numeric(8,3) check (unit_kg > 0);
+
 -- All that the public website ever reads.
 create or replace view ops.public_products as
-  select name, description, availability from ops.products where public_visible and active;
+  select name, description, availability, unit, price_kobo, unit_kg from ops.products where public_visible and active;
 create or replace view ops.public_site as
   select value from ops.settings where key = 'site';
 
@@ -333,3 +337,17 @@ create table if not exists ops.ledger_queries (
   answered_by uuid references ops.users(id),
   answered_at timestamptz
 );
+
+-- ---------- the practice year ----------
+-- Made-up records to learn from. They are kept apart so that they can never reach the real books.
+create table if not exists ops.practice_log (
+  id serial primary key,
+  day date not null,
+  kind text not null,
+  title text not null,
+  details text not null default '',
+  money_in bigint not null default 0,
+  money_out bigint not null default 0,
+  kilos numeric(12,3) not null default 0
+);
+create index if not exists practice_day on ops.practice_log (day, id);

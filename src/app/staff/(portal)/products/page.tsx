@@ -1,7 +1,8 @@
 import { AVAILABILITY, listProducts, type Availability } from "../../../../lib/catalog.ts";
 import { db } from "../../../../lib/db.ts";
-import { has, naira } from "../../../../lib/rules.ts";
+import { covers, has, kiloPrice, naira } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
+import { Sticker, characterFor } from "../../../stickers.tsx";
 import { productAction } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Text } from "../../order-forms.tsx";
@@ -11,25 +12,29 @@ export default async function Products() {
   const products = await listProducts((await db()).query, user);
   const stock = has(user, "warehouse", "director");
   const listing = has(user, "director");
-  const cost = has(user, "accountant");
+  const cost = covers(user, "accountant");
   return (
     <div className="max-w-3xl space-y-10">
       <section>
-        <h1 className="font-slab text-2xl font-bold">Products</h1>
-        {!products.length && <p className="mt-3 text-slate-600">No products yet.</p>}
-        <ul className="mt-4 divide-y divide-slate-200">
+        <h1 className="title">Products</h1>
+        {!products.length && <p className="mt-3 text-ink/75">No products yet.</p>}
+        <ul className={products.length ? "card-list mt-4" : ""}>
           {products.map((p) => (
-            <li key={p.id} className="py-4">
+            <li key={p.id} className="flex gap-4 py-4">
+              <span className="w-16 shrink-0"><Sticker name={characterFor(p.name)} /></span>
+              <div className="min-w-0 flex-1">
               <p>
                 <span className="font-semibold">{p.name}</span>
-                {p.unit && <span className="text-slate-600"> ({p.unit})</span>}
-                <span className={`ml-3 text-sm font-medium ${p.availability === "in_stock" ? "text-green-800" : p.availability === "low" ? "text-amber-900" : "text-red-800"}`}>
+                {p.unit && <span className="text-ink/75"> ({p.unit})</span>}
+                <span className={`ml-3 inline-block rounded-full px-3 py-0.5 text-sm font-bold ${p.availability === "in_stock" ? "bg-mint" : p.availability === "low" ? "bg-maize" : "bg-peach"}`}>
                   {AVAILABILITY[p.availability as Availability]}
                 </span>
-                {!p.active && <span className="ml-3 text-sm text-slate-600">No longer sold</span>}
+                {!p.active && <span className="ml-3 text-sm text-ink/75">No longer sold</span>}
               </p>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-ink/75">
                 {[
+                  p.price_kobo && `sells at ${naira(Number(p.price_kobo))}`,
+                  p.price_kobo && p.unit_kg && p.unit !== "kg" && `${naira(kiloPrice(Number(p.price_kobo), Number(p.unit_kg)))} per kg`,
                   p.internal_quantity && `${p.internal_quantity} in the store`,
                   p.cost_kobo && `costs us ${naira(Number(p.cost_kobo))}`,
                   listing && (p.public_visible ? "on the website" : "not on the website"),
@@ -39,7 +44,7 @@ export default async function Products() {
               </p>
               {(stock || cost) && (
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-sm underline">Change</summary>
+                  <summary className="more">Change</summary>
                   <div className="mt-3">
                     <ActionForm key={JSON.stringify(p)} action={productAction} hidden={{ product_id: p.id }} submit="Save">
                       <div className="grid gap-4 sm:grid-cols-2">
@@ -58,7 +63,23 @@ export default async function Products() {
                         {stock && (
                           <Text label="Quantity in the store (optional)" name="internal_quantity" value={p.internal_quantity} hint="Never shown to customers." />
                         )}
-                        {listing && <Text label="Unit" name="unit" value={p.unit} hint="Such as bags or cartons." />}
+                        {listing && <Text label="Unit" name="unit" value={p.unit} hint="One of them, such as carton or bag." />}
+                        {listing && (
+                          <Text
+                            label={`Selling price for one ${p.unit || "unit"} (₦)`}
+                            name="price"
+                            value={p.price_kobo ? (Number(p.price_kobo) / 100).toFixed(2) : ""}
+                            hint="Customers see this on the website. Empty means ask for the price."
+                          />
+                        )}
+                        {listing && (
+                          <Text
+                            label={`Kilos in one ${p.unit || "unit"} (optional)`}
+                            name="unit_kg"
+                            value={p.unit_kg ? String(Number(p.unit_kg)) : ""}
+                            hint="Lets customers see a price per kg and buy by the kilo."
+                          />
+                        )}
                         {listing && <Text label="Description for the website" name="description" value={p.description} />}
                         {cost && (
                           <Text
@@ -83,17 +104,18 @@ export default async function Products() {
                   </div>
                 </details>
               )}
+              </div>
             </li>
           ))}
         </ul>
       </section>
       {stock && (
-        <section>
-          <h2 className="mb-4 text-lg font-semibold">Add a product</h2>
+        <section id="add" className="card scroll-mt-6">
+          <h2 className="mb-4 heading">Add a product</h2>
           <ActionForm key={products.length} action={productAction} submit="Add product">
             <div className="grid gap-4 sm:grid-cols-2">
               <Text label="Name" name="name" />
-              <Text label="Unit" name="unit" hint="Such as bags or cartons." />
+              <Text label="Unit" name="unit" hint="One of them, such as carton or bag." />
             </div>
           </ActionForm>
         </section>

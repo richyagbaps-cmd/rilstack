@@ -32,6 +32,13 @@ The director then adds everyone else from the Staff page.
 - `src/lib/catalog.ts`: products and website content. The public pages read only the
   `ops.public_products` and `ops.public_site` views.
 
+### Prices, the plan and the practice year
+
+Prices are set by the director on the staff Products page. `node scripts/business-plan.ts private/plan.json`
+loads the price list, the business plan and a made-up year of trading into the database. It replaces the
+practice year and those products' prices and costs. `private/` is never in git, and no cost or plan figure may be
+put in this repository. The practice year has its own table and never touches the ledger.
+
 ### Backups
 
 Windows Task Scheduler runs `scripts/backup.ps1` at 21:00 every night on the office computer ("Rick

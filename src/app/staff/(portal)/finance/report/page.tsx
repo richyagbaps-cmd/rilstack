@@ -16,7 +16,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const side = (i: number) => (i ? "pl-3 text-right" : "pr-3 text-left");
   return (
     <div className="space-y-6">
-      <form className="grid items-end gap-4 sm:grid-cols-4 print:hidden">
+      <form className="card grid items-end gap-4 sm:grid-cols-4 print:hidden">
         <label className="text-sm font-medium">
           Report
           <select className={field} name="name" defaultValue={name}>
@@ -35,14 +35,14 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           To
           <input className={field} type="date" name="to" defaultValue={to} />
         </label>
-        <button className="rounded-md bg-ink px-4 py-2 font-semibold text-white hover:bg-[#243d5e]">Show</button>
+        <button className="btn bg-ink text-white">Show</button>
       </form>
-      <h1 className="font-slab text-2xl font-bold">{report.title}</h1>
+      <h1 className="title">{report.title}</h1>
       {report.rows.length ? (
-        <div className="overflow-x-auto">
+        <div className="card overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
             <thead>
-              <tr className="border-b border-slate-400">
+              <tr className="border-b border-ink/40">
                 {report.columns.map((c, i) => (
                   <th key={i} className={`py-2 font-medium ${side(i)}`}>
                     {c}
@@ -52,7 +52,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
             </thead>
             <tbody>
               {report.rows.map((row, r) => (
-                <tr key={r} className={`border-b border-slate-200 ${/^(Total |Gross)/.test(String(row[0])) ? "font-semibold" : ""}`}>
+                <tr key={r} className={`border-b border-ink/10 ${/^(Total |Gross)/.test(String(row[0])) ? "font-semibold" : ""}`}>
                   {row.map((cell, i) => (
                     <td key={i} className={`py-2 ${side(i)}`}>
                       {show(cell)}
@@ -75,7 +75,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           </table>
         </div>
       ) : (
-        <p className="text-slate-600">Nothing to show for these dates.</p>
+        <p className="text-ink/75">Nothing to show for these dates.</p>
       )}
       <div className="flex flex-wrap items-center gap-5 print:hidden">
         <PrintButton />

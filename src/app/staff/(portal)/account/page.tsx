@@ -8,8 +8,9 @@ export default async function Account() {
   const user = await requireUser();
   return (
     <div className="max-w-md">
-      <h1 className="font-slab text-2xl font-bold">Your account</h1>
-      <p className="mb-6 mt-2 text-slate-600">{user.email}</p>
+      <h1 className="title">Your account</h1>
+      <p className="mb-6 mt-2 text-ink/75">{user.email}</p>
+      <div className="card">
       <ActionForm action={changePassword} submit="Change password">
         <Text label="Current password" name="password" type="password" autoComplete="current-password" />
         <Text
@@ -20,6 +21,7 @@ export default async function Account() {
           hint={`At least ${MIN_PASSWORD} characters. Four unrelated words work well.`}
         />
       </ActionForm>
+      </div>
     </div>
   );
 }

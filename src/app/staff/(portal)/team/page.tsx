@@ -3,6 +3,7 @@ import { db } from "../../../../lib/db.ts";
 import { MIN_PASSWORD } from "../../../../lib/passwords.ts";
 import { ROLES, has, type Role } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
+import { Avatar } from "../../../stickers.tsx";
 import { addStaff, updateStaff } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Text } from "../../order-forms.tsx";
@@ -24,7 +25,7 @@ export default async function Team() {
     `select id, name, email, role, extra_roles, active,
             case when signer_until > now() then
               ((signer_until at time zone 'Africa/Lagos')::date - 1)::text end as signs_until, totp_secret is not null as enrolled
-     from ops.users order by active desc, name`,
+     from ops.users where email <> 'website@system.invalid' order by active desc, name`,
   );
   const log = await database.query(
     `select l.id, l.event, l.ip, l.created_at, u.name from ops.security_log l
@@ -34,19 +35,21 @@ export default async function Team() {
   return (
     <div className="max-w-3xl space-y-10">
       <section>
-        <h1 className="font-slab text-2xl font-bold">Staff</h1>
-        <ul className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
+        <h1 className="title">Staff</h1>
+        <ul className="mt-4 card-list">
           {staff.map((s) => (
-            <li key={s.id} className="py-3">
+            <li key={s.id} className="flex gap-4 py-4">
+              <Avatar name={s.name} />
+              <div className="min-w-0 flex-1">
               <p>
                 <span className="font-semibold">{s.name}</span>, {[s.role, ...s.extra_roles].map((r) => ROLES[r as Role].toLowerCase()).join(", ")}
                 {!s.active && <span className="text-red-800"> (access removed)</span>}
               </p>
-              <p className="text-sm text-slate-600">{s.email}, {s.enrolled ? "phone codes on" : "phone codes not set up yet"}
+              <p className="text-sm text-ink/75">{s.email}, {s.enrolled ? "phone codes on" : "phone codes not set up yet"}
                 {s.signs_until && `, signs for the director until ${s.signs_until}`}</p>
               {s.id !== user.id && (
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-sm underline">Manage</summary>
+                  <summary className="more">Manage</summary>
                   <div className="mt-4 space-y-6">
                     <ActionForm
                       key={`${s.role}-${s.extra_roles}`}
@@ -110,7 +113,7 @@ export default async function Team() {
                         submit="Set up a new phone"
                         tone="plain"
                       >
-                        <p className="text-sm text-slate-600">
+                        <p className="text-sm text-ink/75">
                           For a lost or changed phone. Speak to them first: the next person to log in with
                           their password sets up the new phone.
                         </p>
@@ -128,12 +131,13 @@ export default async function Team() {
                   </div>
                 </details>
               )}
+              </div>
             </li>
           ))}
         </ul>
       </section>
-      <section>
-        <h2 className="mb-4 text-lg font-semibold">Add a staff member</h2>
+      <section id="add" className="card scroll-mt-6">
+        <h2 className="mb-4 heading">Add a staff member</h2>
         <ActionForm key={staff.length} action={addStaff} submit="Create account">
           <div className="grid gap-4 sm:grid-cols-2">
             <Text label="Name" name="name" />
@@ -163,18 +167,18 @@ export default async function Team() {
         </ActionForm>
       </section>
       <section>
-        <h2 className="text-lg font-semibold">Security log</h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <h2 className="heading">Security log</h2>
+        <p className="mt-1 text-sm text-ink/75">
           The last 50 logins and account changes. If you see one nobody made, set that person a new password.
         </p>
-        <ul className="mt-4 divide-y divide-slate-200 border-y border-slate-200 text-sm">
+        <ul className="mt-4 card-list text-sm">
           {log.map((l) => (
             <li key={l.id} className="py-2">
               <p>
                 {l.name && <strong>{l.name}: </strong>}
                 {l.event}
               </p>
-              <p className="text-slate-600">
+              <p className="text-ink/75">
                 {when.format(new Date(l.created_at))}, from {l.ip}
               </p>
             </li>

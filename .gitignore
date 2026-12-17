@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local test database
 /.data/
+
+# costs, salaries and plans: this repository is public
+/private/

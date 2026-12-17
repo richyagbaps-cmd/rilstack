@@ -27,21 +27,21 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
   const last = rows.at(-1);
   return (
     <div className="space-y-6">
-      <h1 className="font-slab text-2xl font-bold">Audit log</h1>
-      <p className="text-slate-600">Every step, change and login. Nothing here can be edited or removed in the app.</p>
+      <h1 className="title">Audit log</h1>
+      <p className="text-ink/75">Every step, change and login. Nothing here can be edited or removed in the app.</p>
       <nav className="flex flex-wrap gap-2 text-sm" aria-label="Type of record">
         {Object.entries(KINDS).map(([value, label]) => (
           <Link
             key={value}
             href={value ? `/staff/audit?kind=${value}` : "/staff/audit"}
             aria-current={kind === value ? "page" : undefined}
-            className={`rounded-full border px-3 py-1 ${kind === value ? "border-ink bg-ink text-white" : "border-slate-400"}`}
+            className="chip"
           >
             {label}
           </Link>
         ))}
       </nav>
-      <ol className="divide-y divide-slate-200 border-y border-slate-200 text-sm">
+      <ol className="card-list text-sm">
         {rows.map((r) => (
           <li key={r.id} className="py-2">
             <p className="break-words">
@@ -52,14 +52,14 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
               )}
               {r.event}
             </p>
-            <p className="text-slate-600">
+            <p className="text-ink/75">
               {r.name ? `${r.name} (${ROLES[r.role as Role].toLowerCase()})` : "Nobody logged in"}, {when(r.created_at)}
               {r.ip && `, from ${r.ip}`}
             </p>
           </li>
         ))}
       </ol>
-      {!rows.length && <p className="text-slate-600">Nothing recorded yet.</p>}
+      {!rows.length && <p className="text-ink/75">Nothing recorded yet.</p>}
       {rows.length === 100 && (
         <Link className="underline" href={`/staff/audit?kind=${kind}&before=${encodeURIComponent(new Date(last!.created_at).toISOString())}`}>
           Older

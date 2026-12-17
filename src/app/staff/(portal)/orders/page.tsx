@@ -22,8 +22,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
   }
   return (
     <div className="space-y-8">
-      <h1 className="font-slab text-2xl font-bold">Orders</h1>
-      <form className="grid items-end gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <h1 className="title">Orders</h1>
+      <form className="card grid items-end gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <label className="text-sm font-medium lg:col-span-2">
           Order number, customer or phone
           <input className={field} name="q" type="search" defaultValue={filter.q} />
@@ -45,7 +45,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
             <option value="">Anyone</option>
             {Object.entries(SOURCES).map(([value, role]) => (
               <option key={value} value={value}>
-                {ROLES[role]}
+                {value === "website" ? "Website" : ROLES[role]}
               </option>
             ))}
           </select>
@@ -58,21 +58,21 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
           To
           <input className={field} name="to" type="date" defaultValue={filter.to} />
         </label>
-        <button className="rounded-md bg-ink px-4 py-2 font-semibold text-white hover:bg-[#243d5e]">Search</button>
+        <button className="btn bg-ink text-white">Search</button>
       </form>
       <section>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink/75">
           {orders.length === 500 ? "Showing the first 500. Narrow the search to see others." : `${orders.length} found`}
         </p>
         <OrderList orders={orders} empty="No orders match." />
       </section>
       {has(user, "marketing_manager", "director") && people.size > 0 && (
         <section>
-          <h2 className="text-lg font-semibold">By person, for the orders above</h2>
-          <div className="mt-3 overflow-x-auto">
+          <h2 className="heading">By person, for the orders above</h2>
+          <div className="card mt-3 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-400 text-left">
+                <tr className="border-b border-ink/40 text-left">
                   <th className="py-2 pr-3 font-medium">Name</th>
                   {["Sent", "Returned now", "Completed", "Cancelled"].map((h) => (
                     <th key={h} className="py-2 pl-3 text-right font-medium">
@@ -83,7 +83,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
               </thead>
               <tbody>
                 {[...people].map(([id, p]) => (
-                  <tr key={id} className="border-b border-slate-200 tabular-nums">
+                  <tr key={id} className="border-b border-ink/10 tabular-nums">
                     <td className="py-2 pr-3">{p.name}</td>
                     {[p.sent, p.returned, p.done, p.cancelled].map((n, i) => (
                       <td key={i} className="py-2 pl-3 text-right">

@@ -1,13 +1,14 @@
 import type { Database, Query, Row } from "./db.ts";
 import { optional, refuse, text, type Input } from "./input.ts";
-import { has, parseNaira, type User } from "./rules.ts";
+import { covers, has, kiloPrice, parseNaira, seesPrices, type User } from "./rules.ts";
 
+const naira2 = (kobo: number) => (kobo / 100).toFixed(2);
 export const AVAILABILITY = { in_stock: "In stock", low: "Low stock", out: "Out of stock" } as const;
 export type Availability = keyof typeof AVAILABILITY;
 
-/** The warehouse keeps stock up to date, the director keeps the listing, the accountant keeps costs. */
+/** The warehouse keeps stock up to date, the accountant keeps costs, the director can change everything. */
 export async function saveProduct(database: Database, user: User, input: Input): Promise<string> {
-  const [stock, listing, cost] = [has(user, "warehouse", "director"), has(user, "director"), has(user, "accountant")];
+  const [stock, listing, cost] = [has(user, "warehouse", "director"), has(user, "director"), covers(user, "accountant")];
   if (!stock && !cost) refuse("Your role cannot change products.");
   return database.tx(async (q) => {
     if (!input.product_id) {
@@ -33,13 +34,20 @@ export async function saveProduct(database: Database, user: User, input: Input):
       next.public_visible = input.public_visible === "on";
       next.active = input.active === "on";
     }
-    if (cost) {
+    if (listing && input.price !== undefined) {
+      next.price_kobo = input.price.trim() ? parseNaira(input.price) || refuse("Enter a valid price.") : null;
+      const kilos = input.unit_kg?.trim();
+      if (kilos && !(Number(kilos) > 0 && Number(kilos) < 100_000)) refuse("Enter the kilos in one unit, such as 10.");
+      next.unit_kg = kilos || null;
+      if (next.price_kobo && !next.unit) refuse("Enter the unit this price is for, such as carton.");
+    }
+    if (cost && input.cost !== undefined) {
       next.cost_kobo = input.cost?.trim() ? parseNaira(input.cost) || refuse("Enter a valid cost.") : null;
     }
     await q(
       `update ops.products set availability = $2, internal_quantity = $3, description = $4, unit = $5,
-         public_visible = $6, active = $7, cost_kobo = $8 where id = $1`,
-      [old.id, next.availability, next.internal_quantity, next.description, next.unit, next.public_visible, next.active, next.cost_kobo],
+         public_visible = $6, active = $7, cost_kobo = $8, price_kobo = $9, unit_kg = $10 where id = $1`,
+      [old.id, next.availability, next.internal_quantity, next.description, next.unit, next.public_visible, next.active, next.cost_kobo, next.price_kobo, next.unit_kg],
     );
     const changed = Object.keys(next).filter((key) => String(next[key]) !== String(old[key]));
     return `Changed ${old.name}: ${changed.map((k) => `${k.replace("_kobo", "").replaceAll("_", " ")} from "${old[k] ?? ""}" to "${next[k] ?? ""}"`).join(", ") || "nothing"}`;
@@ -55,14 +63,21 @@ export async function listProducts(q: Query, user: User): Promise<Row[]> {
     ...r,
     cost_kobo: cost ? r.cost_kobo : null,
     internal_quantity: inside ? r.internal_quantity : "",
+    price_kobo: r.public_visible || seesPrices(user) ? r.price_kobo : null,
   }));
 }
 
-export type Choice = { name: string; unit: string; stock: string };
+/** Prices are in naira, ready to put in a price box. */
+export type Choice = { name: string; unit: string; stock: string; price?: string; kiloPrice?: string };
 /** For picking products while typing an order. */
-export async function productChoices(q: Query): Promise<Choice[]> {
-  const rows = await q("select name, unit, availability from ops.products where active order by lower(name)");
-  return rows.map((r) => ({ name: r.name, unit: r.unit, stock: AVAILABILITY[r.availability as Availability] }));
+export async function productChoices(q: Query, prices = false): Promise<Choice[]> {
+  const rows = await q("select name, unit, availability, price_kobo, unit_kg from ops.products where active order by lower(name)");
+  return rows.map((r) => ({ name: r.name, unit: r.unit, stock: AVAILABILITY[r.availability as Availability],
+    ...(prices && r.price_kobo && {
+      price: naira2(Number(r.price_kobo)),
+      ...(r.unit_kg && { kiloPrice: naira2(kiloPrice(Number(r.price_kobo), Number(r.unit_kg))) }),
+    }),
+  }));
 }
 
 // ---------- the public website ----------

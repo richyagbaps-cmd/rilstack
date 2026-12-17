@@ -9,9 +9,11 @@ export default async function ChoosePassword() {
   const user = await requireVerified();
   if (!user.must_change) redirect("/staff");
   return (
-    <main className="mx-auto max-w-sm px-5 py-16">
-      <h1 className="font-slab text-2xl font-bold">Choose your own password</h1>
-      <p className="mb-6 mt-2 text-slate-600">Replace the temporary one you were given, so only you know it.</p>
+    <main className="min-h-screen bg-sky px-4 py-16">
+      <div className="mx-auto max-w-md">
+      <h1 className="title">Choose your own password</h1>
+      <p className="mb-6 mt-2 text-ink/75">Replace the temporary one you were given, so only you know it.</p>
+      <div className="card">
       <ActionForm action={changePassword} submit="Save password">
         <Text label="Temporary password" name="password" type="password" autoComplete="current-password" />
         <Text
@@ -22,6 +24,8 @@ export default async function ChoosePassword() {
           hint={`At least ${MIN_PASSWORD} characters. Four unrelated words work well.`}
         />
       </ActionForm>
+      </div>
+      </div>
     </main>
   );
 }

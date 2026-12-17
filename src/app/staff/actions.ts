@@ -153,6 +153,7 @@ export async function productAction(_: Result, form: FormData): Promise<Result> 
   });
   revalidatePath("/staff/products");
   revalidatePath("/products");
+  revalidatePath("/");
   return result ?? { done: "Saved." };
 }
 

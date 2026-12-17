@@ -1,15 +1,19 @@
 import Link from "next/link";
+import { Sticker } from "./stickers.tsx";
 
 export default function NotFound() {
   return (
-    <div className="mx-auto max-w-2xl px-6 py-24">
-      <h1 className="font-slab text-4xl font-bold">Page not found</h1>
-      <p className="mt-4 text-slate-600">
-        This page doesn&apos;t exist or has been removed.
-      </p>
-      <Link href="/" className="mt-8 inline-block font-semibold underline">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-sky px-6 py-16 text-center">
+      <div className="scene w-48">
+        <div className="hop">
+          <Sticker name="yam" />
+        </div>
+      </div>
+      <h1 className="headline mt-8">Page not found</h1>
+      <p className="mt-4 text-xl">This page doesn&apos;t exist or has been removed.</p>
+      <Link href="/" className="btn mt-8 bg-ink text-white">
         Go to the home page
       </Link>
-    </div>
+    </main>
   );
 }

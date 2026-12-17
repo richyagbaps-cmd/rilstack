@@ -1,77 +1,63 @@
 import Image from "next/image";
-import Link from "next/link";
-import { getProducts, getSite, telephone } from "../site-content.ts";
-import { ProductList } from "./product-list.tsx";
-import { Contact, Services, Steps } from "./sections.tsx";
+import { getSite, telephone } from "../site-content.ts";
+import { Pit } from "./pit.tsx";
+import { Awning, Contact, Services, Steps } from "./sections.tsx";
+import { Shop } from "./shop.tsx";
 
 export const revalidate = 3600;
 
 export default async function Home() {
   const site = await getSite();
-  const products = await getProducts();
   return (
     <>
-      <section className="bg-maize">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 pb-14 pt-8 md:grid-cols-[1.15fr_1fr] md:pb-20 md:pt-12">
-          <div>
-            <h1 className="font-slab text-[2.75rem] font-extrabold leading-[1.05] sm:text-6xl lg:text-7xl">
-              Rick Investments Limited
+      <section className="relative z-10">
+        <div className="relative min-h-[46rem] overflow-hidden bg-maize md:min-h-[max(46rem,100svh)]">
+          <Pit />
+          <div className="wrap pointer-events-none relative pt-28 text-center md:pt-32">
+            <h1 className="font-fat text-[3.1rem] leading-[0.95] sm:text-7xl lg:text-[6rem]">
+              From farm to market,{" "}
+              <span className="mt-5 inline-block -rotate-2 sm:mt-4 whitespace-nowrap rounded-[1.6rem] bg-tomato px-5 pb-3 pt-2 ring-8 ring-white">
+                no wahala
+              </span>
             </h1>
-            <p className="mt-6 max-w-lg text-xl leading-relaxed">{site.intro}</p>
-            <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4 text-lg">
-              <a
-                href={telephone(site.hotlines[0])}
-                className="rounded-md bg-ink px-6 py-3.5 font-semibold text-white hover:bg-[#243d5e]"
-              >
+            <p className="mx-auto mt-8 max-w-xl text-xl leading-relaxed">{site.intro}</p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3 text-lg">
+              <a href={telephone(site.hotlines[0])} className="btn pointer-events-auto bg-ink text-white">
                 Call {site.hotlines[0]}
               </a>
-              <Link href="/products" className="font-semibold underline underline-offset-4">
-                See our products
-              </Link>
+              <a href="#order" className="btn pointer-events-auto bg-white">
+                See prices and order
+              </a>
             </div>
           </div>
-          <Image
-            src="/images/rick-investments-logo.png"
-            alt=""
-            width={871}
-            height={900}
-            className="pressed mx-auto h-auto w-72 md:w-full md:max-w-md"
-            priority
-          />
         </div>
-        <div className="seam" />
+        <Awning colour="#ffc21a" />
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 py-16 md:py-24">
-        <h2 className="mb-8 font-slab text-3xl font-bold md:text-4xl">What we trade</h2>
+      <Shop />
+
+      <section className="wrap pb-20 pt-24 md:pb-28 md:pt-32">
+        <h2 className="headline mb-10">What we trade</h2>
         <Services site={site} />
       </section>
 
-      {products.length > 0 && (
-        <section className="mx-auto max-w-6xl px-6 pb-16 md:pb-24">
-          <h2 className="mb-3 font-slab text-3xl font-bold md:text-4xl">In the store</h2>
-          <ProductList products={products.slice(0, 6)} />
-          {products.length > 6 && (
-            <Link href="/products" className="mt-6 inline-block text-lg font-semibold underline underline-offset-4">
-              See all {products.length} products
-            </Link>
-          )}
-        </section>
-      )}
-
-      <section className="bg-[#eef3f6]">
-        <div className="mx-auto max-w-6xl px-6 py-16 md:py-24">
-          <h2 className="mb-10 font-slab text-3xl font-bold md:text-4xl">How to order</h2>
+      <section className="bg-[#d3efff]">
+        <div className="wrap pb-20 pt-28 md:pb-28 md:pt-36">
+          <h2 className="headline mb-6">How to order</h2>
           <Steps />
         </div>
       </section>
 
-      <section className="bg-maize">
-        <div className="mx-auto max-w-6xl px-6 py-16 md:py-24">
-          <h2 className="sr-only">Contact</h2>
-          <Contact site={site} />
+      <section className="bg-pink">
+        <div className="wrap grid items-center gap-12 py-20 md:py-28 lg:grid-cols-[1fr_auto]">
+          <div>
+            <h2 className="sr-only">Contact</h2>
+            <Contact site={site} />
+          </div>
+          <div className="mx-auto w-56 rotate-6 overflow-hidden rounded-full bg-white p-9 lg:w-72">
+            <Image src="/images/rick-investments-logo.png" alt="" width={871} height={900} className="h-auto w-full" />
+          </div>
         </div>
-        <div className="seam" />
       </section>
     </>
   );

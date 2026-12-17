@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { productChoices } from "../../../../../lib/catalog.ts";
 import { db, type Row } from "../../../../../lib/db.ts";
-import { ROLES, SOURCES, STATUSES, age, has, naira, when, type Role, type Status } from "../../../../../lib/rules.ts";
+import { ROLES, STATUSES, age, has, naira, seesPrices, sourceName, when, type Role, type Status } from "../../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { getOrder, nextFor } from "../../../../../lib/workflow.ts";
+import { Avatar } from "../../../../stickers.tsx";
 import { DocumentView } from "../../../document.tsx";
+import { Progress } from "../../../progress.tsx";
 import { OrderActions } from "../../../order-forms.tsx";
 
 export const metadata: Metadata = { title: "Order" };
@@ -24,7 +26,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { order, docs, events, payments, items, docStatus, refunded } = found;
   if (has(user, "accountant", "director")) await noteRead(user, `Opened order ${order.number}`);
   const banks = await database.query("select code, name from ops.accounts where is_bank and active order by code");
-  const choices = await productChoices(database.query);
+  const choices = await productChoices(database.query, seesPrices(user));
   const status = order.status as Status;
   const waiting = nextFor(order);
   const lastNote = events.findLast((e) => /_(queried|rejected)$|^returned$/.test(e.action));
@@ -33,17 +35,27 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="space-y-8">
-      <header>
-        <p className="text-sm text-slate-600">{order.number}</p>
-        <h1 className="font-slab text-2xl font-bold">{order.customer_name}</h1>
+      <header className={`scene rounded-[2.5rem] p-6 sm:p-8 ${status === "completed" ? "bg-mint" : status === "cancelled" ? "bg-peach" : "bg-white"}`}>
+        <div className="flex items-center gap-5">
+        <Avatar name={order.customer_name} className="h-20 w-20" />
+        <div className="min-w-0">
+        <p className="text-sm font-bold text-ink/75">{order.number}</p>
+        <h1 className="title break-words">{order.customer_name}</h1>
         <p className="mt-1">
           {STATUSES[status]}
           {waiting && `, waiting on ${ROLES[waiting.role].toLowerCase()} for ${age(order.waiting_since)}`}
         </p>
+        </div>
+        </div>
+        {status !== "cancelled" && (
+          <div className="mt-5">
+            <Progress status={status} labels />
+          </div>
+        )}
       </header>
 
       {showNote && (
-        <div className="rounded-lg bg-amber-50 p-5 text-amber-950">
+        <div className="rounded-3xl bg-[#ffeab0] p-5 sm:p-6">
           <p className="text-sm">
             {sentence(lastNote.action)} by {lastNote.actor_name}, {when(lastNote.created_at)}
           </p>
@@ -57,20 +69,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         banks={banks as { code: string; name: string }[]}
       />
 
-      <section>
-        <h2 className="text-lg font-semibold">Order details</h2>
+      <section className="card">
+        <h2 className="heading">Order details</h2>
         <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
           {[
             ["Phone", order.customer_phone],
             [order.fulfilment === "pickup" ? "Pickup" : "Delivery", order.address || "Customer collects"],
-            ["Submitted by", `${order.submitted_by_name} (${ROLES[SOURCES[order.source]].toLowerCase()})`],
+            ["Submitted by", order.source === "website" ? "The customer, on the website" : `${order.submitted_by_name} (${sourceName(order.source)})`],
             ["Placed", when(order.created_at)],
             ["Notes", order.notes],
           ]
             .filter(([, value]) => value)
             .map(([label, value]) => (
               <div key={label}>
-                <dt className="text-slate-600">{label}</dt>
+                <dt className="text-ink/75">{label}</dt>
                 <dd className="whitespace-pre-line break-words">{value}</dd>
               </div>
             ))}
@@ -78,7 +90,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <h3 className="mt-5 font-medium">{order.items_approved_at ? "Approved items" : "Items requested"}</h3>
         <ul className="mt-2 text-sm">
           {items.map((item, i) => (
-            <li key={i} className="border-b border-slate-200 py-2">
+            <li key={i} className="border-b border-ink/10 py-2">
               {item.quantity} {item.unit} {item.product}
             </li>
           ))}
@@ -87,11 +99,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
       {latest.length > 0 && (
         <section>
-          <h2 className="text-lg font-semibold">Documents</h2>
+          <h2 className="heading">Documents</h2>
           <div className="mt-3 space-y-3">
             {latest.map((doc: Row, i) => (
-              <details key={doc.id} open={i === 0} className="rounded-lg border border-slate-300 p-5">
-                <summary className="cursor-pointer text-sm font-medium">
+              <details key={doc.id} open={i === 0} className="card">
+                <summary className="row">
                   {doc.number}, version {doc.version}
                 </summary>
                 <div className="mt-4 space-y-4">
@@ -107,16 +119,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       )}
 
       {payments.length > 0 && (
-        <section>
-          <h2 className="text-lg font-semibold">Payments</h2>
+        <section className="card">
+          <h2 className="heading">Payments</h2>
           <ul className="mt-3 text-sm">
             {payments.map((p) => (
-              <li key={p.id} className={`border-b border-slate-200 py-2 ${p.voided_at ? "text-slate-600 line-through" : ""}`}>
+              <li key={p.id} className={`border-b border-ink/10 py-2 ${p.voided_at ? "text-ink/75 line-through" : ""}`}>
                 {naira(Number(p.amount_kobo))} by {p.method}
                 {p.reference && `, ref ${p.reference}`}, paid {p.paid_on}
               </li>
             ))}
-            {refunded > 0 && <li className="border-b border-slate-200 py-2">{naira(refunded)} refunded</li>}
+            {refunded > 0 && <li className="border-b border-ink/10 py-2">{naira(refunded)} refunded</li>}
           </ul>
           {has(user, "accountant", "director") && (
             <Link className="mt-3 inline-block text-sm underline" href={`/staff/finance/journal?source=${order.id}`}>
@@ -126,23 +138,25 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </section>
       )}
 
-      <section>
-        <h2 className="text-lg font-semibold">History</h2>
+      <section className="card">
+        <h2 className="heading">History</h2>
         <ol className="mt-3 text-sm">
           {[...events].reverse().map((e) => (
-            <li key={e.id} className="border-b border-slate-200 py-3">
+            <li key={e.id} className="border-b border-ink/10 py-3">
               <p>
-                <span className="font-medium">{sentence(e.action)}</span> by {e.actor_name} (
-                {ROLES[e.actor_role as Role].toLowerCase()}), {when(e.created_at)}
+                <span className="font-medium">{sentence(e.action)}</span> by{" "}
+                {order.source === "website" && e.action === "submitted"
+                  ? "the customer, on the website"
+                  : `${e.actor_name} (${ROLES[e.actor_role as Role].toLowerCase()})`}, {when(e.created_at)}
               </p>
               {e.from_status && e.from_status !== e.to_status && (
-                <p className="text-slate-600">
+                <p className="text-ink/75">
                   {STATUSES[e.from_status as Status]} to {STATUSES[e.to_status as Status].toLowerCase()}
                 </p>
               )}
               {e.note && <p className="mt-1 whitespace-pre-line break-words">{e.note}</p>}
               {e.doc_hash && (
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-ink/75">
                   Version {e.doc_version}, hash {e.doc_hash.slice(0, 16)}
                 </p>
               )}

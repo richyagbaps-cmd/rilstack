@@ -95,6 +95,27 @@ test("an order goes all the way through, with every step in its history", async 
   assert.equal(JSON.parse(docs.find((d) => d.kind === "invoice")!.content).total, TOTAL);
 });
 
+test("the director can do every step alone, recorded as the director", async () => {
+  const id = await createOrder(database, people.director, DELIVERY);
+  for (const stage of PATH) {
+    await run("director", id, stage.action, stage.action === "accept" ? DELIVERY : await stage.data?.(id));
+  }
+  const { events, order } = await view(id);
+  assert.equal(order.status, "completed");
+  assert.ok(events.every((e) => e.actor_role === "director" && e.actor_name === people.director.name));
+
+  const back = await createOrder(database, people.field_marketer, DELIVERY);
+  await run("director", back, "return", { note: "No phone" });
+  await run("director", back, "resubmit", { ...DELIVERY, customer_phone: "0809" });
+  assert.equal((await view(back)).order.status, "submitted");
+  assert.equal((await view(back)).events.at(-1)!.actor_role, "director");
+
+  const refund = await orderAt("payment_confirmed");
+  await run("director", refund, "cancel", { note: "Changed mind" });
+  await run("director", refund, "pay_refund", { amount: "3001.25", account: "1010" });
+  assert.equal((await view(refund)).order.refund_due, false);
+});
+
 test("pickup orders end in picked_up", async () => {
   const id = await orderAt("waybill_signed", { ...DELIVERY, fulfilment: "pickup", address: "" });
   await run("warehouse", id, "release");

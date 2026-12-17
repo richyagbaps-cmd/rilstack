@@ -2,48 +2,31 @@ import { Analytics } from "@vercel/analytics/next";
 import Image from "next/image";
 import Link from "next/link";
 import { COMPANY } from "../company";
-
-const LINKS = [
-  ["/services", "What we do"],
-  ["/products", "Products"],
-  ["/about", "About us"],
-  ["/contact", "Contact"],
-];
+import { Nav } from "./nav.tsx";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="bg-maize">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-4">
+    <div className="relative flex min-h-screen flex-col">
+      <header className="absolute inset-x-0 top-0 z-30">
+        <div className="wrap flex items-center justify-between gap-6 py-4">
           <Link href="/" className="flex items-center gap-3">
-            <Image
-              src="/icons/rick-investments-badge.png"
-              alt=""
-              width={44}
-              height={44}
-              className="mix-blend-multiply"
-              priority
-            />
-            <span className="font-slab font-bold leading-tight sm:text-lg">{COMPANY.name}</span>
+            <span className="overflow-hidden rounded-full bg-white p-1">
+              <Image src="/icons/rick-investments-badge.png" alt="" width={44} height={44} priority />
+            </span>
+            <span className="font-fat leading-tight sm:text-lg">{COMPANY.name}</span>
           </Link>
-          <nav className="flex flex-wrap gap-x-4 gap-y-1 text-[0.95rem] font-medium sm:gap-x-6 sm:text-base" aria-label="Main">
-            {LINKS.map(([href, label]) => (
-              <Link key={href} href={href} className="underline-offset-4 hover:underline">
-                {label}
-              </Link>
-            ))}
-          </nav>
+          <Nav />
         </div>
       </header>
 
       <main className="flex-1">{children}</main>
 
-      <footer className="bg-ink text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-x-8 gap-y-4 px-6 py-8 text-sm">
+      <footer className="bg-ink pb-24 text-white md:pb-0">
+        <div className="wrap flex flex-wrap justify-between gap-x-8 gap-y-4 py-8 text-sm">
           <p>
             &copy; {new Date().getFullYear()} {COMPANY.name}. RC {COMPANY.rc}
           </p>
-          <nav className="flex gap-6" aria-label="Legal">
+          <nav className="flex gap-6 font-bold" aria-label="Legal">
             <Link href="/terms" className="hover:underline">
               Terms
             </Link>

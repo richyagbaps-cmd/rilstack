@@ -22,7 +22,7 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
         </Link>
         <PrintButton />
       </div>
-      <header className="flex items-center gap-5 border-b border-slate-400 pb-5">
+      <header className="flex items-center gap-5 border-b border-ink/40 pb-5">
         <Image src="/images/rick-investments-logo.png" alt="" width={87} height={90} />
         <div className="text-sm">
           <p className="text-lg font-bold">{COMPANY.name}</p>
