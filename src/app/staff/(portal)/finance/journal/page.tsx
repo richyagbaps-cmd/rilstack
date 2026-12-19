@@ -6,26 +6,29 @@ import { bookAction } from "../../../actions.ts";
 import { Entries } from "../../../entries.tsx";
 import { ActionForm, JournalLines } from "../../../forms.tsx";
 import { Text } from "../../../order-forms.tsx";
+import { HowPaid, PdfLink, Top } from "../../../pieces.tsx";
 
-type Search = { account?: string; source?: string; open?: string; add?: string };
+type Search = { account?: string; source?: string; entry?: string; open?: string; add?: string };
 
 export default async function Journal({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   if (!canSeeFinance(user)) return null;
-  const { account, source, open, add } = await searchParams;
+  const { account, source, entry, open, add } = await searchParams;
   await noteRead(user, "Opened the journal");
   const { query } = await db();
   const accounts = await chart(query);
-  const entries = (await journal(query, { account, source, limit: open ? 5000 : 200 })).filter(
+  const entries = (await journal(query, { account, source, entry, limit: open ? 5000 : 200 })).filter(
     (e) => !open || e.queries?.some((k: { answer: string | null }) => !k.answer),
   );
   const chosen = accounts.find((a) => a.code === account);
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="title">{chosen ? `${chosen.code} ${chosen.name}` : "Journal"}</h1>
+        <Top title={chosen ? `${chosen.code} ${chosen.name}` : "Journal"}>
+          <PdfLink what="journal" with={{ account, source }} />
+        </Top>
         {chosen && <p className="mt-1">Balance {naira(chosen.balance)}</p>}
-        {covers(user, "accountant") && !account && !source && !open && (
+        {covers(user, "accountant") && !account && !source && !entry && !open && (
           <details className="mt-4 card" open={!!add}>
             <summary className="row">Post a manual entry</summary>
             <div className="mt-4">
@@ -36,6 +39,8 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Text label="Date" name="date" type="date" value={today()} />
                   <Text label="Description" name="memo" />
+                  <Text label="Who was paid, if money went out (optional)" name="payee" />
+                  <HowPaid empty="Not a payment" />
                 </div>
                 <JournalLines accounts={accounts.map(({ code, name }) => ({ code, name }))} />
               </ActionForm>

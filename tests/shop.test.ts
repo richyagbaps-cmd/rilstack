@@ -66,13 +66,14 @@ test("a website order is confirmed by hand and cannot be returned", async () => 
   assert.equal((await getOrder(database, people.director, id))!.order.status, "cancelled");
 });
 
-test("only the director sets prices, and staff get them ready filled in", async () => {
+test("the warehouse, marketing manager and director set prices, and staff get them ready filled in", async () => {
   const [fish] = await database.query("select * from ops.products where name = 'Tilapia'");
   const input = { product_id: fish.id, availability: "in_stock", unit: "carton", public_visible: "on", active: "on", price: "2,000", unit_kg: "10" };
-  await saveProduct(database, people.warehouse, input);
   const priceNow = async () => Number((await database.query("select price_kobo from ops.products where id = $1", [fish.id]))[0].price_kobo);
+  await assert.rejects(saveProduct(database, people.field_marketer, input), /cannot change/);
+  await saveProduct(database, people.accountant, { ...input, cost: "600" });
   assert.equal(await priceNow(), 100000);
-  await saveProduct(database, people.director, input);
+  await saveProduct(database, people.marketing_manager, input);
   assert.equal(await priceNow(), 200000);
   const pick = async (prices: boolean) => (await productChoices(database.query, prices)).find((c) => c.name === "Tilapia")!;
   assert.deepEqual([(await pick(true)).price, (await pick(true)).kiloPrice], ["2000.00", "200.00"]);

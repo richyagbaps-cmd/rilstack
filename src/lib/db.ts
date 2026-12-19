@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { offlineFolder, prepareOffline } from "./offline.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
@@ -8,6 +9,7 @@ export type Database = {
   query: Query;
   tx: <T>(run: (query: Query) => Promise<T>) => Promise<T>;
   exec: (sql: string) => Promise<void>;
+  close?: () => Promise<void>;
 };
 
 export const schema = () =>
@@ -66,11 +68,19 @@ export async function openLocal(dir?: string): Promise<Database> {
   return {
     query: async (text, params) => (await lite.query<Row>(text, params)).rows,
     exec: async (sql) => void (await lite.exec(sql)),
+    close: () => lite.close(),
     tx: <T>(run: (query: Query) => Promise<T>) =>
       lite.transaction((t) =>
         run(async (text, params) => (await t.query<Row>(text, params)).rows),
       ) as Promise<T>,
   };
+}
+
+/** This computer's own copy of the real books. Only one program may have it open. */
+export async function openOffline(folder: string) {
+  const database = await openLocal(path.join(folder, "books"));
+  await prepareOffline(database);
+  return database;
 }
 
 /** Test mode, for use on one computer only. */
@@ -85,6 +95,8 @@ const store = globalThis as unknown as { __orders_db?: Promise<Database> };
 
 export async function db(): Promise<Database> {
   if (!store.__orders_db) {
+    const folder = offlineFolder();
+    if (folder) return (store.__orders_db = openOffline(folder));
     const url = process.env.ORDERS_DATABASE_URL;
     if (!url && process.env.VERCEL) throw new Error("ORDERS_DATABASE_URL is not set.");
     store.__orders_db = url ? openPostgres(url) : openTest();

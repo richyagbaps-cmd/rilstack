@@ -17,13 +17,23 @@ const publicPolicy = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// The picture reader runs in the visitor's own browser and needs WebAssembly. Only its own files may use it.
+const readerPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Rick Books, the offline copy, is built beside the website. The website's host takes at most 4.5 MB at once.
+  ...(process.env.RICK_OFFLINE && { distDir: ".next-offline" }),
+  experimental: process.env.RICK_OFFLINE
+    ? { serverActions: { bodySizeLimit: "11mb" }, proxyClientMaxBodySize: "11mb" }
+    : { serverActions: { bodySizeLimit: "4.5mb" } },
   outputFileTracingRoot: __dirname,
   turbopack: { root: __dirname },
-  serverExternalPackages: ["pg", "@electric-sql/pglite"],
+  serverExternalPackages: ["pg", "@electric-sql/pglite", "unpdf", "read-excel-file", "pdfkit"],
+  // Letters and the logo for the PDFs are read from disk, so they have to travel with that page.
+  outputFileTracingIncludes: { "/staff/pdf": ["./assets/*", "./public/images/rick-investments-logo.png"] },
   headers: async () => [
     { source: "/:path*", headers: everywhere },
     // Staff pages get a stricter policy from src/proxy.ts.
@@ -31,6 +41,7 @@ const nextConfig = {
       source: "/((?!staff).*)",
       headers: [{ key: "Content-Security-Policy", value: publicPolicy }],
     },
+    { source: "/ocr/:path*", headers: [{ key: "Content-Security-Policy", value: readerPolicy }] },
   ],
 };
 

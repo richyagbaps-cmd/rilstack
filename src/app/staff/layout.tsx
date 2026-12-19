@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isOffline } from "../../lib/offline.ts";
 import { isTestMode } from "../../lib/test-mode.ts";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
   // Online, a missing database closes the staff area. It never falls back to the test version.
-  if (!process.env.ORDERS_DATABASE_URL && !isTestMode()) {
+  if (!process.env.ORDERS_DATABASE_URL && !isTestMode() && !isOffline()) {
     return (
       <main className="mx-auto max-w-md px-5 py-24">
         <h1 className="title">Staff area</h1>

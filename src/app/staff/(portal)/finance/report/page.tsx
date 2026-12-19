@@ -1,22 +1,27 @@
 import { db } from "../../../../../lib/db.ts";
-import { REPORTS, canSeeFinance } from "../../../../../lib/finance.ts";
-import { naira } from "../../../../../lib/rules.ts";
+import { REPORTS, canSeeFinance, whoList } from "../../../../../lib/finance.ts";
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { PrintButton, field } from "../../../forms.tsx";
+import { PdfLink, ReportTable } from "../../../pieces.tsx";
 import { chosenReport } from "../../../report-range.ts";
 
-const show = (cell: string | number) => (typeof cell === "number" ? naira(cell) : cell);
+const WHO = { customer: "Which customer", supplier: "Which supplier", seller: "Which person" };
 
 export default async function ReportPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const user = await requireUser();
   if (!canSeeFinance(user)) return null;
-  const { name, from, to } = chosenReport(await searchParams);
+  const { name, from, to, who: asked } = chosenReport(await searchParams);
   await noteRead(user, `Opened the report: ${REPORTS[name].name}`);
-  const report = await REPORTS[name].run((await db()).query, { from, to });
-  const side = (i: number) => (i ? "pl-3 text-right" : "pr-3 text-left");
+  const { query } = await db();
+  const kind = REPORTS[name].who;
+  const people = kind ? await whoList(query, kind) : [];
+  const who = people.find(([id]) => id === asked)?.[0] ?? people[0]?.[0];
+  const report = !kind || who ? await REPORTS[name].run(query, { from, to, who }) : { title: REPORTS[name].name, columns: [], rows: [] };
+  const chosen = new URLSearchParams({ name, from, to, ...(who && { who }) });
   return (
     <div className="space-y-6">
-      <form className="card grid items-end gap-4 sm:grid-cols-4 print:hidden">
+      {/* A new key puts the form back in step with the address after a report is changed. */}
+      <form key={chosen.toString()} className="card grid items-end gap-4 sm:grid-cols-4 print:hidden">
         <label className="text-sm font-medium">
           Report
           <select className={field} name="name" defaultValue={name}>
@@ -36,52 +41,27 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <input className={field} type="date" name="to" defaultValue={to} />
         </label>
         <button className="btn bg-ink text-white">Show</button>
+        {kind && people.length > 0 && (
+          <label className="text-sm font-medium sm:col-span-2">
+            {WHO[kind]}
+            <select className={field} name="who" defaultValue={who}>
+              {people.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </form>
       <h1 className="title">{report.title}</h1>
-      {report.rows.length ? (
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm tabular-nums">
-            <thead>
-              <tr className="border-b border-ink/40">
-                {report.columns.map((c, i) => (
-                  <th key={i} className={`py-2 font-medium ${side(i)}`}>
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {report.rows.map((row, r) => (
-                <tr key={r} className={`border-b border-ink/10 ${/^(Total |Gross)/.test(String(row[0])) ? "font-semibold" : ""}`}>
-                  {row.map((cell, i) => (
-                    <td key={i} className={`py-2 ${side(i)}`}>
-                      {show(cell)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-            {report.totals && (
-              <tfoot>
-                <tr className="font-bold">
-                  {report.totals.map((cell, i) => (
-                    <td key={i} className={`py-2 ${side(i)}`}>
-                      {show(cell)}
-                    </td>
-                  ))}
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
-      ) : (
-        <p className="text-ink/75">Nothing to show for these dates.</p>
-      )}
-      <div className="flex flex-wrap items-center gap-5 print:hidden">
-        <PrintButton />
-        <a className="underline" href={`/staff/finance/export?name=${name}&from=${from}&to=${to}`}>
+      <ReportTable report={report} />
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
+        <PdfLink what="report" with={{ name, from, to, who }} />
+        <a className="chip" href={`/staff/finance/export?${chosen}`}>
           Download for Excel
         </a>
+        <PrintButton />
       </div>
     </div>
   );

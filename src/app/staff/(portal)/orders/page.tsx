@@ -1,5 +1,6 @@
 import { field } from "../../forms.tsx";
 import { OrderList } from "../../order-list.tsx";
+import { PdfLink, Top } from "../../pieces.tsx";
 import { db } from "../../../../lib/db.ts";
 import { ROLES, SOURCES, STATUSES, has } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
@@ -22,7 +23,12 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
   }
   return (
     <div className="space-y-8">
-      <h1 className="title">Orders</h1>
+      <Top title="Orders">
+        <PdfLink what="orders" with={filter} />
+        {has(user, "director", "accountant") && filter.from && filter.to && (
+          <PdfLink what="invoices" with={{ from: filter.from, to: filter.to }} label="All invoices signed in these dates" />
+        )}
+      </Top>
       <form className="card grid items-end gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <label className="text-sm font-medium lg:col-span-2">
           Order number, customer or phone

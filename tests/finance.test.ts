@@ -250,7 +250,9 @@ test("bills are owed, then paid, and can be voided", async () => {
   await books("accountant", "add_bill", { supplier: "Bola", category: "6010", amount: "50", billed_on: today() });
   assert.deepEqual(change(await balances(...codes)), [5000, 5000, 0]);
   const [bill] = await database.query("select id from ops.bills");
-  await books("accountant", "pay_bill", { bill_id: bill.id, account: "1010", paid_on: today() });
+  await no(books("accountant", "pay_bill", { bill_id: bill.id, account: "1010", paid_on: today() }), /how it was paid/);
+  await no(books("accountant", "pay_bill", { bill_id: bill.id, account: "1010", paid_on: today(), method: "cheque" }), /cheque number/);
+  await books("accountant", "pay_bill", { bill_id: bill.id, account: "1010", paid_on: today(), method: "cheque", reference: "000123" });
   assert.deepEqual(change(await balances(...codes)), [5000, 0, -5000]);
   await no(books("accountant", "pay_bill", { bill_id: bill.id, account: "1010", paid_on: today() }), /already paid/);
   await books("accountant", "void_bill", { bill_id: bill.id, note: "Duplicate" });
@@ -259,7 +261,7 @@ test("bills are owed, then paid, and can be voided", async () => {
 
 test("bank lines are read, matched once, and not imported twice", async () => {
   await books("accountant", "add_bill", {
-    supplier: "Fuel", category: "6020", amount: "1234.50", billed_on: today(), account: "1010",
+    supplier: "Fuel", category: "6020", amount: "1234.50", billed_on: today(), account: "1010", method: "transfer",
   });
   const lines = `${today()}, FUEL, STATION, "-1,234.50"\n31/01/2020,Old deposit,7`;
   assert.match(await books("accountant", "import_statement", { account: "1010", lines }), /Imported 2/);

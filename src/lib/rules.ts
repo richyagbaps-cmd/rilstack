@@ -21,6 +21,8 @@ export const rolesOf = (user: User): Role[] => [...new Set([user.role, ...(user.
 export const has = (user: User, ...roles: Role[]) => rolesOf(user).some((role) => roles.includes(role));
 /** The director may do every role's work. It is recorded as done by the director. */
 export const covers = (user: User, role: Role) => has(user, role) || has(user, "director");
+/** The roles a sale can belong to. */
+export const SELLERS: Role[] = ["field_marketer", "marketing_officer", "marketing_manager", "director"];
 export const seesPrices = (user: User) =>
   has(user, "marketing_manager", "accountant", "director") || !!user.signs;
 

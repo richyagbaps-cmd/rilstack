@@ -5,6 +5,7 @@ import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { bookAction } from "../../../actions.ts";
 import { ActionForm, field } from "../../../forms.tsx";
 import { Area, BankSelect, Text } from "../../../order-forms.tsx";
+import { HowPaid, PdfLink, Top } from "../../../pieces.tsx";
 
 export default async function Bills({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
   const adding = !!(await searchParams).add;
@@ -22,7 +23,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<{ 
   const posts = covers(user, "accountant");
   return (
     <div className="space-y-8">
-      <h1 className="title">Bills and expenses</h1>
+      <Top title="Bills and expenses"><PdfLink what="bills" /></Top>
       {posts && (
         <details className="card" open={adding}>
           <summary className="row">Record a bill or expense</summary>
@@ -50,6 +51,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<{ 
                 <Text label="Date" name="billed_on" type="date" value={today()} />
                 <Text label="Due date (optional)" name="due_on" type="date" />
                 <BankSelect banks={banks} label="Paid from" empty="Not paid yet" />
+                <HowPaid empty="Not paid yet" />
               </div>
             </ActionForm>
           </div>
@@ -68,8 +70,9 @@ export default async function Bills({ searchParams }: { searchParams: Promise<{ 
               <p className={late ? "font-medium text-red-800" : "text-ink/75"}>
                 {b.number}, {b.category_name.toLowerCase()}, {b.billed}
                 {b.description && `, ${b.description}`}.{" "}
-                {b.voided_at ? "Voided." : b.paid ? `Paid ${b.paid}.` : `Not paid${b.due ? `, due ${b.due}` : ""}.`}
+                {b.voided_at ? "Voided." : b.paid ? `Paid ${b.paid}${b.method && ` by ${b.method}`}${b.reference && ` ${b.reference}`}.` : `Not paid${b.due ? `, due ${b.due}` : ""}.`}
               </p>
+              <PdfLink what="bill" with={{ id: b.id }} small />
               {posts && !b.voided_at && (
                 <div className="mt-2 flex flex-wrap gap-6">
                   {!b.paid && (
@@ -79,6 +82,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<{ 
                         <ActionForm action={bookAction} hidden={{ action: "pay_bill", bill_id: b.id }} submit="Bill is paid">
                           <Text label="Date paid" name="paid_on" type="date" value={today()} />
                           <BankSelect banks={banks} label="Paid from" />
+                          <HowPaid />
                         </ActionForm>
                       </div>
                     </details>

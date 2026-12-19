@@ -6,10 +6,12 @@ const naira2 = (kobo: number) => (kobo / 100).toFixed(2);
 export const AVAILABILITY = { in_stock: "In stock", low: "Low stock", out: "Out of stock" } as const;
 export type Availability = keyof typeof AVAILABILITY;
 
+export const setsPrices = (user: User) => has(user, "warehouse", "marketing_manager", "director");
+
 /** The warehouse keeps stock up to date, the accountant keeps costs, the director can change everything. */
 export async function saveProduct(database: Database, user: User, input: Input): Promise<string> {
-  const [stock, listing, cost] = [has(user, "warehouse", "director"), has(user, "director"), covers(user, "accountant")];
-  if (!stock && !cost) refuse("Your role cannot change products.");
+  const [stock, listing, cost, pricing] = [has(user, "warehouse", "director"), has(user, "director"), covers(user, "accountant"), setsPrices(user)];
+  if (!stock && !cost && !pricing) refuse("Your role cannot change products.");
   return database.tx(async (q) => {
     if (!input.product_id) {
       if (!stock) refuse("Your role cannot add products.");
@@ -33,8 +35,9 @@ export async function saveProduct(database: Database, user: User, input: Input):
       next.unit = optional(input, "unit", 30);
       next.public_visible = input.public_visible === "on";
       next.active = input.active === "on";
+      next.category = optional(input, "category", 60);
     }
-    if (listing && input.price !== undefined) {
+    if (pricing && input.price !== undefined) {
       next.price_kobo = input.price.trim() ? parseNaira(input.price) || refuse("Enter a valid price.") : null;
       const kilos = input.unit_kg?.trim();
       if (kilos && !(Number(kilos) > 0 && Number(kilos) < 100_000)) refuse("Enter the kilos in one unit, such as 10.");
@@ -46,8 +49,8 @@ export async function saveProduct(database: Database, user: User, input: Input):
     }
     await q(
       `update ops.products set availability = $2, internal_quantity = $3, description = $4, unit = $5,
-         public_visible = $6, active = $7, cost_kobo = $8, price_kobo = $9, unit_kg = $10 where id = $1`,
-      [old.id, next.availability, next.internal_quantity, next.description, next.unit, next.public_visible, next.active, next.cost_kobo, next.price_kobo, next.unit_kg],
+         public_visible = $6, active = $7, cost_kobo = $8, price_kobo = $9, unit_kg = $10, category = $11 where id = $1`,
+      [old.id, next.availability, next.internal_quantity, next.description, next.unit, next.public_visible, next.active, next.cost_kobo, next.price_kobo, next.unit_kg, next.category],
     );
     const changed = Object.keys(next).filter((key) => String(next[key]) !== String(old[key]));
     return `Changed ${old.name}: ${changed.map((k) => `${k.replace("_kobo", "").replaceAll("_", " ")} from "${old[k] ?? ""}" to "${next[k] ?? ""}"`).join(", ") || "nothing"}`;
@@ -63,7 +66,7 @@ export async function listProducts(q: Query, user: User): Promise<Row[]> {
     ...r,
     cost_kobo: cost ? r.cost_kobo : null,
     internal_quantity: inside ? r.internal_quantity : "",
-    price_kobo: r.public_visible || seesPrices(user) ? r.price_kobo : null,
+    price_kobo: r.public_visible || seesPrices(user) || setsPrices(user) ? r.price_kobo : null,
   }));
 }
 

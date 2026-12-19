@@ -21,6 +21,7 @@ import { isMine, nextFor } from "../../lib/workflow.ts";
 import { orderAction } from "./actions.ts";
 import { Changes } from "./document.tsx";
 import { ActionForm, ItemsEditor, field } from "./forms.tsx";
+import { SellerSelect } from "./pieces.tsx";
 
 /** The director still approves what he prepares, as a step of its own. */
 const toDirector = (user: User, label: string) =>
@@ -121,7 +122,9 @@ export function OrderActions({
   refunded,
   banks,
   choices,
+  people,
 }: {
+  people: Row[];
   refunded: number;
   banks: Bank[];
   choices: Choice[];
@@ -151,7 +154,7 @@ export function OrderActions({
   ) : order.refund_due ? (
     <PayRefund {...{ left: held - refunded, banks, form }} />
   ) : (
-    <CurrentStep {...{ user, order, items, docs, payments, docStatus, status, form, banks, choices }} />
+    <CurrentStep {...{ user, order, items, docs, payments, docStatus, status, form, banks, choices, people }} />
   );
 
   return (
@@ -180,6 +183,18 @@ export function OrderActions({
         </section>
       )}
       <Amend {...{ user, order, items, docs, status, form, choices }} />
+      {director && !!order.attribution_locked_at && status !== "cancelled" && (
+        <details className="card">
+          <summary className="row">Change who brought this sale</summary>
+          <div className="mt-4">
+            <ActionForm key={order.attributed_to} {...form("reattribute")} submit="Change it" tone="plain">
+              <p className="text-sm text-ink/75">The commission on this sale moves to the new person. Both names and your reason stay in the history.</p>
+              <SellerSelect people={people} value={order.attributed_to} />
+              <Area label="Reason" name="note" />
+            </ActionForm>
+          </div>
+        </details>
+      )}
       {accountant && !!order.payment_confirmed_at && status !== "cancelled" && owed > 0 && (
         <details className="card">
           <summary className="row">Record more payment ({naira(owed)} still owed)</summary>
@@ -332,8 +347,10 @@ function CurrentStep({
   form,
   banks,
   choices,
+  people,
 }: {
   user: User;
+  people: Row[];
   banks: Bank[];
   choices: Choice[];
   order: Row;
@@ -397,6 +414,11 @@ function CurrentStep({
                   <p className="text-sm text-ink/75">What was submitted. Correct anything that is wrong.</p>
                 )}
                 <CustomerFields order={order} />
+                <SellerSelect
+                  people={people}
+                  value={order.attributed_to}
+                  hint="Their commission comes from this. Once you accept, only the director can change it."
+                />
               </div>
               <ItemsEditor priced choices={choices} initial={items} />
             </div>
@@ -417,6 +439,7 @@ function CurrentStep({
       return (
         <ActionForm {...form("resubmit")} submit="Resubmit order">
           <CustomerFields order={order} />
+          <SellerSelect people={people} value={order.attributed_to} />
           <ItemsEditor initial={items} choices={choices} />
         </ActionForm>
       );
@@ -543,9 +566,10 @@ function PaymentForm({ left, banks, form }: { left: number; banks: Bank[]; form:
             <option value="transfer">Transfer</option>
             <option value="pos">POS</option>
             <option value="cash">Cash</option>
+            <option value="cheque">Cheque</option>
           </select>
         </label>
-        <Text label="Reference number" name="reference" hint="Optional for cash." />
+        <Text label="Reference number" name="reference" hint="Optional for cash. The cheque number for a cheque." />
         <Text label="Date paid" name="paid_on" type="date" value={today()} />
         <BankSelect banks={banks} label="Paid into" empty="Usual account for this method" />
       </div>

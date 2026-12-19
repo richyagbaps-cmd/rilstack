@@ -1,4 +1,4 @@
-import { AVAILABILITY, listProducts, type Availability } from "../../../../lib/catalog.ts";
+import { AVAILABILITY, listProducts, setsPrices, type Availability } from "../../../../lib/catalog.ts";
 import { db } from "../../../../lib/db.ts";
 import { covers, has, kiloPrice, naira } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
@@ -6,6 +6,7 @@ import { Sticker, characterFor } from "../../../stickers.tsx";
 import { productAction } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Text } from "../../order-forms.tsx";
+import { PdfLink, Top } from "../../pieces.tsx";
 
 export default async function Products() {
   const user = await requireUser();
@@ -13,10 +14,11 @@ export default async function Products() {
   const stock = has(user, "warehouse", "director");
   const listing = has(user, "director");
   const cost = covers(user, "accountant");
+  const pricing = setsPrices(user);
   return (
     <div className="max-w-3xl space-y-10">
       <section>
-        <h1 className="title">Products</h1>
+        <Top title="Products"><PdfLink what="products" /></Top>
         {!products.length && <p className="mt-3 text-ink/75">No products yet.</p>}
         <ul className={products.length ? "card-list mt-4" : ""}>
           {products.map((p) => (
@@ -42,7 +44,7 @@ export default async function Products() {
                   .filter(Boolean)
                   .join(", ")}
               </p>
-              {(stock || cost) && (
+              {(stock || cost || pricing) && (
                 <details className="mt-2">
                   <summary className="more">Change</summary>
                   <div className="mt-3">
@@ -64,15 +66,15 @@ export default async function Products() {
                           <Text label="Quantity in the store (optional)" name="internal_quantity" value={p.internal_quantity} hint="Never shown to customers." />
                         )}
                         {listing && <Text label="Unit" name="unit" value={p.unit} hint="One of them, such as carton or bag." />}
-                        {listing && (
+                        {pricing && (
                           <Text
                             label={`Selling price for one ${p.unit || "unit"} (₦)`}
                             name="price"
                             value={p.price_kobo ? (Number(p.price_kobo) / 100).toFixed(2) : ""}
-                            hint="Customers see this on the website. Empty means ask for the price."
+                            hint="The one price, on the website and on orders. Empty means ask for the price."
                           />
                         )}
-                        {listing && (
+                        {pricing && (
                           <Text
                             label={`Kilos in one ${p.unit || "unit"} (optional)`}
                             name="unit_kg"
@@ -80,6 +82,7 @@ export default async function Products() {
                             hint="Lets customers see a price per kg and buy by the kilo."
                           />
                         )}
+                        {listing && <Text label="Type (optional)" name="category" value={p.category} hint="Such as frozen fish. Reports can add up by type." />}
                         {listing && <Text label="Description for the website" name="description" value={p.description} />}
                         {cost && (
                           <Text

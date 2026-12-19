@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import type { Database, Query, Row } from "./db.ts";
 import { Refused, isDate, optional, refuse, text, type Input } from "./input.ts";
+import { accrue, takeBack } from "./commission.ts";
 import { bankAccount, entryDate, nextNumber, post, reverse, vatWithin } from "./ledger.ts";
 import { checkPassword } from "./passwords.ts";
+import { seller } from "./people.ts";
 import {
   DOCS,
   GATES,
@@ -93,7 +95,7 @@ function details(input: Input) {
 // ---------- writing ----------
 
 /** Same content always gives the same text, whatever order the keys are in. */
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") {
     return `{${Object.entries(value)
@@ -135,7 +137,7 @@ async function log(
     ],
   );
   // Recording money does not restart the clock for whoever the order is waiting on.
-  const restart = order.status !== to || !/^payment_/.test(action);
+  const restart = order.status !== to || !/^(payment_|attribution_)/.test(action);
   await q(
     "update ops.orders set status = $2, waiting_since = case when $3 then now() else waiting_since end where id = $1",
     [order.id, to, restart],
@@ -247,16 +249,19 @@ export async function createOrder(
   const d = details(input);
   const items = requestedItems(input);
   return database.tx(async (q) => {
+    // Every order belongs to whoever brought it, who is usually the person typing it.
+    const owner = input.attributed_to && input.attributed_to !== user.id ? await seller(q, input.attributed_to) : user;
     const [order] = await q(
       `insert into ops.orders (number, source, submitted_by, customer_name, customer_phone,
-         fulfilment, address, notes, requested_items, status)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted') returning id`,
+         fulfilment, address, notes, requested_items, status, attributed_to)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted',$10) returning id`,
       [
         await nextNumber(q, "ORD"), source, user.id, d.customer_name, d.customer_phone,
-        d.fulfilment, d.address, d.notes, JSON.stringify(items),
+        d.fulfilment, d.address, d.notes, JSON.stringify(items), owner.id,
       ],
     );
-    await log(q, { ...user, role: SOURCES[source] }, { id: order.id, status: null }, "submitted", "submitted");
+    await log(q, { ...user, role: SOURCES[source] }, { id: order.id, status: null }, "submitted", "submitted",
+      owner.id === user.id ? "" : `Sale brought by ${owner.name}`);
     return order.id as string;
   });
 }
@@ -327,6 +332,15 @@ async function updateDetails({ q, order, input }: Context) {
     .map((key) => `${key.replace("_", " ")} changed from "${order[key]}" to "${next[key]}"`)
     .join("; ");
 }
+
+/** Nothing is accepted until the sale belongs to somebody. From then on only the director can change it. */
+async function settleSeller({ q, order, input }: Context) {
+  const owner = await seller(q, input.attributed_to || order.attributed_to || "");
+  await q("update ops.orders set attributed_to = $2, attribution_locked_at = now() where id = $1", [order.id, owner.id]);
+  return owner.id === order.attributed_to ? "" : `sale brought by ${owner.name}`;
+}
+const accepting = async (c: Context) =>
+  [await settleSeller(c), await updateDetails(c)].filter(Boolean).join("; ");
 
 /** The document on screen must be the one being decided on. */
 async function reviewed({ q, order, input }: Context) {
@@ -457,7 +471,7 @@ const STEPS: Record<string, Step> = {
     role: "marketing_manager",
     from: ["submitted"],
     run: async (c) =>
-      log(c.q, c.user, c.order, "accepted", "accepted", await updateDetails(c)),
+      log(c.q, c.user, c.order, "accepted", "accepted", await accepting(c)),
   },
   return: {
     role: "marketing_manager",
@@ -474,7 +488,7 @@ const STEPS: Record<string, Step> = {
     from: ["submitted"],
     run: async (c) => {
       const content = await contentFor("item_list", c);
-      await log(c.q, c.user, c.order, "accepted", "accepted", await updateDetails(c));
+      await log(c.q, c.user, c.order, "accepted", "accepted", await accepting(c));
       const doc = await newVersion(c.q, c.user, c.order.id, "item_list", content);
       await log(c.q, c.user, c.order, "item_list_submitted", "item_list_review", "", doc);
     },
@@ -522,7 +536,7 @@ const STEPS: Record<string, Step> = {
     run: async (c) => {
       const amount = parseNaira(c.input.amount ?? "") || refuse("Enter a valid amount.");
       const method = c.input.method ?? "";
-      if (!["cash", "transfer", "pos"].includes(method)) refuse("Choose a payment method.");
+      if (!["cash", "transfer", "pos", "cheque"].includes(method)) refuse("Choose a payment method.");
       const reference =
         method === "cash"
           ? optional(c.input, "reference", 100)
@@ -604,7 +618,12 @@ const STEPS: Record<string, Step> = {
     run: async (c) => {
       const invoice = (await latest(c.q, c.order.id, "invoice"))!;
       const { total, tax = 0 } = JSON.parse(invoice.content) as { total: number; tax?: number };
-      const common = { date: await entryDate(c.q), source_id: c.order.id as string };
+      // The sale happened on the day the invoice was signed.
+      const [signed] = await c.q(
+        "select (signed_at at time zone 'Africa/Lagos')::date::text as day from ops.signatures where document_id = $1", [invoice.id],
+      );
+      const soldOn = await entryDate(c.q, signed.day);
+      const common = { date: soldOn, source_id: c.order.id as string };
       await post(c.q, c.user, {
         ...common,
         memo: `Invoice ${invoice.number}, ${c.order.customer_name}`,
@@ -622,7 +641,8 @@ const STEPS: Record<string, Step> = {
         source_type: "advance",
         lines: [{ account: "2100", debit: advance }, { account: "1100", credit: advance }],
       });
-      await c.q("update ops.orders set released_at = now() where id = $1", [c.order.id]);
+      await c.q("update ops.orders set released_at = now(), sold_on = $2 where id = $1", [c.order.id, soldOn]);
+      await accrue(c.q, c.user, { order: c.order, invoice, soldOn });
       await log(c.q, c.user, c.order, "invoice_recorded", "invoice_recorded");
     },
   },
@@ -712,11 +732,35 @@ async function resubmit(c: Context) {
   if (c.order.submitted_by !== c.user.id) c.user = { ...c.user, role: "director" };
   const items = JSON.stringify(requestedItems(c.input));
   const changes = [await updateDetails(c)];
+  if (c.input.attributed_to && c.input.attributed_to !== c.order.attributed_to) {
+    const owner = await seller(c.q, c.input.attributed_to);
+    await c.q("update ops.orders set attributed_to = $2 where id = $1", [c.order.id, owner.id]);
+    changes.push(`sale brought by ${owner.name}`);
+  }
   if (items !== c.order.requested_items) {
     await c.q("update ops.orders set requested_items = $2 where id = $1", [c.order.id, items]);
     changes.push("items changed");
   }
   await log(c.q, c.user, c.order, "resubmitted", "submitted", changes.filter(Boolean).join("; "));
+}
+
+/** After acceptance a sale changes hands only by the director, with a reason, and its commission moves with it. */
+async function reattribute(c: Context) {
+  if (!has(c.user, "director")) refuse("Only the director can change who brought a sale.");
+  if (!c.order.attribution_locked_at || c.order.status === "cancelled") refuse("This can be changed only on an accepted order.");
+  const owner = await seller(c.q, c.input.attributed_to ?? "");
+  if (owner.id === c.order.attributed_to) refuse("The sale already belongs to that person.");
+  const reason = text(c.input, "note", "A reason", 2000);
+  const [before] = await c.q("select name from ops.users where id = $1", [c.order.attributed_to]);
+  await c.q("update ops.orders set attributed_to = $2, attribution_note = $3 where id = $1", [c.order.id, owner.id, reason]);
+  if (c.order.sold_on) {
+    await takeBack(c.q, c.user, c.order, `Sale moved to ${owner.name}: ${reason}`);
+    const invoice = (await latest(c.q, c.order.id, "invoice"))!;
+    const [{ day }] = await c.q("select sold_on::text as day from ops.orders where id = $1", [c.order.id]);
+    await accrue(c.q, c.user, { order: { ...c.order, attributed_to: owner.id }, invoice, soldOn: day });
+  }
+  c.user = { ...c.user, role: "director" };
+  await log(c.q, c.user, c.order, "attribution_changed", c.order.status, `From ${before?.name ?? "nobody"} to ${owner.name}: ${reason}`);
 }
 
 async function cancel(c: Context) {
@@ -750,6 +794,7 @@ async function cancel(c: Context) {
       source_id: c.order.id,
       lines: [{ account: "1100", debit: later }, { account: "2100", credit: later }],
     });
+    await takeBack(c.q, c.user, c.order, `${c.order.number} cancelled: ${reason}`);
   }
   await c.q("update ops.orders set refund_request = null, refund_due = $2 where id = $1", [
     c.order.id,
@@ -797,6 +842,7 @@ export async function act(
     const c: Context = { q, user, order, input, from };
     if (action === "resubmit") return resubmit(c);
     if (action === "cancel") return cancel(c);
+    if (action === "reattribute") return reattribute(c);
 
     const step = Object.hasOwn(STEPS, action) ? STEPS[action] : null;
     if (!step) return refuse("Unknown action.");
@@ -828,7 +874,7 @@ function roleSees(role: Role, user: User, order: Row): boolean {
     case "warehouse":
       return !!order.released_at;
     default:
-      return order.submitted_by === user.id;
+      return order.submitted_by === user.id || order.attributed_to === user.id;
   }
 }
 
@@ -859,7 +905,7 @@ function visibleEvents(user: User, events: Row[]): Row[] {
     const start = events.findIndex((e) => e.action === "invoice_recorded");
     return start < 0 ? [] : events.slice(start).filter((e) => !money(e));
   }
-  const shared = ["returned", "resubmitted", "accepted", "cancelled"];
+  const shared = ["submitted", "returned", "resubmitted", "accepted", "cancelled"];
   return events
     .filter((e) => e.from_status !== e.to_status)
     .map((e) => ({ ...e, doc_hash: null, note: shared.includes(e.action) ? e.note : "" }));
@@ -889,7 +935,10 @@ export type Filter = { q?: string; status?: string; source?: string; from?: stri
 export async function listOrders(database: Database, user: User, filter: Filter = {}): Promise<Row[]> {
   const params: unknown[] = [];
   const param = (value: unknown) => `$${params.push(value)}`;
-  const own = () => `o.submitted_by = ${param(user.id)}`;
+  const own = () => {
+    const me = param(user.id);
+    return `(o.submitted_by = ${me} or o.attributed_to = ${me})`;
+  };
   const scope: Record<Role, () => string> = {
     director: () => "true",
     marketing_manager: () => "true",
@@ -898,7 +947,8 @@ export async function listOrders(database: Database, user: User, filter: Filter 
     field_marketer: own,
     marketing_officer: own,
   };
-  const where = [user.signs ? "true" : `(${rolesOf(user).map((role) => scope[role]()).join(" or ")})`];
+  // Orders from an import that was undone stay on record, out of the way.
+  const where = ["not (o.status = 'cancelled' and o.import_id is not null)", user.signs ? "true" : `(${rolesOf(user).map((role) => scope[role]()).join(" or ")})`];
   if (filter.q?.trim()) {
     const like = param(`%${filter.q.trim().replace(/[\\%_]/g, "\\$&")}%`);
     where.push(`(o.number ilike ${like} or o.customer_name ilike ${like} or o.customer_phone ilike ${like})`);
@@ -910,10 +960,11 @@ export async function listOrders(database: Database, user: User, filter: Filter 
   if (isDate(filter.to)) where.push(`${placed} <= ${param(filter.to)}::date`);
   const orders = await database.query(
     `select o.id, o.number, o.source, o.customer_name, o.fulfilment, o.status, o.waiting_since,
-            o.submitted_by, o.created_at, u.name as submitted_by_name, o.refund_due, o.refund_request,
+            o.submitted_by, o.created_at, u.name as submitted_by_name, o.attributed_to, w.name as attributed_to_name, o.refund_due, o.refund_request,
             o.requested_items, d.status as doc_status, d.kind as doc_kind, d.version as doc_version,
             d.created_by as doc_author, a.name as doc_author_name, l.content as list_content
      from ops.orders o join ops.users u on u.id = o.submitted_by
+     left join ops.users w on w.id = o.attributed_to
      left join lateral (select * from ops.documents d
         where d.order_id = o.id and d.kind = case o.status
           when 'item_list_review' then 'item_list'
@@ -944,13 +995,13 @@ export async function listOrders(database: Database, user: User, filter: Filter 
 
 export async function getOrder(database: Database, user: User, id: string) {
   const [order] = await database.query(
-    `select o.*, u.name as submitted_by_name from ops.orders o
-     join ops.users u on u.id = o.submitted_by where o.id::text = $1`,
+    `select o.*, u.name as submitted_by_name, w.name as attributed_to_name, o.sold_on::text as sale_day from ops.orders o
+     join ops.users u on u.id = o.submitted_by left join ops.users w on w.id = o.attributed_to where o.id::text = $1`,
     [id],
   );
   if (!order || !canSee(user, order)) return null;
   const allDocs = await database.query(
-    `select d.*, s.signer_name, s.signer_role, s.signed_at, u.name as created_by_name,
+    `select d.*, s.signer_name, s.signer_role, s.signed_at, s.auth_method, u.name as created_by_name,
             exists (select 1 from ops.documents n where n.order_id = d.order_id
               and n.kind = d.kind and n.version > d.version) as replaced
      from ops.documents d join ops.users u on u.id = d.created_by

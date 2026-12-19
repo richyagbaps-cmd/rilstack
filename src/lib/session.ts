@@ -5,6 +5,7 @@ import { cache } from "react";
 import type { Setup } from "./codes.ts";
 import { db } from "./db.ts";
 import { record } from "./guard.ts";
+import { isOffline } from "./offline.ts";
 import type { User } from "./rules.ts";
 import { TEST_CODE, isTestMode, testEmail } from "./test-mode.ts";
 
@@ -16,6 +17,7 @@ const options = { httpOnly: true, secure: live, sameSite: "lax", path: "/staff" 
 
 /** Vercel sets this header itself, so a visitor cannot fake it. */
 export async function visitorIp() {
+  if (isOffline()) return "office computer";
   return ((await headers()).get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 64) || "unknown";
 }
 

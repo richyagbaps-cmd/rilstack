@@ -89,6 +89,7 @@ export default async function PlanPage() {
           </div>
         ))}
       </dl>
+      {plan.uplift > 0 && (
       <section className="card min-w-0">
         <h2 className="heading">What the {percent(plan.uplift, 1)} price rise does</h2>
         <Table
@@ -96,6 +97,7 @@ export default async function PlanPage() {
           rows={compare.map(([label, value]) => [label, value(document), value(now)])}
         />
       </section>
+      )}
       <section className="card min-w-0">
         <h2 className="heading">Each product</h2>
         <Table

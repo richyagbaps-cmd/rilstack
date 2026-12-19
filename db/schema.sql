@@ -338,6 +338,9 @@ create table if not exists ops.ledger_queries (
   answered_at timestamptz
 );
 
+-- Work done offline that has already arrived, so that sending it twice changes nothing.
+create table if not exists ops.offline_batches (id uuid primary key, at timestamptz not null default now());
+
 -- ---------- the practice year ----------
 -- Made-up records to learn from. They are kept apart so that they can never reach the real books.
 create table if not exists ops.practice_log (
@@ -351,3 +354,198 @@ create table if not exists ops.practice_log (
   kilos numeric(12,3) not null default 0
 );
 create index if not exists practice_day on ops.practice_log (day, id);
+
+-- ---------- who brought each sale ----------
+-- Sellers from before this app: they can hold sales and commission, and can never log in.
+alter table ops.users add column if not exists historical boolean not null default false;
+alter table ops.orders add column if not exists attributed_to uuid references ops.users(id);
+alter table ops.orders add column if not exists attribution_note text not null default '';
+alter table ops.orders add column if not exists attribution_locked_at timestamptz;
+-- The day the invoice was signed, once that invoice is in the books. A sale happens on this day.
+alter table ops.orders add column if not exists sold_on date;
+alter table ops.orders add column if not exists import_id uuid;
+update ops.orders o set attributed_to = submitted_by from ops.users u
+  where o.attributed_to is null and u.id = o.submitted_by and o.source <> 'website';
+update ops.orders set sold_on = (released_at at time zone 'Africa/Lagos')::date where sold_on is null and released_at is not null;
+update ops.orders o set attributed_to = (select e.actor_id from ops.events e where e.order_id = o.id and e.action = 'accepted' order by e.id limit 1)
+  where o.attributed_to is null and o.status not in ('submitted','returned','cancelled');
+alter table ops.orders drop constraint if exists orders_attributed;
+alter table ops.orders add constraint orders_attributed
+  check (attributed_to is not null or status in ('submitted','returned','cancelled')) not valid;
+create index if not exists orders_sold on ops.orders (sold_on) where sold_on is not null;
+
+alter table ops.products add column if not exists category text not null default '';
+
+-- ---------- how money left ----------
+alter table ops.bills add column if not exists method text not null default '';
+alter table ops.bills add column if not exists reference text not null default '';
+alter table ops.bills add column if not exists paid_from text references ops.accounts(code);
+alter table ops.bills add column if not exists cleared_on date;
+alter table ops.bills add column if not exists import_id uuid;
+alter table ops.journal_entries add column if not exists payee text not null default '';
+alter table ops.journal_entries add column if not exists method text not null default '';
+alter table ops.journal_entries add column if not exists reference text not null default '';
+alter table ops.journal_entries add column if not exists import_id uuid;
+alter table ops.journal_entries drop constraint if exists journal_entries_source_type_check;
+alter table ops.journal_entries add constraint journal_entries_source_type_check check (source_type in
+  ('payment','invoice','advance','goods','refund','cancellation','bill','bill_payment','manual','commission','commission_payment','opening'));
+alter table ops.payments drop constraint if exists payments_method_check;
+alter table ops.payments add constraint payments_method_check check (method in ('cash','transfer','pos','cheque'));
+insert into ops.accounts (code, name, type) values
+  ('2300','Commission payable','liability'), ('2310','Tax withheld','liability'), ('6060','Sales commission','expense'), ('6070','Taxes and levies','expense')
+on conflict (code) do nothing;
+
+-- ---------- commission ----------
+-- One row for each sale and one for each sale taken back. Rows are never changed.
+create table if not exists ops.commission_entries (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references ops.orders(id),
+  invoice_id uuid not null references ops.documents(id),
+  user_id uuid not null references ops.users(id),
+  sold_on date not null,
+  year int not null,
+  base_kobo bigint not null,
+  rate numeric(6,5) not null,
+  amount_kobo bigint not null,
+  reversal_of uuid unique references ops.commission_entries(id),
+  reason text not null default '',
+  migration boolean not null default false,
+  created_at timestamptz not null default now(),
+  check ((reversal_of is null and amount_kobo >= 0) or (reversal_of is not null and amount_kobo <= 0))
+);
+create index if not exists commission_invoice on ops.commission_entries (invoice_id);
+-- An invoice earns commission once. Only after that is taken back can somebody else earn it.
+create or replace function ops.commission_once() returns trigger language plpgsql as $$
+begin
+  if new.reversal_of is null and exists (select 1 from ops.commission_entries c where c.invoice_id = new.invoice_id and c.reversal_of is null
+      and not exists (select 1 from ops.commission_entries r where r.reversal_of = c.id)) then
+    raise exception 'commission on this invoice has already been recorded';
+  end if;
+  return new;
+end $$;
+drop trigger if exists commission_once on ops.commission_entries;
+create trigger commission_once before insert on ops.commission_entries for each row execute function ops.commission_once();
+create index if not exists commission_user on ops.commission_entries (user_id, year);
+drop trigger if exists commission_locked on ops.commission_entries;
+create trigger commission_locked before update or delete on ops.commission_entries
+  for each row execute function ops.refuse_change();
+
+create table if not exists ops.commission_payouts (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  year int not null,
+  user_id uuid not null references ops.users(id),
+  amount_kobo bigint not null check (amount_kobo > 0),
+  withheld_kobo bigint not null default 0 check (withheld_kobo >= 0 and withheld_kobo < amount_kobo),
+  status text not null default 'approved' check (status in ('approved','paid','cancelled')),
+  approved_by uuid not null references ops.users(id),
+  approved_at timestamptz not null default now(),
+  paid_on date,
+  paid_by uuid references ops.users(id),
+  entry_id uuid references ops.journal_entries(id),
+  check ((status = 'paid') = (entry_id is not null and paid_on is not null))
+);
+create or replace function ops.guard_payout() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'DELETE' then raise exception 'payouts cannot be deleted'; end if;
+  if old.status <> 'approved' then raise exception 'a payout that is paid or cancelled cannot be changed'; end if;
+  return new;
+end $$;
+drop trigger if exists payouts_locked on ops.commission_payouts;
+create trigger payouts_locked before update or delete on ops.commission_payouts
+  for each row execute function ops.guard_payout();
+
+-- ---------- files brought in ----------
+-- Everything read from a file waits here as a draft until a person has checked it.
+create table if not exists ops.statement_imports (
+  id uuid primary key default gen_random_uuid(),
+  file_name text not null,
+  method text not null check (method in ('excel','csv','pdf','picture')),
+  account text references ops.accounts(code),
+  status text not null default 'draft' check (status in ('draft','confirmed','discarded')),
+  lines jsonb not null,
+  opening_kobo bigint,
+  closing_kobo bigint,
+  created_by uuid not null references ops.users(id),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+alter table ops.statement_lines add column if not exists import_id uuid references ops.statement_imports(id);
+
+create table if not exists ops.data_imports (
+  id uuid primary key default gen_random_uuid(),
+  file_name text not null,
+  status text not null default 'draft' check (status in ('draft','confirmed','discarded','rolled_back')),
+  sheets jsonb not null,
+  choices jsonb not null default '{}',
+  result jsonb,
+  created_by uuid not null references ops.users(id),
+  created_at timestamptz not null default now(),
+  confirmed_by uuid references ops.users(id),
+  confirmed_at timestamptz,
+  rolled_back_at timestamptz
+);
+create index if not exists orders_import on ops.orders (import_id) where import_id is not null;
+create index if not exists bills_import on ops.bills (import_id) where import_id is not null;
+create index if not exists journal_import on ops.journal_entries (import_id) where import_id is not null;
+
+create table if not exists ops.saved_reports (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  owner uuid not null references ops.users(id),
+  shared boolean not null default false,
+  address text not null,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- facts that every report is made from ----------
+-- One row for each product on each recorded invoice. Their sum is always the sum of the invoices.
+create or replace view ops.sales_facts as
+  select o.id as order_id, o.number as order_number, d.number as invoice, o.sold_on as day,
+         (o.created_at at time zone 'Africa/Lagos')::date as ordered_on, o.customer_name as customer, o.source,
+         o.attributed_to as seller_id, s.name as seller, s.role as seller_role,
+         o.submitted_by as submitter_id, case when o.source = 'website' then 'Website' else b.name end as submitter,
+         i.item->>'product' as product, coalesce(i.item->>'unit', '') as unit,
+         (i.item->>'quantity')::numeric as quantity, (i.item->>'line_total')::bigint as amount,
+         coalesce((select string_agg(distinct p.method, ', ') from ops.payments p where p.order_id = o.id and p.voided_at is null), '') as method,
+         o.import_id
+  from ops.orders o
+  join lateral (select * from ops.documents d where d.order_id = o.id and d.kind = 'invoice' and d.status = 'signed'
+    order by version desc limit 1) d on true
+  cross join lateral jsonb_array_elements(d.content::jsonb->'items') as i(item)
+  left join ops.users s on s.id = o.attributed_to
+  join ops.users b on b.id = o.submitted_by
+  where o.sold_on is not null and o.status <> 'cancelled';
+
+-- Approved item lists whose invoice is not in the books yet.
+create or replace view ops.pipeline as
+  select o.id as order_id, o.number as order_number, o.status, o.customer_name as customer, o.attributed_to as seller_id, s.name as seller,
+         (o.created_at at time zone 'Africa/Lagos')::date as day, (d.content::jsonb->>'total')::bigint as amount
+  from ops.orders o
+  join lateral (select * from ops.documents d where d.order_id = o.id and d.kind = 'item_list' and d.status = 'approved'
+    order by version desc limit 1) d on true
+  left join ops.users s on s.id = o.attributed_to
+  where o.sold_on is null and o.status <> 'cancelled';
+
+-- Money that left or entered cash and the banks, straight from the ledger. Moving it between our own accounts is neither.
+-- The bank line says which account; the other side says what it was for.
+create or replace view ops.money_facts as
+  select e.id as entry_id, e.number, e.date as day, e.source_type, e.source_id, e.memo, e.import_id, b.account, a.name as account_name,
+         b.amount, e.reverses is not null as reversal,
+         coalesce(nullif(e.payee, ''), l.supplier, o.customer_name, e.memo) as payee,
+         case e.source_type
+           when 'bill_payment' then lc.name when 'commission_payment' then 'Commission' when 'refund' then 'Refunds to customers'
+           when 'payment' then 'Received from customers' else other.name end as category,
+         coalesce(nullif(e.method, ''), nullif(l.method, ''), case when b.account = '1000' then 'cash' else 'transfer' end) as method,
+         coalesce(nullif(e.reference, ''), l.reference, '') as reference,
+         coalesce(l.number, '') as bill
+  from ops.journal_entries e
+  join lateral (select min(x.account) as account, sum(x.debit - x.credit) as amount from ops.journal_lines x
+    join ops.accounts xa on xa.code = x.account where x.entry_id = e.id and xa.is_bank) b on b.amount <> 0
+  join ops.accounts a on a.code = b.account
+  left join lateral (select xa.name from ops.journal_lines x join ops.accounts xa on xa.code = x.account
+    where x.entry_id = e.id and not xa.is_bank order by x.debit + x.credit desc, x.id limit 1) other on true
+  left join ops.bills l on e.source_type = 'bill_payment' and l.id::text = e.source_id
+  left join ops.accounts lc on lc.code = l.category
+  left join ops.orders o on e.source_type in ('payment','refund') and o.id::text = e.source_id
+  where e.source_type <> 'opening';

@@ -7,6 +7,7 @@ import { getOrder } from "../../../../../../../lib/workflow.ts";
 import { COMPANY } from "../../../../../../company.ts";
 import { DocumentView } from "../../../../../document.tsx";
 import { PrintButton } from "../../../../../forms.tsx";
+import { PdfLink } from "../../../../../pieces.tsx";
 
 export default async function PrintPage({ params }: { params: Promise<{ id: string; doc: string }> }) {
   const user = await requireUser();
@@ -20,7 +21,10 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
         <Link href={`/staff/orders/${id}`} className="underline">
           Back to order
         </Link>
-        <PrintButton />
+        <div className="flex items-center gap-3">
+          <PdfLink what="doc" with={{ order: id, id: docId }} />
+          <PrintButton />
+        </div>
       </div>
       <header className="flex items-center gap-5 border-b border-ink/40 pb-5">
         <Image src="/images/rick-investments-logo.png" alt="" width={87} height={90} />

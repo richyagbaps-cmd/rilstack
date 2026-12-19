@@ -10,10 +10,12 @@ const JOBS: [string, string, Character][] = [
   ["New order", "/staff/orders/new", "sack"],
   ["Record a bill", "/staff/finance/bills?add=1", "can"],
   ["Post to the books", "/staff/finance/journal?add=1", "nut"],
-  ["Match the bank", "/staff/finance/bank?add=1", "bottle"],
+  ["Add a bank statement", "/staff/finance/bank?add=1", "plantain"],
   ["Add a product", "/staff/products#add", "corn"],
   ["Add staff", "/staff/team#add", "tomato"],
-  ["See reports", "/staff/finance/report", "onion"],
+  ["See sales and reports", "/staff/reports", "onion"],
+  ["Pay commission", "/staff/commission", "pepper"],
+  ["Bring in old records", "/staff/finance/import", "bottle"],
   ["Change the website", "/staff/site", "sun"],
 ];
 const SHOWN = ["Cash and bank", "Customers owe", "Sales today", "Net profit this month"];

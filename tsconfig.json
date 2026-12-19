@@ -40,7 +40,9 @@
     "next-env.d.ts",
     "scripts",
     "src",
-    "tests"
+    "tests",
+    ".next-offline/types/**/*.ts",
+    ".next-offline/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

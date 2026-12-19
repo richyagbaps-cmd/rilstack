@@ -7,6 +7,7 @@ import { Avatar } from "../../../stickers.tsx";
 import { addStaff, updateStaff } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Text } from "../../order-forms.tsx";
+import { PdfLink, Top } from "../../pieces.tsx";
 
 const when = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -22,10 +23,10 @@ export default async function Team() {
   if (!has(user, "director")) redirect("/staff");
   const database = await db();
   const staff = await database.query(
-    `select id, name, email, role, extra_roles, active,
+    `select id, name, email, role, extra_roles, active, historical,
             case when signer_until > now() then
               ((signer_until at time zone 'Africa/Lagos')::date - 1)::text end as signs_until, totp_secret is not null as enrolled
-     from ops.users where email <> 'website@system.invalid' order by active desc, name`,
+     from ops.users where email not like '%@system.invalid' order by historical, active desc, name`,
   );
   const log = await database.query(
     `select l.id, l.event, l.ip, l.created_at, u.name from ops.security_log l
@@ -35,7 +36,7 @@ export default async function Team() {
   return (
     <div className="max-w-3xl space-y-10">
       <section>
-        <h1 className="title">Staff</h1>
+        <Top title="Staff"><PdfLink what="team" /></Top>
         <ul className="mt-4 card-list">
           {staff.map((s) => (
             <li key={s.id} className="flex gap-4 py-4">
@@ -43,11 +44,11 @@ export default async function Team() {
               <div className="min-w-0 flex-1">
               <p>
                 <span className="font-semibold">{s.name}</span>, {[s.role, ...s.extra_roles].map((r) => ROLES[r as Role].toLowerCase()).join(", ")}
-                {!s.active && <span className="text-red-800"> (access removed)</span>}
+                {s.historical ? <span> (from old records, cannot log in)</span> : !s.active && <span className="text-red-800"> (access removed)</span>}
               </p>
-              <p className="text-sm text-ink/75">{s.email}, {s.enrolled ? "phone codes on" : "phone codes not set up yet"}
-                {s.signs_until && `, signs for the director until ${s.signs_until}`}</p>
-              {s.id !== user.id && (
+              {!s.historical && <p className="text-sm text-ink/75">{s.email}, {s.enrolled ? "phone codes on" : "phone codes not set up yet"}
+                {s.signs_until && `, signs for the director until ${s.signs_until}`}</p>}
+              {s.id !== user.id && !s.historical && (
                 <details className="mt-2">
                   <summary className="more">Manage</summary>
                   <div className="mt-4 space-y-6">

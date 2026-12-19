@@ -9,6 +9,7 @@ import { finance } from "../../lib/finance.ts";
 import { checkCode, enrol } from "../../lib/codes.ts";
 import { countFailure, isThrottled, record } from "../../lib/guard.ts";
 import { checkPassword, hashPassword, passwordProblem } from "../../lib/passwords.ts";
+import { isOffline } from "../../lib/offline.ts";
 import { ROLES, has, today, type Role } from "../../lib/rules.ts";
 import {
   endSession,
@@ -63,10 +64,16 @@ export async function login(_: Result, form: FormData): Promise<Result> {
     await record(database, check.id ? check.error : "Login tried with an unknown email.", ip, check.id);
     return { error: check.error };
   }
+  // Phone keys never leave the live database. Offline, having this computer is the second step.
+  if (isOffline()) {
+    await startSession(check.id, true);
+    redirect("/staff/finance");
+  }
   await startSession(check.id, false);
   redirect("/staff/verify");
 }
 
+const ONLINE_ONLY = "Do this on the live site, not in the offline copy.";
 const THROTTLED = "Too many wrong attempts from this connection. Try again in 15 minutes.";
 
 /** The second step of logging in: the code from the phone, or a recovery code. */
@@ -160,6 +167,7 @@ export async function productAction(_: Result, form: FormData): Promise<Result> 
 export async function siteAction(_: Result, form: FormData): Promise<Result> {
   const user = await requireUser();
   const result = await attempt(async () => {
+    if (isOffline()) throw new Refused(ONLINE_ONLY);
     const database = await db();
     const event = await saveSite(database, user, read(form));
     await record(database, event, await visitorIp(), user.id, "change");
@@ -169,6 +177,7 @@ export async function siteAction(_: Result, form: FormData): Promise<Result> {
 }
 
 function newPassword(value = "", about: string[] = []) {
+  if (isOffline()) throw new Refused(ONLINE_ONLY);
   if (isTestMode()) throw new Refused("Passwords cannot be changed in the test version.");
   const problem = passwordProblem(value, about);
   if (problem) throw new Refused(problem);
@@ -177,6 +186,7 @@ function newPassword(value = "", about: string[] = []) {
 
 /** Managing staff needs the director's password too, in case a computer is left unlocked. */
 async function requireDirector(input: Input) {
+  if (isOffline()) throw new Refused(ONLINE_ONLY);
   if (isTestMode()) throw new Refused("Staff accounts cannot be changed in the test version.");
   const user = await requireUser();
   if (!has(user, "director")) throw new Refused("Only the director can manage staff.");

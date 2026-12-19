@@ -1,14 +1,27 @@
 import type { Query } from "./db.ts";
 import { refuse } from "./input.ts";
+import { isOffline } from "./offline.ts";
 import { today, type User } from "./rules.ts";
 
-export async function nextNumber(q: Query, prefix: string) {
+export async function nextNumber(q: Query, name: string) {
+  // Offline numbers run on their own, so they never repeat one given out online.
+  const prefix = isOffline() ? `${name}-L` : name;
   const [row] = await q(
     `insert into ops.counters as c (name, value) values ($1, 1)
      on conflict (name) do update set value = c.value + 1 returning value`,
     [prefix],
   );
   return `${prefix}-${String(row.value).padStart(5, "0")}`;
+}
+
+/** Many numbers in a row at once. */
+export async function nextNumbers(q: Query, name: string, count: number) {
+  const [row] = await q(
+    `insert into ops.counters as c (name, value) values ($1, $2)
+     on conflict (name) do update set value = c.value + excluded.value returning value`,
+    [name, count],
+  );
+  return Array.from({ length: count }, (_, i) => `${name}-${String(row.value - count + i + 1).padStart(5, "0")}`);
 }
 
 type Line = { account: string; debit?: number; credit?: number };
@@ -18,6 +31,10 @@ type Entry = {
   source_type: string;
   source_id?: string;
   reverses?: string;
+  /** Who the money went to, and how, when it left without a bill. */
+  payee?: string;
+  method?: string;
+  reference?: string;
   lines: Line[];
 };
 
@@ -37,11 +54,12 @@ export async function post(q: Query, user: User, entry: Entry): Promise<string |
   if (sum("debit") !== sum("credit")) refuse("Debits and credits must be equal.");
   if (await isClosed(q, entry.date)) refuse(`The books for ${entry.date.slice(0, 7)} are closed.`);
   const [row] = await q(
-    `insert into ops.journal_entries (number, date, memo, source_type, source_id, reverses, posted_by)
-     values ($1,$2,$3,$4,$5,$6,$7) returning id`,
+    `insert into ops.journal_entries (number, date, memo, source_type, source_id, reverses, posted_by, payee, method, reference)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
     [
       await nextNumber(q, "JNL"), entry.date, entry.memo, entry.source_type,
       entry.source_id ?? "", entry.reverses ?? null, user.id,
+      entry.payee ?? "", entry.method ?? "", entry.reference ?? "",
     ],
   );
   for (const line of lines) {
@@ -67,6 +85,9 @@ export async function reverse(q: Query, user: User, ids: string[], memo: string)
       source_type: entry.source_type,
       source_id: entry.source_id,
       reverses: id,
+      payee: entry.payee,
+      method: entry.method,
+      reference: entry.reference,
       lines: lines.map((l) => ({
         account: l.account,
         debit: Number(l.credit),
@@ -92,4 +113,14 @@ export async function vatWithin(q: Query, total: number): Promise<{ tax?: number
   const { vat_percent } = await financeSettings(q);
   if (!vat_percent) return {};
   return { tax: Math.round((total * vat_percent) / (100 + vat_percent)), vat_percent };
+}
+
+export const METHODS = { cash: "Cash", cheque: "Cheque", transfer: "Transfer" } as const;
+/** How money was paid out. A cheque needs its number. */
+export function paidBy(input: Record<string, string>) {
+  const method = input.method ?? "";
+  if (!Object.hasOwn(METHODS, method)) refuse("Choose how it was paid: cash, cheque or transfer.");
+  const reference = (input.reference ?? "").trim().slice(0, 100);
+  if (method === "cheque" && !reference) refuse("Enter the cheque number.");
+  return { method, reference };
 }

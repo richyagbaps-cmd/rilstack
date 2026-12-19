@@ -92,8 +92,10 @@ export function DocumentView({ doc }: { doc: Row }) {
       </div>
       {doc.signed_at && (
         <p className="rounded-2xl bg-mint px-4 py-3 text-sm font-medium">
-          Signed by {doc.signer_name}
-          {doc.signer_role === "stand-in" && " for the director"}, {when(doc.signed_at)}, version {doc.version}.
+          {doc.auth_method === "migration"
+            ? "Auto-signed (migration): brought in from old records"
+            : `Signed by ${doc.signer_name}${doc.signer_role === "stand-in" ? " for the director" : ""}`}
+          , {when(doc.signed_at)}, version {doc.version}.
         </p>
       )}
       <p className="break-all text-xs text-ink/75">Document hash: {doc.hash}</p>

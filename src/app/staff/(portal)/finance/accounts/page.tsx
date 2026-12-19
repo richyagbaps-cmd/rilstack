@@ -7,6 +7,7 @@ import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { bookAction } from "../../../actions.ts";
 import { ActionForm, field } from "../../../forms.tsx";
 import { Area, Text } from "../../../order-forms.tsx";
+import { PdfLink, Top } from "../../../pieces.tsx";
 
 const TYPES = { asset: "What we own", liability: "What we owe", equity: "Owner's money", revenue: "Income", expense: "Expenses" };
 
@@ -26,7 +27,7 @@ export default async function Accounts() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="title">Accounts</h1>
+        <Top title="Accounts"><PdfLink what="accounts" /></Top>
         {Object.entries(TYPES).map(([type, label]) => (
           <div key={type} className="card mt-4 max-w-2xl text-sm">
             <h2 className="heading">{label}</h2>

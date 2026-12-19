@@ -1,26 +1,33 @@
 import Image from "next/image";
 import Link from "next/link";
 import { db } from "../../../lib/db.ts";
-import { ROLES, has, rolesOf } from "../../../lib/rules.ts";
+import { isOffline, offlineStatus } from "../../../lib/offline.ts";
+import { isSeller } from "../../../lib/people.ts";
+import { reach } from "../../../lib/pivot.ts";
+import { ROLES, has, rolesOf, when } from "../../../lib/rules.ts";
 import { requireUser } from "../../../lib/session.ts";
 import { isMine, listOrders } from "../../../lib/workflow.ts";
 import { Avatar } from "../../stickers.tsx";
 import { logout } from "../actions.ts";
 import { StaffNav } from "../nav.tsx";
+import { OfflineBar } from "../offline-bar.tsx";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const waiting = (await listOrders(await db(), user)).filter((o) => isMine(user, o)).length;
   const director = has(user, "director");
+  const offline = isOffline() ? await offlineStatus((await db()).query) : null;
   const links: [string, string, boolean][] = [
     ["/staff", director ? "Dashboard" : "Queue", true],
     ["/staff/orders/new", "New order", has(user, "field_marketer", "marketing_officer", "marketing_manager", "director")],
     ["/staff/orders", rolesOf(user).every((r) => r === "field_marketer" || r === "marketing_officer") ? "My orders" : "All orders", true],
+    ["/staff/reports", "Reports", !!reach(user, "sales")],
+    ["/staff/commission", "Commission", isSeller(user) || has(user, "accountant", "director")],
     ["/staff/finance", "Finance", has(user, "accountant", "director")],
     ["/staff/products", "Products", true],
-    ["/staff/team", "Staff", director],
+    ["/staff/team", "Staff", director && !offline],
     ["/staff/audit", "Audit log", director],
-    ["/staff/site", "Website", director],
+    ["/staff/site", "Website", director && !offline],
   ];
   return (
     <div className="min-h-screen bg-[#e3f3fd] lg:grid lg:grid-cols-[16.5rem_1fr] print:block print:bg-white">
@@ -49,7 +56,17 @@ export default async function PortalLayout({ children }: { children: React.React
           </form>
         </div>
       </header>
-      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 pb-32 pt-6 sm:px-8 lg:py-10 print:p-0">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 pb-32 pt-6 sm:px-8 lg:py-10 print:p-0">
+        {offline && (
+          <OfflineBar
+            waiting={offline.waiting}
+            copied={offline.copied ? when(offline.copied) : "never"}
+            failed={offline.failed.map(({ id, what, reason }) => ({ id, what, reason }))}
+            canSend={has(user, "accountant", "director")}
+          />
+        )}
+        {children}
+      </main>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { Database } from "./db.ts";
+import { isOffline } from "./offline.ts";
 import { hashPassword } from "./passwords.ts";
 import { ROLES, type Role } from "./rules.ts";
 
@@ -7,7 +8,7 @@ import { ROLES, type Role } from "./rules.ts";
  * that anyone with this code can open. It must never hold real orders.
  */
 export const TEST_CODE = "1234";
-export const isTestMode = () => !process.env.ORDERS_DATABASE_URL && !process.env.VERCEL;
+export const isTestMode = () => !process.env.ORDERS_DATABASE_URL && !process.env.VERCEL && !isOffline();
 export const testEmail = (role: string) => `${role}@test.invalid`;
 
 export async function addTestStaff(database: Database) {

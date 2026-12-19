@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { productChoices } from "../../../../../lib/catalog.ts";
 import { db, type Row } from "../../../../../lib/db.ts";
+import { sellers } from "../../../../../lib/people.ts";
 import { ROLES, STATUSES, age, has, naira, seesPrices, sourceName, when, type Role, type Status } from "../../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { getOrder, nextFor } from "../../../../../lib/workflow.ts";
@@ -10,6 +11,7 @@ import { Avatar } from "../../../../stickers.tsx";
 import { DocumentView } from "../../../document.tsx";
 import { Progress } from "../../../progress.tsx";
 import { OrderActions } from "../../../order-forms.tsx";
+import { PdfLink } from "../../../pieces.tsx";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -27,6 +29,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (has(user, "accountant", "director")) await noteRead(user, `Opened order ${order.number}`);
   const banks = await database.query("select code, name from ops.accounts where is_bank and active order by code");
   const choices = await productChoices(database.query, seesPrices(user));
+  const people = await sellers(database.query);
   const status = order.status as Status;
   const waiting = nextFor(order);
   const lastNote = events.findLast((e) => /_(queried|rejected)$|^returned$/.test(e.action));
@@ -47,6 +50,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </p>
         </div>
         </div>
+        <div className="mt-4">
+          <PdfLink what="order" with={{ id: order.id }} />
+        </div>
         {status !== "cancelled" && (
           <div className="mt-5">
             <Progress status={status} labels />
@@ -65,7 +71,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
       <OrderActions
         key={`${status}-${docStatus}-${docs.at(-1)?.id}-${!!order.refund_request}`}
-        {...{ user, order, items, docs, payments, docStatus, refunded, choices }}
+        {...{ user, order, items, docs, payments, docStatus, refunded, choices, people }}
         banks={banks as { code: string; name: string }[]}
       />
 
@@ -76,7 +82,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             ["Phone", order.customer_phone],
             [order.fulfilment === "pickup" ? "Pickup" : "Delivery", order.address || "Customer collects"],
             ["Submitted by", order.source === "website" ? "The customer, on the website" : `${order.submitted_by_name} (${sourceName(order.source)})`],
+            ["Sale brought by", order.attributed_to_name ?? "Nobody yet. It is chosen when the order is accepted."],
             ["Placed", when(order.created_at)],
+            ["Sold on", order.sale_day],
             ["Notes", order.notes],
           ]
             .filter(([, value]) => value)
@@ -108,9 +116,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 </summary>
                 <div className="mt-4 space-y-4">
                   <DocumentView doc={doc} />
-                  <Link className="text-sm underline" href={`/staff/orders/${order.id}/print/${doc.id}`}>
-                    Open to print
-                  </Link>
+                  <p className="flex gap-5">
+                    <PdfLink what="doc" with={{ order: order.id, id: doc.id }} small />
+                    <Link className="text-sm underline" href={`/staff/orders/${order.id}/print/${doc.id}`}>
+                      Open to print
+                    </Link>
+                  </p>
                 </div>
               </details>
             ))}
@@ -126,6 +137,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <li key={p.id} className={`border-b border-ink/10 py-2 ${p.voided_at ? "text-ink/75 line-through" : ""}`}>
                 {naira(Number(p.amount_kobo))} by {p.method}
                 {p.reference && `, ref ${p.reference}`}, paid {p.paid_on}
+                {has(user, "accountant", "director") && <> <PdfLink what="receipt" with={{ id: p.id }} label="Receipt" small /></>}
               </li>
             ))}
             {refunded > 0 && <li className="border-b border-ink/10 py-2">{naira(refunded)} refunded</li>}
@@ -147,7 +159,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 <span className="font-medium">{sentence(e.action)}</span> by{" "}
                 {order.source === "website" && e.action === "submitted"
                   ? "the customer, on the website"
-                  : `${e.actor_name} (${ROLES[e.actor_role as Role].toLowerCase()})`}, {when(e.created_at)}
+                  : e.actor_name.startsWith("system:") ? "the import of old records" : `${e.actor_name} (${ROLES[e.actor_role as Role].toLowerCase()})`}, {when(e.created_at)}
               </p>
               {e.from_status && e.from_status !== e.to_status && (
                 <p className="text-ink/75">

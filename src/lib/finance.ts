@@ -1,13 +1,16 @@
 import type { Database, Query, Row } from "./db.ts";
+import { asLines, draftRow, problem, saveDraft, summary, type Draft, type Method } from "./bank-import.ts";
 import { date, optional, refuse, text, type Input } from "./input.ts";
-import { bankAccount, financeSettings, nextNumber, post, reverse } from "./ledger.ts";
+import { COMMISSION_ACTIONS, commissionEntries, commissionOwed, payoutList } from "./commission.ts";
+import { bankAccount, financeSettings, nextNumber, paidBy, post, reverse } from "./ledger.ts";
+import { address, reach, readPivot } from "./pivot.ts";
 import { covers, has, naira, parseNaira, today, type PricedItem, type User } from "./rules.ts";
 
 // ---------- what the accountant and director can do ----------
 
 type Context = { q: Query; user: User; input: Input };
 /** Each returns a line for the audit log. */
-type Action = { role: "accountant" | "director"; run: (c: Context) => Promise<string> };
+type Action = { role: "accountant" | "director" | "reader"; run: (c: Context) => Promise<string> };
 
 const amountOf = (value = "") => parseNaira(value) || refuse("Enter a valid amount.");
 
@@ -38,6 +41,7 @@ async function bill(c: Context) {
 
 async function payBill({ q, user, input }: Context, row: Row, paidOn: string) {
   const account = await bankAccount(q, input.account ?? "");
+  const { method, reference } = paidBy(input);
   if (paidOn > today()) refuse("The payment date cannot be in the future.");
   const amount = Number(row.amount_kobo);
   await post(q, user, {
@@ -45,12 +49,18 @@ async function payBill({ q, user, input }: Context, row: Row, paidOn: string) {
     memo: `Paid ${row.supplier}, ${row.number}`,
     source_type: "bill_payment",
     source_id: row.id,
+    payee: row.supplier,
+    method,
+    reference,
     lines: [{ account: "2000", debit: amount }, { account, credit: amount }],
   });
-  await q("update ops.bills set paid_on = $2 where id = $1", [row.id, paidOn]);
+  await q("update ops.bills set paid_on = $2, method = $3, reference = $4, paid_from = $5 where id = $1", [
+    row.id, paidOn, method, reference, account,
+  ]);
 }
 
 const ACTIONS: Record<string, Action> = {
+  ...COMMISSION_ACTIONS,
   journal: {
     role: "accountant",
     run: async ({ q, user, input }) => {
@@ -73,7 +83,8 @@ const ACTIONS: Record<string, Action> = {
         lines.push(debit ? { account, debit: amountOf(debit) } : { account, credit: amountOf(credit) });
       }
       if (lines.length < 2) refuse("An entry needs at least two lines.");
-      await post(q, user, { date: on, memo, source_type: "manual", lines });
+      const how = input.method ? paidBy(input) : {};
+      await post(q, user, { date: on, memo, source_type: "manual", payee: optional(input, "payee", 300), ...how, lines });
       return `Posted a journal entry: ${memo}`;
     },
   },
@@ -147,7 +158,7 @@ const ACTIONS: Record<string, Action> = {
       const account = await bankAccount(q, input.account ?? "");
       const lines = (input.lines ?? "").split(/\r?\n/).filter((l) => l.trim());
       if (!lines.length) refuse("Paste at least one line from the statement.");
-      if (lines.length > 1000) refuse("Import at most 1,000 lines at a time.");
+      if (lines.length > 5000) refuse("Import at most 5,000 lines at a time.");
       const rows = lines.map((line, i) => {
         const parts = line.includes("\t") ? line.split("\t") : line.split(",");
         const on = (parts[0] ?? "").trim().replace(/^(\d\d)\/(\d\d)\/(\d{4})$/, "$3-$2-$1");
@@ -164,25 +175,56 @@ const ACTIONS: Record<string, Action> = {
           : line.slice(line.indexOf(",") + 1, line.lastIndexOf(tail));
         return { on, amount, description: description.replace(/^[\s,"]+|[\s,"]+$/g, "").slice(0, 300) };
       });
-      const existing = new Set(
-        (await q("select date::text as d, description, amount_kobo from ops.statement_lines where account = $1", [account]))
-          .map((r) => [r.d, r.description, Number(r.amount_kobo)].join("|")),
-      );
+      // The same line can truly happen twice in a day, so count them instead of looking for one.
+      const existing = new Map<string, number>();
+      for (const r of await q("select date::text as d, description, amount_kobo from ops.statement_lines where account = $1", [account])) {
+        const key = [r.d, r.description, Number(r.amount_kobo)].join("|");
+        existing.set(key, (existing.get(key) ?? 0) + 1);
+      }
       let added = 0;
       for (const r of rows) {
-        if (existing.has([r.on, r.description, r.amount].join("|"))) continue;
+        const key = [r.on, r.description, r.amount].join("|");
+        const already = existing.get(key) ?? 0;
+        if (already) {
+          existing.set(key, already - 1);
+          continue;
+        }
         const [line] = await q(
-          "insert into ops.statement_lines (account, date, description, amount_kobo) values ($1,$2,$3,$4) returning id",
-          [account, r.on, r.description, r.amount],
+          "insert into ops.statement_lines (account, date, description, amount_kobo, import_id) values ($1,$2,$3,$4,$5) returning id",
+          [account, r.on, r.description, r.amount, input.import_id || null],
         );
         added++;
         // Match on its own only when exactly one entry fits.
-        const fits = await candidates(q, account, r.amount, r.on);
+        const near = await candidates(q, account, r.amount, r.on);
+        // A cheque or transfer number on the bank's line settles it when several amounts are alike.
+        const words = r.description.toLowerCase();
+        const named = near.filter((f) => f.reference.length >= 4 && words.includes(f.reference.toLowerCase()));
+        const fits = named.length === 1 ? named : near;
         if (fits.length === 1) {
           await q("update ops.statement_lines set journal_line_id = $2 where id = $1", [line.id, fits[0].id]);
         }
       }
       return `Imported ${added} statement lines into ${account}, skipped ${rows.length - added} already there`;
+    },
+  },
+  /** A draft becomes real bank lines, each one linked to the statement it came from. */
+  confirm_statement: {
+    role: "accountant",
+    run: async (c) => {
+      const { row, draft } = await saveDraft(c.q, c.input.import_id ?? "", JSON.parse(c.input.draft ?? "null") as Draft);
+      const wrong = problem(row.method as Method, draft);
+      if (wrong) refuse(wrong);
+      const done = await ACTIONS.import_statement.run({ ...c, input: { account: draft.account!, lines: asLines(draft), import_id: row.id } });
+      await c.q("update ops.statement_imports set status = 'confirmed', decided_at = now() where id = $1", [row.id]);
+      return `${done}, from ${row.file_name} (${summary(draft)})`;
+    },
+  },
+  discard_statement: {
+    role: "accountant",
+    run: async ({ q, input }) => {
+      const row = await draftRow(q, input.import_id ?? "");
+      await q("update ops.statement_imports set status = 'discarded', decided_at = now() where id = $1", [row.id]);
+      return `Discarded the statement ${row.file_name}`;
     },
   },
   match: {
@@ -195,6 +237,47 @@ const ACTIONS: Record<string, Action> = {
       if (!fit) return refuse("Choose an entry with the same amount.");
       await q("update ops.statement_lines set journal_line_id = $2 where id = $1", [line.id, fit.id]);
       return `Matched a bank line of ${naira(Number(line.amount_kobo))} to ${fit.number}`;
+    },
+  },
+  /** Records what a bank line was for, as a new entry already matched to it. */
+  explain: {
+    role: "accountant",
+    run: async (c) => {
+      const { q, user, input } = c;
+      const [line] = await q(
+        "select *, date::text as day from ops.statement_lines where id::text = $1 for update", [input.statement_id ?? ""],
+      );
+      if (!line) refuse("That statement line was not found.");
+      if (line.journal_line_id) refuse("That bank line has already been recorded.");
+      const signed = Number(line.amount_kobo);
+      const amount = Math.abs(signed);
+      let what = "";
+      if (input.bill_id) {
+        const row = await bill(c);
+        if (row.paid) refuse("That bill is already paid.");
+        if (signed !== -Number(row.amount_kobo)) refuse("Choose a bill with the same amount.");
+        await payBill({ ...c, input: { ...input, method: input.method || "transfer", account: line.account } }, row, line.day);
+        what = `payment of ${row.number}`;
+      } else {
+        const account = await activeAccount(q, input.account ?? "");
+        if (account.code === line.account) refuse("Choose a different account from the bank itself.");
+        await post(q, user, {
+          date: line.day,
+          memo: text(input, "memo", "A description"),
+          source_type: "manual",
+          payee: optional(input, "payee", 300),
+          lines: signed > 0
+            ? [{ account: line.account, debit: amount }, { account: account.code, credit: amount }]
+            : [{ account: account.code, debit: amount }, { account: line.account, credit: amount }],
+        });
+        what = `${account.code} ${account.name}`;
+      }
+      const [made] = await q(
+        `select l.id from ops.journal_lines l where l.account = $1 and l.debit - l.credit = $2 order by l.id desc limit 1`,
+        [line.account, signed],
+      );
+      await q("update ops.statement_lines set journal_line_id = $2 where id = $1", [line.id, made.id]);
+      return `Recorded a bank line of ${naira(signed)} on ${line.day} as ${what}`;
     },
   },
   unmatch: {
@@ -261,6 +344,25 @@ const ACTIONS: Record<string, Action> = {
     },
   },
 
+  // Anyone who can open the reports can keep one. What is saved is a question, never the answer.
+  save_report: {
+    role: "reader",
+    run: async ({ q, user, input }) => {
+      const name = text(input, "name", "A name", 100);
+      const found = readPivot(Object.fromEntries(new URLSearchParams((input.address ?? "").slice(0, 4000))));
+      await q("insert into ops.saved_reports (name, owner, shared, address) values ($1,$2,$3,$4)", [name, user.id, input.shared === "on", address(found)]);
+      return `Saved the report ${name}`;
+    },
+  },
+  delete_report: {
+    role: "reader",
+    run: async ({ q, user, input }) => {
+      const [row] = await q("delete from ops.saved_reports where id::text = $1 and owner = $2 returning name", [input.report_id ?? "", user.id]);
+      if (!row) refuse("You can only delete a report you saved.");
+      return `Deleted the saved report ${row.name}`;
+    },
+  },
+
   ask: {
     role: "director",
     run: async ({ q, user, input }) => {
@@ -298,7 +400,7 @@ export async function finance(
   log: (q: Query, event: string) => Promise<unknown>,
 ) {
   const found = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : refuse("Unknown action.");
-  if (!covers(user, found.role)) refuse("Your role cannot do this.");
+  if (found.role === "reader" ? !reach(user, "sales") : !covers(user, found.role)) refuse("Your role cannot do this.");
   return database.tx(async (q) => {
     const event = await found.run({ q, user, input });
     await log(q, event);
@@ -311,7 +413,7 @@ export async function finance(
 /** Unmatched ledger lines on a bank account that a statement amount could be. */
 export function candidates(q: Query, account: string, amount: number, near?: string) {
   return q(
-    `select l.id, e.number, e.memo, e.date::text as date from ops.journal_lines l
+    `select l.id, e.number, e.memo, e.reference, e.date::text as date from ops.journal_lines l
      join ops.journal_entries e on e.id = l.entry_id
      where l.account = $1 and l.debit - l.credit = $2
        and not exists (select 1 from ops.statement_lines s where s.journal_line_id = l.id)
@@ -342,16 +444,14 @@ const total = (list: Balance[], pick: (b: Balance) => boolean) =>
 async function invoiced(q: Query, from: string | null, to: string) {
   const rows = await q(
     `select o.id, o.number, o.customer_name, o.customer_phone, d.number as invoice, d.content,
-            (o.released_at at time zone 'Africa/Lagos')::date::text as date,
+            o.sold_on::text as date,
             (select coalesce(sum(amount_kobo), 0) from ops.payments p
               where p.order_id = o.id and p.voided_at is null) as paid
      from ops.orders o
      join lateral (select number, content from ops.documents d where d.order_id = o.id and d.kind = 'invoice'
        and d.status = 'signed' order by version desc limit 1) d on true
-     where o.released_at is not null and o.status <> 'cancelled'
-       and (o.released_at at time zone 'Africa/Lagos')::date <= $1::date
-       and ($2::date is null or (o.released_at at time zone 'Africa/Lagos')::date >= $2::date)
-     order by o.released_at`,
+     where o.sold_on <= $1::date and o.status <> 'cancelled' and ($2::date is null or o.sold_on >= $2::date)
+     order by o.sold_on, o.number`,
     [to, from],
   );
   return rows.map(({ content, paid, ...o }) => {
@@ -363,7 +463,7 @@ async function invoiced(q: Query, from: string | null, to: string) {
 const DAY = 86_400_000;
 const daysSince = (day: string) => Math.round((Date.parse(today()) - Date.parse(day)) / DAY);
 
-async function owing(q: Query) {
+export async function owing(q: Query) {
   return (await invoiced(q, null, today()))
     .filter((o) => o.total > o.paid)
     .map((o) => ({ ...o, owed: o.total - o.paid, days: daysSince(o.date) }) as Row);
@@ -371,14 +471,64 @@ async function owing(q: Query) {
 
 /** Cells are text, or whole kobo when they are numbers. */
 export type Report = { title: string; columns: string[]; rows: (string | number)[][]; totals?: (string | number)[] };
-type Range = { from: string; to: string };
+/** `who` is the customer, supplier or person a statement is for. */
+type Range = { from: string; to: string; who?: string };
+export type Who = "customer" | "supplier" | "seller";
 
 const SOURCE_NAMES: Record<string, string> = {
   payment: "Received from customers", refund: "Refunds to customers", bill_payment: "Paid to suppliers",
-  manual: "Manual entries",
+  manual: "Manual entries", commission_payment: "Commission paid", opening: "Opening balances",
 };
 
-export const REPORTS: Record<string, { name: string; run: (q: Query, range: Range) => Promise<Report> }> = {
+/** A running account with one customer or supplier. */
+function ledgerOf(title: string, moves: Row[], from: string, to: string, [charged, paid, owed]: string[]): Report {
+  let balance = 0;
+  const rows: (string | number)[][] = [];
+  for (const m of moves) {
+    if (m.day > to) continue;
+    const [plus, less] = [Number(m.charged), Number(m.paid)];
+    if (m.day >= from && !rows.length) rows.push([from, "Brought forward", "", "", balance]);
+    balance += plus - less;
+    if (m.day >= from) rows.push([m.day, m.what, plus || "", less || "", balance]);
+  }
+  return { title: `${title}, ${from} to ${to}`, columns: ["Date", "What", charged, paid, owed], rows, totals: ["Balance", "", "", "", balance] };
+}
+
+/** Names to choose from for the reports that are about one customer, supplier or person. */
+export const whoList = async (q: Query, who: Who): Promise<[string, string][]> =>
+  (
+    await q(
+      who === "customer" ? "select distinct customer_name as id, customer_name as name from ops.orders order by 1"
+      : who === "supplier" ? "select distinct supplier as id, supplier as name from ops.bills order by 1"
+      : "select distinct u.id::text as id, u.name from ops.users u join ops.commission_entries c on c.user_id = u.id order by 2",
+    )
+  ).map((r) => [r.id, r.name]);
+
+/** Where each bank account stands on a day: our balance, what the bank has not seen yet, and what the bank last said. */
+async function positions(q: Query, to: string) {
+  const rows = await q(
+    `select a.code, a.name,
+       coalesce((select sum(l.debit - l.credit) from ops.journal_lines l join ops.journal_entries e on e.id = l.entry_id
+         where l.account = a.code and e.date <= $1::date), 0) as books,
+       coalesce((select sum(l.credit) from ops.journal_lines l join ops.journal_entries e on e.id = l.entry_id
+         where l.account = a.code and e.date <= $1::date and ${OPEN}), 0) as going,
+       coalesce((select sum(l.debit) from ops.journal_lines l join ops.journal_entries e on e.id = l.entry_id
+         where l.account = a.code and e.date <= $1::date and ${OPEN}), 0) as coming,
+       coalesce((select sum(s.amount_kobo) from ops.statement_lines s where s.account = a.code and s.date <= $1::date and s.journal_line_id is null), 0) as unknown,
+       (select closing_kobo from ops.statement_imports i where i.account = a.code and i.status = 'confirmed' and i.closing_kobo is not null
+         and (select max(s.date) from ops.statement_lines s where s.import_id = i.id) <= $1::date
+         order by (select max(s.date) from ops.statement_lines s where s.import_id = i.id) desc, i.decided_at desc limit 1) as bank
+     from ops.accounts a where a.is_bank and a.active order by a.code`,
+    [to],
+  );
+  return rows.map((r) => ({ ...r, books: Number(r.books), going: Number(r.going), coming: Number(r.coming), unknown: Number(r.unknown), bank: r.bank === null ? null : Number(r.bank) }) as Row);
+}
+/** Not on any bank statement, and not cancelled out by its own reversal. */
+const OPEN = `not exists (select 1 from ops.statement_lines s where s.journal_line_id = l.id) and e.reverses is null and e.source_type <> 'opening'
+  and not exists (select 1 from ops.journal_entries r where r.reverses = e.id)
+  and not exists (select 1 from ops.bills b where e.source_type = 'bill_payment' and b.id::text = e.source_id and b.cleared_on is not null)`;
+
+export const REPORTS: Record<string, { name: string; who?: Who; run: (q: Query, range: Range) => Promise<Report> }> = {
   "profit-loss": {
     name: "Profit and loss",
     run: async (q, { from, to }) => {
@@ -447,6 +597,61 @@ export const REPORTS: Record<string, { name: string; run: (q: Query, range: Rang
       };
     },
   },
+  "cash-position": {
+    name: "Cash position",
+    run: async (q, { to }) => {
+      const rows = await positions(q, to);
+      return {
+        title: `Cash position at ${to}`,
+        columns: ["Account", "In our books", "Cheques and payments the bank has not cleared", "Last bank balance"],
+        rows: rows.map((r) => [r.name, r.books, r.code === "1000" ? "" : r.going, r.bank ?? ""]),
+        totals: ["Total", rows.reduce((t, r) => t + r.books, 0), rows.reduce((t, r) => t + (r.code === "1000" ? 0 : r.going), 0), ""],
+      };
+    },
+  },
+  reconciliation: {
+    name: "Bank reconciliation",
+    run: async (q, { to }) => {
+      const rows = (await positions(q, to)).filter((r) => r.code !== "1000");
+      return {
+        title: `Bank reconciliation at ${to}`,
+        columns: ["", "Amount"],
+        rows: rows.flatMap((r) => {
+          const expected = r.books + r.going - r.coming + r.unknown;
+          return [
+            [`${r.name}, balance in our books`, r.books], ["Add money out that the bank has not shown yet", r.going],
+            ["Less money in that the bank has not shown yet", -r.coming], ["Add bank lines that are not in our books", r.unknown],
+            ["Total the bank should show", expected], ["Last balance on an imported statement", r.bank ?? "No statement yet"],
+            ...(r.bank === null ? [] : [["Difference still to explain", r.bank - expected]]),
+          ];
+        }),
+      };
+    },
+  },
+  cheques: {
+    name: "Cheque register",
+    run: async (q, { from, to }) => {
+      const rows = await q(
+        `select m.day::text as day, m.reference, m.payee, m.account_name, m.amount, m.number,
+                exists (select 1 from ops.journal_entries r where r.reverses = m.entry_id) as undone,
+                coalesce((select min(s.date)::text from ops.statement_lines s join ops.journal_lines l on l.id = s.journal_line_id where l.entry_id = m.entry_id),
+                  (select cleared_on::text from ops.bills b where b.id::text = m.source_id)) as cleared
+         from ops.money_facts m where m.method = 'cheque' and not m.reversal and m.day between $1::date and $2::date order by m.day, m.number`,
+        [from, to],
+      );
+      const out = rows.filter((r) => !r.undone);
+      const add = (list: Row[]) => list.reduce((t, r) => t + Number(r.amount), 0);
+      return {
+        title: `Cheque register, ${from} to ${to}`,
+        columns: ["Date", "Cheque", "To or from", "Account", "Status", "Amount"],
+        rows: [
+          ...rows.map((r) => [r.day, r.reference, r.payee, r.account_name, r.undone ? "Cancelled" : r.cleared ? `Cleared ${r.cleared}` : "Issued, not cleared", Number(r.amount)]),
+          ["Total not cleared", "", "", "", "", add(out.filter((r) => !r.cleared))],
+        ],
+        totals: ["Total", "", "", "", "", add(out)],
+      };
+    },
+  },
   "trial-balance": {
     name: "Trial balance",
     run: async (q, { to }) => {
@@ -482,9 +687,12 @@ export const REPORTS: Record<string, { name: string; run: (q: Query, range: Rang
       );
       return {
         title: `Bills we owe, ${today()}`,
-        columns: ["Supplier", "Bill", "Dated", "Due", "Amount"],
-        rows: rows.map((r) => [r.supplier, r.number, r.billed, r.due, Number(r.amount_kobo)]),
-        totals: ["Total", "", "", "", rows.reduce((t, r) => t + Number(r.amount_kobo), 0)],
+        columns: ["Supplier", "Bill", "Dated", "Due", "Status", "Amount"],
+        rows: rows.map((r) => {
+          const late = r.due ? daysSince(r.due) : 0;
+          return [r.supplier, r.number, r.billed, r.due, late > 0 ? `${late === 1 ? "1 day" : `${late} days`} overdue` : "Not overdue", Number(r.amount_kobo)];
+        }),
+        totals: ["Total", "", "", "", "", rows.reduce((t, r) => t + Number(r.amount_kobo), 0)],
       };
     },
   },
@@ -523,6 +731,79 @@ export const REPORTS: Record<string, { name: string; run: (q: Query, range: Rang
         columns: ["Product", "Quantity", "Sales"],
         rows: rows.map((g) => [g.name, String(g.milli / 1000), g.total]),
         totals: ["Total", "", rows.reduce((t, g) => t + g.total, 0)],
+      };
+    },
+  },
+  "customer-statement": {
+    name: "Statement for a customer", who: "customer",
+    run: async (q, { from, to, who = "" }) => {
+      const moves = await q(
+        `select o.sold_on::text as day, 'Invoice ' || d.number || ' for ' || o.number as what, (d.content::jsonb->>'total')::bigint as charged, 0::bigint as paid
+         from ops.orders o join lateral (select * from ops.documents d where d.order_id = o.id and d.kind = 'invoice' and d.status = 'signed' order by version desc limit 1) d on true
+         where o.customer_name = $1 and o.sold_on is not null and o.status <> 'cancelled'
+         union all
+         select p.paid_on::text, 'Payment by ' || p.method || case when p.reference <> '' then ', ref ' || p.reference else '' end || ' for ' || o.number, 0, p.amount_kobo
+         from ops.payments p join ops.orders o on o.id = p.order_id where o.customer_name = $1 and p.voided_at is null and (o.import_id is null or o.status <> 'cancelled')
+         union all
+         select r.paid_on::text, 'Refund for ' || o.number, r.amount_kobo, 0 from ops.refunds r join ops.orders o on o.id = r.order_id where o.customer_name = $1
+         order by 1, 2`,
+        [who],
+      );
+      return ledgerOf(`Statement for ${who || "a customer"}`, moves, from, to, ["Charged", "Paid", "Owed to us"]);
+    },
+  },
+  "supplier-statement": {
+    name: "Statement for a supplier", who: "supplier",
+    run: async (q, { from, to, who = "" }) => {
+      const moves = await q(
+        `select billed_on::text as day, 'Bill ' || number || case when description <> '' then ', ' || description else '' end as what, amount_kobo as charged, 0::bigint as paid
+         from ops.bills where supplier = $1 and voided_at is null
+         union all
+         select paid_on::text, 'Payment of ' || number || case when method <> '' then ' by ' || method else '' end || case when reference <> '' then ', ref ' || reference else '' end, 0, amount_kobo
+         from ops.bills where supplier = $1 and voided_at is null and paid_on is not null order by 1, 2`,
+        [who],
+      );
+      return ledgerOf(`Statement for ${who || "a supplier"}`, moves, from, to, ["Billed", "Paid", "We owe"]);
+    },
+  },
+  "commission-owed": {
+    name: "Commission owed",
+    run: async (q, { to }) => {
+      const year = Number(to.slice(0, 4));
+      const rows = await commissionOwed(q, year);
+      const keys = ["base", "before", "accrued", "reversed", "paid", "waiting", "owed"] as const;
+      return {
+        title: `Commission owed for ${year}`,
+        columns: ["Person", "Sales", "Value of sales", "From before", "Earned", "Taken back", "Paid", "Approved, not paid yet", "Owed now"],
+        rows: rows.map((r) => [r.name, String(r.sales), ...keys.map((k) => r[k])]),
+        totals: ["Total", String(rows.reduce((t, r) => t + r.sales, 0)), ...keys.map((k) => rows.reduce((t, r) => t + r[k], 0))],
+      };
+    },
+  },
+  "commission-paid": {
+    name: "Commission paid",
+    run: async (q, { from, to }) => {
+      const rows = (await payoutList(q)).filter((p) => p.status === "paid" && p.paid >= from && p.paid <= to);
+      const add = (pick: (p: Row) => number) => rows.reduce((t, p) => t + pick(p), 0);
+      const [gross, tax] = [(p: Row) => Number(p.amount_kobo), (p: Row) => Number(p.withheld_kobo)];
+      return {
+        title: `Commission paid, ${from} to ${to}`,
+        columns: ["Person", "Payout", "For year", "Paid on", "How", "Entry", "Commission", "Tax withheld", "Paid out"],
+        rows: rows.map((p) => [p.person, p.number, String(p.year), p.paid, [p.method, p.reference].filter(Boolean).join(" "), p.entry, gross(p), tax(p), gross(p) - tax(p)]),
+        totals: ["Total", "", "", "", "", "", add(gross), add(tax), add((p) => gross(p) - tax(p))],
+      };
+    },
+  },
+  "commission-statement": {
+    name: "Commission statement for a person", who: "seller",
+    run: async (q, { from, to, who = "" }) => {
+      const [person] = await q("select id, name from ops.users where id::text = $1", [who]);
+      const rows = (await commissionEntries(q, person?.id ?? "nobody")).filter((r) => r.day >= from && r.day <= to);
+      return {
+        title: `Commission statement${person ? ` for ${person.name}` : ""}, ${from} to ${to}`,
+        columns: ["Date", "Order", "Invoice", "Customer", "Status", "Sale", "Rate", "Commission"],
+        rows: rows.map((r) => [r.day, r.order_number, r.invoice, r.customer_name, r.payout ? `${r.state}, ${r.payout}` : r.state, r.base, `${Number((r.rate * 100).toFixed(3))}%`, r.amount]),
+        totals: ["Total", "", "", "", "", rows.reduce((t, r) => t + r.base, 0), "", rows.reduce((t, r) => t + r.amount, 0)],
       };
     },
   },
@@ -605,6 +886,7 @@ export async function overview(q: Query) {
     ["Expenses this month", expenses(mtd) - goods, "/staff/finance/report?name=profit-loss"],
     ["Gross profit this month", revenue(mtd) - goods, "/staff/finance/report?name=profit-loss"],
     ["Net profit this month", revenue(mtd) - expenses(mtd), "/staff/finance/report?name=profit-loss"],
+    ["Commission we owe", (await commissionOwed(q)).reduce((t, p) => t + p.owed, 0), "/staff/commission"],
     ["Invoices to sign", String(unsigned.n), "/staff/orders?status=invoice_review"],
   ];
   return { cards, alerts };

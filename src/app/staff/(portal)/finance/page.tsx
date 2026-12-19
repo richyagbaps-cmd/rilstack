@@ -4,6 +4,7 @@ import { canSeeFinance, journal, overview } from "../../../../lib/finance.ts";
 import { naira } from "../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../lib/session.ts";
 import { Entries } from "../../entries.tsx";
+import { PdfLink, Top } from "../../pieces.tsx";
 
 const TILES = ["bg-maize", "bg-pink", "bg-sky", "bg-mint", "bg-peach"];
 
@@ -20,7 +21,7 @@ export default async function Finance() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="title">Finance</h1>
+        <Top title="Finance"><PdfLink what="finance" /></Top>
         {(alerts.length > 0 || asked > 0) && (
           <ul className="mt-4 space-y-1 rounded-3xl bg-[#ffeab0] p-5 sm:p-6">
             {asked > 0 && (

@@ -32,6 +32,7 @@ export function OrderList({ orders, empty, mine, team }: { orders: Row[]; empty:
                     {o.number}, {o.item_count === 1 ? "1 item" : `${o.item_count} items`},{" "}
                     {o.fulfilment === "pickup" ? "pickup" : "delivery"}, from{" "}
                     {o.source === "website" ? "the website" : `${o.submitted_by_name} (${sourceName(o.source)})`}
+                    {o.attributed_to_name && o.attributed_to !== o.submitted_by && `, sold by ${o.attributed_to_name}`}
                   </span>
                   {mine && review && (
                     <span className="soft mt-1 block text-sm">
