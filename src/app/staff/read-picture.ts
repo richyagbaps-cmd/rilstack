@@ -85,10 +85,13 @@ function tidy(word: Word): Word {
   return { ...word, text, confidence };
 }
 
+/** Ruled lines and the edge of the paper come out as a stray letter or two that the reader itself does not believe. */
+const speck = (w: Word) => w.confidence < 40 && w.text.length <= 2 && !/\d/.test(w.text);
+
 /** Words on the same level become one line of print, split where there is a wide space or an amount. */
 export function toPrints(words: Word[], page: number): Print[] {
   const lines: { y: number; tall: number; words: Word[] }[] = [];
-  for (const word of words.map(tidy).filter((w) => w.text && !/^[-_—~.=]+$/.test(w.text.length > 1 ? w.text : "")).sort((a, b) => a.bbox.y0 + a.bbox.y1 - b.bbox.y0 - b.bbox.y1)) {
+  for (const word of words.map(tidy).filter((w) => w.text && !/^[-_—~.=]+$/.test(w.text.length > 1 ? w.text : "") && !speck(w)).sort((a, b) => a.bbox.y0 + a.bbox.y1 - b.bbox.y0 - b.bbox.y1)) {
     const [y, tall] = [(word.bbox.y0 + word.bbox.y1) / 2, word.bbox.y1 - word.bbox.y0];
     const line = lines.findLast((l) => Math.abs(l.y - y) < Math.max(l.tall, tall) * 0.5);
     if (!line) lines.push({ y, tall, words: [word] });
@@ -136,7 +139,7 @@ export async function readPictures(files: File[], tell: (progress: string) => vo
     logger: (m) => m.status === "recognizing text" && tell(`Reading page ${page} of ${sheets.length}, ${Math.round(m.progress * 100)}%`),
   });
   try {
-    await reader.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: "1" });
+    await reader.setParameters({ tessedit_pageseg_mode: PSM.AUTO, preserve_interword_spaces: "1" });
     const prints: Print[] = [];
     for (const sheet of sheets) {
       page++;

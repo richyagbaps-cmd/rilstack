@@ -114,7 +114,7 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
           {agrees
             ? "The start, plus money in, less money out, gives the balance at the end. It all adds up."
             : ends === null || draft.closing === null
-              ? "Type both balances from the statement and I will check that everything adds up."
+              ? "Type the first and last balance from the paper and I will check that no line is missing."
               : `The lines come to ${naira(ends)} at the end, but the statement says ${naira(draft.closing)}. They are ${naira(Math.abs(ends - draft.closing))} apart, so a line is missing, doubled or read wrongly.`}
         </p>
       </section>

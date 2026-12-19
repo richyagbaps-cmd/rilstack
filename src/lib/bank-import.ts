@@ -34,13 +34,15 @@ export async function keepColumns(q: Query, account: string, known: Known) {
 
 /** Print read from a picture, as a statement. Everything in it is checked by a person. */
 export function fromPicture(prints: Print[]): Statement {
-  const read = fromPage(prints);
+  // A line can be missed at either end, and the balances beside the other lines would still agree. So the
+  // first and last balance are never taken from the picture: the person types them from the paper.
+  const read: Statement = { ...fromPage(prints), opening: null, closing: null, checked: false };
   if (read.lines.length) return read;
   const rows = gridOf(prints, /date|debit|credit|balance|amount|description|narration|details|particulars|withdraw|deposit/i);
   const found = headings(rows);
   const second = found ? fromRows(rows, found) : read;
   if (!second.lines.length) refuse("No bank lines could be made out. Take the picture again, flat, close and in good light, or ask the bank for Excel.");
-  return { ...second, lines: second.lines.map((l) => ({ ...l, unsure: ["date", "description", "amount"] })) };
+  return { ...second, opening: null, closing: null, checked: false, lines: second.lines.map((l) => ({ ...l, unsure: ["date", "description", "amount"] })) };
 }
 
 export async function startDraft(q: Query, user: User, file: { name: string; method: Method; account: string }, read: Statement) {

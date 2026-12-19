@@ -69,11 +69,13 @@ export function headings(rows: string[][]): { at: number; columns: Columns } | n
 const wordsOnly = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 300);
 
 /** Checks every balance against the one before, and puts the oldest line first. */
-function finish(lines: BankLine[], opening: number | null): Statement {
+function finish(lines: BankLine[], opening: number | null, printed: number | null = null): Statement {
   const follows = (list: BankLine[]) =>
     list.slice(1).filter((l, i) => l.balance !== null && list[i].balance !== null && list[i].balance! + l.amount === l.balance).length;
   const turned = [...lines].reverse();
-  const newestFirst = lines.length > 1 && (lines[0].on > lines.at(-1)!.on || (lines[0].on === lines.at(-1)!.on && follows(turned) > follows(lines)));
+  // The balances say which way the list runs. Dates only decide when the balances cannot.
+  const [down, up, dated] = [follows(lines), follows(turned), lines.filter((l) => l.on)];
+  const newestFirst = up > down || (up === down && dated.length > 1 && dated[0].on > dated.at(-1)!.on);
   const list = newestFirst ? turned : lines;
   const start = list[0]?.balance != null && !list[0].doubt ? list[0].balance - list[0].amount : null;
   let before = opening ?? start;
@@ -82,7 +84,7 @@ function finish(lines: BankLine[], opening: number | null): Statement {
     if (before !== null && before + line.amount !== line.balance) line.doubt = true;
     before = line.balance;
   }
-  const closing = list.findLast((l) => l.balance !== null)?.balance ?? null;
+  const closing = printed ?? list.findLast((l) => l.balance !== null)?.balance ?? null;
   return { lines: list, opening: opening ?? start, closing, checked: closing !== null && list.every((l) => l.balance !== null && !l.doubt) };
 }
 
@@ -121,6 +123,7 @@ export function fromPage(prints: Print[]): Statement {
   type Draft = { on: string; words: string[]; above: string[]; below: string[]; money: { kobo: number; to: number; sure?: number }[]; print: Print };
   const drafts: Draft[] = [];
   let opening: number | null = null;
+  let closing: number | null = null;
   let edges: { out?: number; in?: number } = {};
   // Lines of words with no date of their own, waiting to be given to the line above or below them.
   let loose: Print[] = [];
@@ -159,8 +162,13 @@ export function fromPage(prints: Print[]): Statement {
       loose = [];
       continue;
     }
-    if (/closing balance|^\s*total|page \d+( of|\/)|balance c\/?f/i.test(all)) continue;
-    const day = readDay(row[0]?.text ?? "");
+    if (/closing balance|^\s*total|page \d+( of|\/)|balance c\/?f/i.test(all)) {
+      if (drafts.length && money.length && /closing balance|balance c\/?f/i.test(all)) closing = money.at(-1)!.kobo;
+      continue;
+    }
+    // In a picture a date can be smudged. The line is kept with no date, for a person to fill in, and never dropped.
+    const smudged = row[0]?.sure !== undefined && money.length > 1 && row.length > money.length && /\d/.test(row[0].text) && !MONEY.test(row[0].text.trim());
+    const day = readDay(row[0]?.text ?? "") ?? (smudged ? { on: "", rest: row[0].text.replace(/^[\d\s/.,\-|]+/, "").trim() } : null);
     let words = row.filter((p) => !MONEY.test(p.text.trim())).map((p) => p.text.trim());
     if (day && money.length) {
       words[0] = day.rest;
@@ -169,6 +177,7 @@ export function fromPage(prints: Print[]): Statement {
       const draft: Draft = { on: day.on, words, above: [], below: [], money, print };
       share(drafts.at(-1), draft);
       drafts.push(draft);
+      closing = null;
     } else if (!money.length && words.length) loose.push(print);
   }
   share(drafts.at(-1), undefined);
@@ -183,8 +192,9 @@ export function fromPage(prints: Print[]): Statement {
       const [a, b, m] = [balanceOf(list[i]), balanceOf(d), amountOf(d)];
       return a !== null && b !== null && m && Math.abs(b - a) === Math.abs(m.kobo);
     }).length;
-  const [first, last] = [drafts[0]?.on ?? "", drafts.at(-1)?.on ?? ""];
-  const newestFirst = first > last || (first === last && steps([...drafts].reverse()) > steps(drafts));
+  const dated = drafts.filter((d) => d.on);
+  const [down, up] = [steps(drafts), steps([...drafts].reverse())];
+  const newestFirst = up > down || (up === down && dated.length > 1 && dated[0].on > dated.at(-1)!.on);
   for (const [i, d] of drafts.entries()) {
     const found = amountOf(d) ?? (d.money.length === 1 ? d.money[0] : null);
     if (!found) continue;
@@ -198,7 +208,7 @@ export function fromPage(prints: Print[]): Statement {
     const sure = amount !== 0 || found.kobo < 0;
     const weak = (n?: number) => n !== undefined && n < SURE;
     const unsure = [
-      weak(d.print.pieces[0].sure) && "date",
+      (!d.on || weak(d.print.pieces[0].sure)) && "date",
       d.print.pieces.slice(1).some((p) => weak(p.sure) && !MONEY.test(p.text.trim())) && "description",
       weak(found.sure) && "amount",
       d.money.length > 1 && weak(d.money.at(-1)!.sure) && "balance",
@@ -208,7 +218,7 @@ export function fromPage(prints: Print[]): Statement {
       raw: text(d.print), ...(unsure.length && { unsure }),
     });
   }
-  return finish(lines, opening);
+  return finish(lines, opening, closing);
 }
 
 /** Text split at commas, semicolons or tabs, with quotes respected. */

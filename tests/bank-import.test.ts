@@ -91,11 +91,13 @@ test("words read from a picture become bank lines, and what was unclear is marke
     word("01/12/2026", 0, 60), word("Opening", 200, 60), word("balance", 296, 60), word("1,000.00", 1090, 60),
     word("02/12/2026", 0, 120), word("Musa", 200, 121), word("diesel", 258, 119, 40), word("200.00", 690, 120), word("800.00", 1100, 120),
     word("|", 660, 118), word("03/12/2026", 0, 180), word("Ada", 200, 180), word("1.500,00", 880, 180), word("2,300.00", 1080, 180),
+    word("04/1 212026", 0, 240, 88), word("Rent", 200, 240), word("300.00", 690, 240), word("2,000.00", 1080, 240), word("oo", 600, 240, 0),
   ], 1);
-  const { lines, opening } = fromPicture(prints);
-  assert.equal(opening, 100000);
-  assert.deepEqual(lines.map((l) => [l.on, l.description, l.amount, l.balance]), [["2026-12-02", "Musa diesel", -20000, 80000], ["2026-12-03", "Ada", 150000, 230000]]);
-  assert.deepEqual(lines.map((l) => l.unsure), [["description"], ["amount"]]);
+  const { lines, opening, closing } = fromPicture(prints);
+  // Typed from the paper by a person, so that a missed line always shows.
+  assert.deepEqual([opening, closing], [null, null]);
+  assert.deepEqual(lines.map((l) => [l.on, l.description, l.amount, l.balance]), [["2026-12-02", "Musa diesel", -20000, 80000], ["2026-12-03", "Ada", 150000, 230000], ["", "Rent", -30000, 200000]]);
+  assert.deepEqual(lines.map((l) => l.unsure), [["description"], ["amount"], ["date"]]);
   assert.throws(() => fromPicture(toPrints([word("Hello", 0, 0)], 1)), Refused);
 });
 
