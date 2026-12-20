@@ -91,7 +91,7 @@ export function DocumentView({ doc }: { doc: Row }) {
         </table>
       </div>
       {doc.signed_at && (
-        <p className="rounded-2xl bg-mint px-4 py-3 text-sm font-medium">
+        <p className="rounded-lg bg-mint px-4 py-3 text-sm font-medium">
           {doc.auth_method === "migration"
             ? "Auto-signed (migration): brought in from old records"
             : `Signed by ${doc.signer_name}${doc.signer_role === "stand-in" ? " for the director" : ""}`}
@@ -125,7 +125,7 @@ export function Changes({ before, after }: { before: Row; after: Row }) {
     if ((old[key] ?? "") !== (now[key] ?? "")) rows.push([label, show(key, old[key]), show(key, now[key])]);
   }
   return (
-    <div className="rounded-2xl bg-[#ffeab0] p-4 text-sm">
+    <div className="rounded-lg bg-note p-4 text-sm">
       <h3 className="font-semibold">
         Changed since version {before.version} ({DOC_STATUSES[before.status as DocStatus].toLowerCase()})
       </h3>

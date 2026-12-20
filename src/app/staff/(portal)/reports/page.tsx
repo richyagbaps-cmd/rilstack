@@ -20,7 +20,6 @@ export const metadata: Metadata = { title: "Reports" };
 const FILTERS: Record<string, string[]> = {
   sales: ["seller", "submitter", "product", "customer", "source", "method"], commission: ["seller", "product", "customer"], products: ["product", "category", "seller", "customer"], payments: ["payee", "category", "method", "account"],
 };
-const TILES = ["bg-maize", "bg-pink", "bg-sky", "bg-mint"];
 type Search = Record<string, string | undefined>;
 
 /** The boxes of "Build your own" come in one by one; the address keeps them as lists. */
@@ -53,7 +52,7 @@ function Filters({ tab, chosen, dims, all, children }: { tab: string; chosen: Pi
     <div className="card space-y-5 print:hidden">
       <nav className="flex flex-wrap gap-2" aria-label="Dates">
         {Object.entries(PERIODS).map(([name, text]) => (
-          <Link key={name} href={link(...period(name))} aria-current={now(name) ? "page" : undefined} className="chip !bg-[#e3f3fd] aria-[current]:!bg-ink">
+          <Link key={name} href={link(...period(name))} aria-current={now(name) ? "page" : undefined} className="chip !bg-pale aria-[current]:!bg-ink">
             {text}
           </Link>
         ))}
@@ -109,9 +108,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const heading = (
     <>
       <Top title={sales === "own" ? "Your sales" : "Reports"} />
-      <nav className="flex flex-wrap gap-2 print:hidden" aria-label="Reports">
+      <nav className="flex gap-5 overflow-x-auto border-b border-line [scrollbar-width:thin] print:hidden" aria-label="Reports">
         {tabs.map(([t, name]) => (
-          <Link key={t} href={`/staff/reports?tab=${t}`} aria-current={t === tab ? "page" : undefined} className="chip">
+          <Link key={t} href={`/staff/reports?tab=${t}`} aria-current={t === tab ? "page" : undefined} className="tab">
             {name}
           </Link>
         ))}
@@ -253,9 +252,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         <p className="text-sm text-ink/75">{describe(chosen)}. {tab === "payments" ? "Straight from the books." : chosen.ordered ? "" : "A sale counts on the day its invoice was signed."} Press any number to see what is behind it.</p>
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {tiles.map(([name, value], i) => (
-            <div key={name} className={`rounded-3xl p-5 ${TILES[i]}`}>
-              <dt className="font-medium">{name}</dt>
-              <dd className="mt-2 break-words text-lg font-bold tabular-nums sm:text-xl">{value}</dd>
+            <div key={name} className="stat">
+              <dt>{name}</dt>
+              <dd>{value}</dd>
             </div>
           ))}
         </dl>

@@ -79,13 +79,13 @@ export default async function PlanPage() {
       </div>
       <dl className="grid gap-4 sm:grid-cols-3">
         {[
-          ["Sales in a year", money(now.revenue), "bg-mint"],
-          ["Profit after tax", money(now.afterTax), "bg-maize"],
-          ["Launch money earned back in", payback(now), "bg-white"],
-        ].map(([label, value, colour]) => (
-          <div key={label} className={`rounded-[2rem] p-6 ${colour}`}>
+          ["Sales in a year", money(now.revenue)],
+          ["Profit after tax", money(now.afterTax)],
+          ["Launch money earned back in", payback(now)],
+        ].map(([label, value]) => (
+          <div key={label} className="stat">
             <dt>{label}</dt>
-            <dd className="mt-1 text-2xl font-bold tabular-nums">{value}</dd>
+            <dd>{value}</dd>
           </div>
         ))}
       </dl>

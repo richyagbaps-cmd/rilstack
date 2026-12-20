@@ -3,23 +3,22 @@ import type { Query, Row } from "../../lib/db.ts";
 import { overview } from "../../lib/finance.ts";
 import { ROLES, naira, type Role } from "../../lib/rules.ts";
 import { nextFor } from "../../lib/workflow.ts";
-import { Sticker, type Character } from "../stickers.tsx";
+import { Icon } from "./drawings.tsx";
 import { OrderList } from "./order-list.tsx";
 
-const JOBS: [string, string, Character][] = [
-  ["New order", "/staff/orders/new", "sack"],
-  ["Record a bill", "/staff/finance/bills?add=1", "can"],
-  ["Post to the books", "/staff/finance/journal?add=1", "nut"],
-  ["Add a bank statement", "/staff/finance/bank?add=1", "plantain"],
-  ["Add a product", "/staff/products#add", "corn"],
-  ["Add staff", "/staff/team#add", "tomato"],
-  ["See sales and reports", "/staff/reports", "onion"],
-  ["Pay commission", "/staff/commission", "pepper"],
-  ["Bring in old records", "/staff/finance/import", "bottle"],
-  ["Change the website", "/staff/site", "sun"],
+const JOBS: [string, string, string][] = [
+  ["New order", "/staff/orders/new", "/staff/orders/new"],
+  ["Record a bill", "/staff/finance/bills?add=1", "bill"],
+  ["Post to the books", "/staff/finance/journal?add=1", "journal"],
+  ["Add a bank statement", "/staff/finance/bank?add=1", "bank"],
+  ["Add a product", "/staff/products#add", "/staff/products"],
+  ["Add staff", "/staff/team#add", "/staff/team"],
+  ["See sales and reports", "/staff/reports", "/staff/reports"],
+  ["Pay commission", "/staff/commission", "/staff/commission"],
+  ["Bring in old records", "/staff/finance/import", "records"],
+  ["Change the website", "/staff/site", "/staff/site"],
 ];
 const SHOWN = ["Cash and bank", "Customers owe", "Sales today", "Net profit this month"];
-const TILES = ["bg-maize", "bg-pink", "bg-sky", "bg-mint"];
 
 /** The director's shortcuts and money at a glance. */
 export async function DirectorTop({ query }: { query: Query }) {
@@ -27,14 +26,12 @@ export async function DirectorTop({ query }: { query: Query }) {
   return (
     <>
       <section>
-        <h2 className="heading">What do you want to do?</h2>
-        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          {JOBS.map(([label, href, character]) => (
+        <h2 className="heading">Shortcuts</h2>
+        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {JOBS.map(([label, href, icon]) => (
             <li key={href}>
-              <Link href={href} className="scene flex h-full items-center gap-3 rounded-3xl bg-white p-3 font-bold leading-tight transition-transform duration-200 hover:-translate-y-1 active:scale-95 sm:flex-col sm:p-4 sm:text-center">
-                <span className="hop block w-12 shrink-0 sm:w-20">
-                  <Sticker name={character} />
-                </span>
+              <Link href={href} className="card flex h-full items-center gap-3 !p-3.5 text-sm font-semibold leading-snug transition-colors hover:border-accent">
+                <Icon name={icon} className="h-5 w-5 text-accent" />
                 {label}
               </Link>
             </li>
@@ -49,10 +46,10 @@ export async function DirectorTop({ query }: { query: Query }) {
           </Link>
         </div>
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {cards.filter(([label]) => SHOWN.includes(label)).map(([label, value, href], i) => (
-            <div key={label} className={`rounded-3xl p-4 sm:p-5 ${TILES[i]}`}>
-              <dt className="font-medium">{label}</dt>
-              <dd className="mt-2 break-words text-lg font-bold tabular-nums sm:text-xl">
+          {cards.filter(([label]) => SHOWN.includes(label)).map(([label, value, href]) => (
+            <div key={label} className="stat">
+              <dt>{label}</dt>
+              <dd>
                 <Link className="hover:underline" href={href}>
                   {typeof value === "number" ? naira(value) : value}
                 </Link>
@@ -61,7 +58,7 @@ export async function DirectorTop({ query }: { query: Query }) {
           ))}
         </dl>
         {alerts.length > 0 && (
-          <ul className="mt-4 space-y-1 rounded-3xl bg-[#ffeab0] p-5">
+          <ul className="mt-4 space-y-1 rounded-xl bg-note p-5">
             {alerts.map((a) => (
               <li key={a}>{a}</li>
             ))}

@@ -6,7 +6,6 @@ import { noteRead, requireUser } from "../../../../lib/session.ts";
 import { Entries } from "../../entries.tsx";
 import { PdfLink, Top } from "../../pieces.tsx";
 
-const TILES = ["bg-maize", "bg-pink", "bg-sky", "bg-mint", "bg-peach"];
 
 export default async function Finance() {
   const user = await requireUser();
@@ -23,7 +22,7 @@ export default async function Finance() {
       <section>
         <Top title="Finance"><PdfLink what="finance" /></Top>
         {(alerts.length > 0 || asked > 0) && (
-          <ul className="mt-4 space-y-1 rounded-3xl bg-[#ffeab0] p-5 sm:p-6">
+          <ul className="mt-4 space-y-1 rounded-xl bg-note p-5 sm:p-6">
             {asked > 0 && (
               <li>
                 <Link className="underline" href="/staff/finance/journal?open=1">
@@ -37,10 +36,10 @@ export default async function Finance() {
           </ul>
         )}
         <dl className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
-          {cards.map(([label, value, href], i) => (
-            <div key={label} className={`rounded-3xl p-5 ${TILES[i % TILES.length]}`}>
-              <dt className="font-medium">{label}</dt>
-              <dd className="mt-2 break-words text-lg font-bold tabular-nums sm:text-2xl">
+          {cards.map(([label, value, href]) => (
+            <div key={label} className="stat">
+              <dt>{label}</dt>
+              <dd>
                 <Link className="hover:underline" href={href}>
                   {typeof value === "number" ? naira(value) : value}
                 </Link>

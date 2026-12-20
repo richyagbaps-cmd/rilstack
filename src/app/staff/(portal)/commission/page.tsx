@@ -13,7 +13,6 @@ import { Area, BankSelect, Text, type Bank } from "../../order-forms.tsx";
 import { HowPaid, PdfLink, Top } from "../../pieces.tsx";
 
 export const metadata: Metadata = { title: "Commission" };
-const TILES = ["bg-maize", "bg-pink", "bg-sky", "bg-mint"];
 const STATE = { approved: "Approved, waiting to be paid", paid: "Paid", cancelled: "Cancelled" } as Record<string, string>;
 
 export default async function Commission({ searchParams }: { searchParams: Promise<{ year?: string; who?: string }> }) {
@@ -60,9 +59,9 @@ export default async function Commission({ searchParams }: { searchParams: Promi
       </nav>
       <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {([["Earned this year", sum("accrued")], ["Paid", sum("paid")], ["Approved, not paid yet", sum("waiting")], ["Still owed", sum("owed")]] as [string, number][]).map(([name, value], i) => (
-          <div key={name} className={`rounded-3xl p-5 ${TILES[i]}`}>
-            <dt className="font-medium">{year === now ? name : name.replace("this year", `in ${year}`)}</dt>
-            <dd className="mt-2 break-words text-lg font-bold tabular-nums sm:text-xl">{naira(value)}</dd>
+          <div key={name} className="stat">
+            <dt>{year === now ? name : name.replace("this year", `in ${year}`)}</dt>
+            <dd>{naira(value)}</dd>
           </div>
         ))}
       </dl>

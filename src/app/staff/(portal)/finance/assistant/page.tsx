@@ -6,7 +6,6 @@ import { canSeeFinance, chart } from "../../../../../lib/finance.ts";
 import { isOffline } from "../../../../../lib/offline.ts";
 import { naira } from "../../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
-import { Sticker } from "../../../../stickers.tsx";
 import { bookAction } from "../../../actions.ts";
 import { ActionForm } from "../../../forms.tsx";
 import { Drafts, StatementUpload } from "../bank/upload.tsx";
@@ -26,10 +25,7 @@ export default async function AssistantPage() {
   const ready = await aiReady();
   return (
     <div className="space-y-8">
-      <header className="scene flex items-center gap-5">
-        <div className="hop w-24 shrink-0">
-          <Sticker name="mackerel" />
-        </div>
+      <header className="flex items-center gap-5">
         <div>
           <h1 className="title">Your assistant</h1>
           <p className="mt-1 max-w-xl">
@@ -68,7 +64,7 @@ export default async function AssistantPage() {
                 : "Every bank line is recorded, so the difference comes from before this statement or from an entry that is not on it."}
           </p>
           {c.fresh && c.opening !== null && c.opening > 0 && (
-            <div className="mt-4 rounded-2xl bg-[#ffeab0] p-4">
+            <div className="mt-4 rounded-lg bg-note p-4">
               <p className="mb-3">
                 The account already had {naira(c.opening)} when this statement began, and the books do not know that. If the owners
                 put that money in, record it once here. If it came from something else, use a journal entry.

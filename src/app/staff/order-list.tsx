@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Row } from "../../lib/db.ts";
 import { DOCS, ROLES, STATUSES, age, naira, sourceName, type DocKind, type Status } from "../../lib/rules.ts";
 import { nextFor } from "../../lib/workflow.ts";
-import { Avatar } from "../stickers.tsx";
+import { Initials } from "./drawings.tsx";
 import { Progress } from "./progress.tsx";
 
 const OLD = 24 * 3_600_000;
@@ -19,13 +19,13 @@ export function OrderList({ orders, empty, mine, team }: { orders: Row[]; empty:
           <li key={o.id} className="min-w-0">
             <Link
               href={`/staff/orders/${o.id}`}
-              className="card scene flex h-full flex-col justify-between gap-5 transition-transform duration-200 hover:-translate-y-1 active:scale-[0.98]"
+              className="card flex h-full flex-col justify-between gap-5 transition-colors hover:border-accent"
             >
               <span className="flex gap-4">
-                <Avatar name={o.customer_name} className="h-14 w-14" />
+                <Initials name={o.customer_name} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline justify-between gap-x-4">
-                    <span className="min-w-0 break-words text-lg font-bold leading-tight">{o.customer_name}</span>
+                    <span className="min-w-0 break-words text-base font-bold leading-snug">{o.customer_name}</span>
                     {o.total !== null && <span className="font-bold tabular-nums">{naira(o.total)}</span>}
                   </span>
                   <span className="soft mt-1 block text-sm">
@@ -44,12 +44,12 @@ export function OrderList({ orders, empty, mine, team }: { orders: Row[]; empty:
               </span>
               <span className="block">
                 <span className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className={`rounded-full px-3 py-1 font-bold ${mine ? "bg-maize" : o.status === "completed" ? "bg-mint" : o.status === "cancelled" ? "bg-peach" : "bg-[#e3f3fd]"}`}>
+                  <span className={`badge ${mine ? "bg-maize" : o.status === "completed" ? "bg-mint" : o.status === "cancelled" ? "bg-peach" : "bg-pale"}`}>
                     {next && (mine || team) ? next.task : STATUSES[o.status as Status]}
                   </span>
                   {next && !mine && <span className="soft">with the {ROLES[next.role].toLowerCase()}</span>}
                   {next && (
-                    <span className={late ? "rounded-full bg-tomato px-3 py-1 font-bold" : "soft"}>
+                    <span className={late ? "badge bg-tomato" : "soft"}>
                       {age(o.waiting_since)}
                     </span>
                   )}

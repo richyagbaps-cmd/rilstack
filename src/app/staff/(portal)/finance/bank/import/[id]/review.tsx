@@ -5,13 +5,12 @@ import { useState, useTransition } from "react";
 import { problem, type Draft, type DraftLine, type Method } from "../../../../../../../lib/bank-import.ts";
 import { readMoney } from "../../../../../../../lib/pages.ts";
 import { naira } from "../../../../../../../lib/rules.ts";
-import { burst } from "../../../../../../burst.ts";
 import { decideDraft, keepDraft } from "../../../../../import-actions.ts";
 import { Trouble } from "../../upload.tsx";
 
 const plain = (kobo: number | null) => (kobo === null ? "" : (kobo / 100).toFixed(2));
-const cell = "w-full rounded-xl border-2 px-2.5 py-1.5";
-const YELLOW = "border-[#b07800] bg-[#ffeab0]";
+const cell = "w-full rounded-md border px-2.5 py-1.5";
+const YELLOW = "border-[#b07800] bg-note";
 const AT_A_TIME = 100;
 
 /** Money typed by a person: whatever cannot be read stays on screen and is not saved. */
@@ -89,7 +88,6 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
       const answer = await decideDraft(id, action, draft);
       if (answer.error) return setError(answer.error);
       if (action === "discard_statement") return router.push("/staff/finance/bank");
-      burst(innerWidth / 2, innerHeight * 0.55);
       router.refresh();
     });
 
@@ -110,7 +108,7 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
             <div key={name}><dt>{name}</dt><dd className="font-bold tabular-nums sm:text-lg">{value}</dd></div>
           ))}
         </dl>
-        <p className={`rounded-2xl px-4 py-3 text-sm font-medium sm:col-span-3 ${agrees ? "bg-mint" : "bg-[#ffeab0]"}`}>
+        <p className={`rounded-lg px-4 py-3 text-sm font-medium sm:col-span-3 ${agrees ? "bg-mint" : "bg-note"}`}>
           {agrees
             ? "The start, plus money in, less money out, gives the balance at the end. It all adds up."
             : ends === null || draft.closing === null
@@ -178,7 +176,7 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
           </label>
         )}
         <Trouble error={error} />
-        {saved && <p role="status" className="pop rounded-2xl bg-mint px-4 py-3 text-sm font-medium">{saved}</p>}
+        {saved && <p role="status" className="rounded-lg bg-mint px-4 py-3 text-sm font-medium">{saved}</p>}
         <div className="flex flex-wrap gap-3">
           <button disabled={busy || !!stop || (!agrees && !sure)} onClick={() => decide("confirm_statement")} className="btn bg-ink text-white disabled:bg-[#6d5c78]">
             {busy ? "Working…" : `Confirm ${used.length === 1 ? "1 line" : `${used.length} lines`}`}
@@ -186,7 +184,7 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
           <button disabled={busy} onClick={save} className="btn bg-sky disabled:opacity-60">Save and finish later</button>
           <details>
             <summary className="more !py-3">Throw it away</summary>
-            <button disabled={busy} onClick={() => decide("discard_statement")} className="btn mt-3 bg-[#c42c0c] text-white disabled:opacity-60">Yes, throw this draft away</button>
+            <button disabled={busy} onClick={() => decide("discard_statement")} className="btn mt-3 bg-danger text-white disabled:opacity-60">Yes, throw this draft away</button>
           </details>
         </div>
       </section>

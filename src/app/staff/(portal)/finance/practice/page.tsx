@@ -7,7 +7,7 @@ import { requireUser } from "../../../../../lib/session.ts";
 
 const money = (kobo: string | number) => naira(Number(kobo)).replace(/\.00$/, "");
 const COLOURS: Record<string, string> = {
-  sale: "bg-mint", shipment: "bg-sky", cost: "bg-peach", stock: "bg-maize", plant: "bg-[#e3f3fd]",
+  sale: "bg-mint", shipment: "bg-sky", cost: "bg-peach", stock: "bg-maize", plant: "bg-pale",
 };
 const month = (value: string, style: "long" | "short" = "long") =>
   new Date(`${value}-01T00:00:00Z`).toLocaleString("en-GB", { month: style, timeZone: "UTC" });
@@ -38,20 +38,20 @@ export default async function Practice({ searchParams }: { searchParams: Promise
     <div className="space-y-8">
       <div>
         <h1 className="title">Demo year {shown.slice(0, 4)}</h1>
-        <p className="mt-3 max-w-2xl rounded-3xl bg-maize px-5 py-4">
+        <p className="mt-3 max-w-2xl rounded-lg border border-[#ecd48f] bg-note px-4 py-3">
           <strong>Nothing here is real.</strong> It is a made-up year built from the business plan, for learning and for showing how the
           app works. The customers and sales are examples. It is kept apart from your orders and your books.
         </p>
       </div>
       <dl className="grid gap-4 sm:grid-cols-3">
         {[
-          ["Money in", money(sum("money_in")), "bg-mint"],
-          ["Money out", money(sum("money_out")), "bg-peach"],
-          ["Left over, before tax", money(sum("money_in") - sum("money_out")), "bg-white"],
-        ].map(([label, value, colour]) => (
-          <div key={label} className={`rounded-[2rem] p-6 ${colour}`}>
+          ["Money in", money(sum("money_in"))],
+          ["Money out", money(sum("money_out"))],
+          ["Left over, before tax", money(sum("money_in") - sum("money_out"))],
+        ].map(([label, value]) => (
+          <div key={label} className="stat">
             <dt>{label}</dt>
-            <dd className="mt-1 text-2xl font-bold tabular-nums">{value}</dd>
+            <dd>{value}</dd>
           </div>
         ))}
       </dl>
@@ -104,33 +104,33 @@ export default async function Practice({ searchParams }: { searchParams: Promise
         <h2 className="heading">Log for {month(shown)}</h2>
         <nav aria-label="Month" className="mt-4 flex flex-wrap gap-2 text-sm">
           {months.map((m) => (
-            <Link key={m.month} href={link(m.month, kind)} scroll={false} aria-current={m.month === shown ? "page" : undefined} className="rounded-full bg-white px-4 py-2 font-bold aria-[current]:bg-ink aria-[current]:text-white">
+            <Link key={m.month} href={link(m.month, kind)} scroll={false} aria-current={m.month === shown ? "page" : undefined} className="chip">
               {month(m.month, "short")}
             </Link>
           ))}
         </nav>
         <nav aria-label="Type" className="mt-3 flex flex-wrap gap-2 text-sm">
           {[["", "Everything"], ...Object.entries(KINDS).filter(([k]) => kinds.includes(k))].map(([value, label]) => (
-            <Link key={value} href={link(shown, value)} scroll={false} aria-current={kind === value ? "page" : undefined} className="rounded-full bg-white px-4 py-2 font-bold aria-[current]:bg-ink aria-[current]:text-white">
+            <Link key={value} href={link(shown, value)} scroll={false} aria-current={kind === value ? "page" : undefined} className="chip">
               {label}
             </Link>
           ))}
         </nav>
         {!rows.length && <p className="soft mt-5">Nothing of this type in {month(shown)}.</p>}
-        <div className="mt-5 space-y-4">
+        <div className="card mt-5 divide-y divide-line !py-1">
           {days.map((day) => (
-            <section key={day} className="card">
-              <h3 className="font-bold">
+            <section key={day} className="py-4">
+              <h3 className="soft text-sm font-semibold">
                 {new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}
               </h3>
               <ul className="mt-1 text-sm">
                 {rows
                   .filter((r) => r.day === day)
                   .map((r) => (
-                    <li key={r.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-b border-ink/10 py-3 last:border-0">
+                    <li key={r.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2">
                       <div className="min-w-0 flex-1 basis-64">
                         <p>
-                          <span className={`mr-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${COLOURS[r.kind]}`}>{KINDS[r.kind]}</span>
+                          <span className={`badge mr-2 ${COLOURS[r.kind]}`}>{KINDS[r.kind]}</span>
                           <span className="font-bold">{r.title}</span>
                         </p>
                         {r.details && <p className="soft mt-1">{r.details}</p>}

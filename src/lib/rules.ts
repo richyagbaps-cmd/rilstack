@@ -168,8 +168,8 @@ export function lineTotal(quantityMilli: number, unitKobo: number): number {
 }
 
 export const naira = (kobo: number) =>
-  "₦" +
-  (kobo / 100).toLocaleString("en-NG", {
+  (kobo < 0 ? "-₦" : "₦") +
+  (Math.abs(kobo) / 100).toLocaleString("en-NG", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

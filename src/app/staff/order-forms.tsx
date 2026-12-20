@@ -160,7 +160,7 @@ export function OrderActions({
   return (
     <>
       {(mine || standsIn) && waiting && (
-        <section className="card ring-4 ring-maize">
+        <section className="card !border-accent">
           <h2 className="heading">{waiting.task}</h2>
           {!mine && (
             <p className="mt-1 text-sm text-ink/75">

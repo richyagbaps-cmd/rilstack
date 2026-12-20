@@ -49,12 +49,12 @@ export function Columns({ title, points }: { title: string; points: { name: stri
                 key={p.name}
                 type="button"
                 aria-label={`${p.name}, ${naira(p.value)}`}
-                className={`relative flex min-w-0 flex-1 items-end justify-center rounded-t-lg ${on === i ? "bg-[#7a2bd6]/10" : ""}`}
+                className={`relative flex min-w-0 flex-1 items-end justify-center rounded-t-lg ${on === i ? "bg-accent/10" : ""}`}
                 onPointerEnter={() => setOn(i)}
                 onFocus={() => setOn(i)}
                 onBlur={() => setOn(null)}
               >
-                <span className="w-[70%] max-w-6 rounded-t bg-[#7a2bd6]" style={{ height: `${(Math.max(p.value, 0) / top) * 100}%` }} />
+                <span className="w-[70%] max-w-6 rounded-t bg-accent" style={{ height: `${(Math.max(p.value, 0) / top) * 100}%` }} />
               </button>
             ))}
           </div>

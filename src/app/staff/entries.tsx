@@ -53,7 +53,7 @@ export function Entries({ entries, user }: { entries: Row[]; user: User }) {
             </tbody>
           </table>
           {((e.queries ?? []) as Row[]).map((k) => (
-            <div key={k.id} className="mt-3 rounded-2xl bg-[#ffeab0] p-4">
+            <div key={k.id} className="mt-3 rounded-lg bg-note p-4">
               <p className="font-medium">{k.question}</p>
               {k.answer && <p className="mt-1">{k.answer}</p>}
               {!k.answer && !has(user, "accountant") && <p className="mt-1">Waiting for the accountant.</p>}

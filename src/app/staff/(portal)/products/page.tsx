@@ -2,7 +2,6 @@ import { AVAILABILITY, listProducts, setsPrices, type Availability } from "../..
 import { db } from "../../../../lib/db.ts";
 import { covers, has, kiloPrice, naira } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
-import { Sticker, characterFor } from "../../../stickers.tsx";
 import { productAction } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Text } from "../../order-forms.tsx";
@@ -23,12 +22,11 @@ export default async function Products() {
         <ul className={products.length ? "card-list mt-4" : ""}>
           {products.map((p) => (
             <li key={p.id} className="flex gap-4 py-4">
-              <span className="w-16 shrink-0"><Sticker name={characterFor(p.name)} /></span>
               <div className="min-w-0 flex-1">
               <p>
                 <span className="font-semibold">{p.name}</span>
                 {p.unit && <span className="text-ink/75"> ({p.unit})</span>}
-                <span className={`ml-3 inline-block rounded-full px-3 py-0.5 text-sm font-bold ${p.availability === "in_stock" ? "bg-mint" : p.availability === "low" ? "bg-maize" : "bg-peach"}`}>
+                <span className={`badge ml-3 ${p.availability === "in_stock" ? "bg-mint" : p.availability === "low" ? "bg-maize" : "bg-peach"}`}>
                   {AVAILABILITY[p.availability as Availability]}
                 </span>
                 {!p.active && <span className="ml-3 text-sm text-ink/75">No longer sold</span>}

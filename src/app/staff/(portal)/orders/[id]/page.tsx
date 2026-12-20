@@ -7,7 +7,7 @@ import { sellers } from "../../../../../lib/people.ts";
 import { ROLES, STATUSES, age, has, naira, seesPrices, sourceName, when, type Role, type Status } from "../../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { getOrder, nextFor } from "../../../../../lib/workflow.ts";
-import { Avatar } from "../../../../stickers.tsx";
+import { Initials } from "../../../drawings.tsx";
 import { DocumentView } from "../../../document.tsx";
 import { Progress } from "../../../progress.tsx";
 import { OrderActions } from "../../../order-forms.tsx";
@@ -38,15 +38,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="space-y-8">
-      <header className={`scene rounded-[2.5rem] p-6 sm:p-8 ${status === "completed" ? "bg-mint" : status === "cancelled" ? "bg-peach" : "bg-white"}`}>
+      <header className="card">
         <div className="flex items-center gap-5">
-        <Avatar name={order.customer_name} className="h-20 w-20" />
+        <Initials name={order.customer_name} className="h-14 w-14 text-lg" />
         <div className="min-w-0">
         <p className="text-sm font-bold text-ink/75">{order.number}</p>
         <h1 className="title break-words">{order.customer_name}</h1>
         <p className="mt-1">
-          {STATUSES[status]}
-          {waiting && `, waiting on ${ROLES[waiting.role].toLowerCase()} for ${age(order.waiting_since)}`}
+          <span className={`badge ${status === "completed" ? "bg-mint" : status === "cancelled" ? "bg-peach" : "bg-sky"}`}>{STATUSES[status]}</span>
+          {waiting && ` Waiting on ${ROLES[waiting.role].toLowerCase()} for ${age(order.waiting_since)}`}
         </p>
         </div>
         </div>
@@ -61,7 +61,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       </header>
 
       {showNote && (
-        <div className="rounded-3xl bg-[#ffeab0] p-5 sm:p-6">
+        <div className="rounded-xl bg-note p-5 sm:p-6">
           <p className="text-sm">
             {sentence(lastNote.action)} by {lastNote.actor_name}, {when(lastNote.created_at)}
           </p>

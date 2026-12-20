@@ -45,9 +45,9 @@ export const PhotoTips = () => (
 );
 
 export const Reading = ({ progress }: { progress: string }) =>
-  progress ? <p role="status" className="rounded-2xl bg-sky px-4 py-3 font-medium">{progress}. Keep this page open.</p> : null;
+  progress ? <p role="status" className="rounded-lg bg-sky px-4 py-3 font-medium">{progress}. Keep this page open.</p> : null;
 export const Trouble = ({ error }: { error: string }) =>
-  error ? <p role="alert" className="shake rounded-2xl bg-peach px-4 py-3 text-sm font-medium">{error}</p> : null;
+  error ? <p role="alert" className="rounded-lg bg-peach px-4 py-3 text-sm font-medium">{error}</p> : null;
 
 export function StatementUpload({ banks }: { banks: { code: string; name: string }[] }) {
   const router = useRouter();

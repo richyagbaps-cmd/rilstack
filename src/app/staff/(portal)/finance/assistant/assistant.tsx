@@ -5,16 +5,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Choice, Reply, Suggestion } from "../../../../../lib/assistant.ts";
 import { naira } from "../../../../../lib/rules.ts";
-import { burst } from "../../../../burst.ts";
 import { bookAction } from "../../../actions.ts";
 import { ActionForm, field } from "../../../forms.tsx";
 import { guessLines, recordLines, tell } from "../../../offline-actions.ts";
 
 const Problem = ({ text }: { text: string }) => (
-  <p role="alert" className="shake mt-4 rounded-2xl bg-peach px-4 py-3 text-sm font-medium">{text}</p>
+  <p role="alert" className="mt-4 rounded-lg bg-peach px-4 py-3 text-sm font-medium">{text}</p>
 );
 const Done = ({ text }: { text: string }) => (
-  <p role="status" className="pop mt-4 rounded-2xl bg-mint px-4 py-3 text-sm font-medium">{text}</p>
+  <p role="status" className="mt-4 rounded-lg bg-mint px-4 py-3 text-sm font-medium">{text}</p>
 );
 const day = (value: string) =>
   new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -90,7 +89,6 @@ export function Sorter({ lines: given, accounts, ready }: { lines: Suggestion[];
       const answer = await recordLines(ticked.map(({ id, value, memo }) => ({ id, value, memo })));
       if (answer.error) return setProblem(answer.error);
       const { done, problems } = answer.value!;
-      if (done) burst(innerWidth / 2, innerHeight * 0.55);
       setResult(done ? `Recorded ${done === 1 ? "1 line" : `${done} lines`}.` : "");
       setProblem(problems.join(" "));
       router.refresh();
@@ -100,13 +98,13 @@ export function Sorter({ lines: given, accounts, ready }: { lines: Suggestion[];
       <h2 className="heading">To record ({lines.length})</h2>
       <p className="mt-1">Ticked lines are the sure ones. Check the guesses, change what is wrong, and tick them.</p>
       {left > 0 && (
-        <p role="status" className="mt-3 rounded-2xl bg-sky px-4 py-3 font-medium">
+        <p role="status" className="mt-3 rounded-lg bg-sky px-4 py-3 font-medium">
           Thinking about {left === 1 ? "1 line" : `${left} lines`}. You can work on the others while it does.
         </p>
       )}
       <ul className="mt-4 space-y-3">
         {lines.map((l) => (
-          <li key={l.id} className={`rounded-3xl p-4 sm:p-5 ${l.tick && l.value ? "bg-mint" : "bg-white"}`}>
+          <li key={l.id} className={`rounded-xl p-4 sm:p-5 ${l.tick && l.value ? "bg-mint" : "bg-white"}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
               <p className="min-w-0 flex-1 basis-60 break-words font-bold">{l.description || "No description"}</p>
               <p className="font-bold tabular-nums">{naira(Math.abs(l.amount))} {l.amount < 0 ? "out" : "in"}</p>
@@ -162,7 +160,7 @@ export function Sorter({ lines: given, accounts, ready }: { lines: Suggestion[];
         <button
           disabled={busy || !ticked.length}
           onClick={save}
-          className="btn w-full bg-ink text-lg text-white ring-4 ring-[#e3f3fd] disabled:bg-[#6d5c78]"
+          className="btn w-full bg-ink text-lg text-white ring-4 ring-pale disabled:bg-[#6d5c78]"
         >
           {busy ? "Recording…" : ticked.length ? `Record ${ticked.length === 1 ? "1 line" : `${ticked.length} lines`}` : "Tick the lines that are right"}
         </button>
@@ -207,17 +205,17 @@ export function Chat({ ready }: { ready: boolean }) {
       <div className="mt-4 space-y-3" aria-live="polite">
         {said.map((s, i) =>
           "mine" in s ? (
-            <p key={i} className="ml-auto w-fit max-w-[85%] break-words rounded-3xl bg-ink px-5 py-3 text-white">{s.mine}</p>
+            <p key={i} className="ml-auto w-fit max-w-[85%] break-words rounded-xl bg-ink px-5 py-3 text-white">{s.mine}</p>
           ) : "error" in s ? (
-            <p key={i} className="w-fit max-w-[85%] rounded-3xl bg-peach px-5 py-3">{s.error}</p>
+            <p key={i} className="w-fit max-w-[85%] rounded-xl bg-peach px-5 py-3">{s.error}</p>
           ) : (
-            <div key={i} className="w-fit max-w-[92%] rounded-3xl bg-sky px-5 py-3">
+            <div key={i} className="w-fit max-w-[92%] rounded-xl bg-sky px-5 py-3">
               <p className="break-words">{s.text}</p>
               {s.kind === "say" && s.link && (
                 <Link href={s.link} className="mt-1 inline-block font-bold underline">See where that comes from</Link>
               )}
               {s.kind === "entry" && (
-                <div className="mt-3 rounded-2xl bg-white p-4">
+                <div className="mt-3 rounded-lg bg-white p-4">
                   <p className="text-xl font-bold tabular-nums">{naira(s.amount)}</p>
                   <p>{s.memo}, {day(s.date)}</p>
                   <p className="mb-3">From {s.credit.label} to {s.debit.label}</p>
@@ -239,7 +237,7 @@ export function Chat({ ready }: { ready: boolean }) {
             </div>
           ),
         )}
-        {busy && <p role="status" className="w-fit rounded-3xl bg-sky px-5 py-3">Thinking…</p>}
+        {busy && <p role="status" className="w-fit rounded-xl bg-sky px-5 py-3">Thinking…</p>}
         <div ref={end} />
       </div>
       <form

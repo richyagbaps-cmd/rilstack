@@ -3,16 +3,15 @@
 import { useActionState, useId, useState, startTransition, type ReactNode } from "react";
 import type { Choice } from "../../lib/catalog.ts";
 import { lineTotal, naira, parseNaira, parseQuantity } from "../../lib/rules.ts";
-import { burst } from "../burst.ts";
 import type { Result } from "./actions.ts";
 
 export const field =
-  "mt-1 w-full rounded-2xl border-2 border-ink/40 bg-white px-4 py-2.5 text-base focus:border-ink";
+  "mt-1 w-full rounded-lg border border-ink/45 bg-white px-3.5 py-2.5 text-base focus:border-accent";
 
 const BUTTONS = {
   primary: "bg-ink text-white",
   plain: "bg-sky text-ink",
-  danger: "bg-[#c42c0c] text-white",
+  danger: "bg-danger text-white",
 };
 
 /** A form that keeps what was typed when the server refuses it, and says why. */
@@ -33,7 +32,6 @@ export function ActionForm({
 }) {
   const [result, run, pending] = useActionState(async (previous: Result, data: FormData) => {
     const answer = await action(previous, data);
-    if (!answer?.error) burst(innerWidth / 2, innerHeight * 0.55);
     return answer;
   }, null);
   return (
@@ -50,12 +48,12 @@ export function ActionForm({
       ))}
       {children}
       {result?.error && (
-        <p role="alert" className="shake rounded-2xl bg-peach px-4 py-3 text-sm font-medium">
+        <p role="alert" className="rounded-lg bg-peach px-4 py-3 text-sm font-medium">
           {result.error}
         </p>
       )}
       {result?.done && (
-        <p role="status" className="pop rounded-2xl bg-mint px-4 py-3 text-sm font-medium">
+        <p role="status" className="rounded-lg bg-mint px-4 py-3 text-sm font-medium">
           {result.done}
         </p>
       )}

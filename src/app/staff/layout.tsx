@@ -12,7 +12,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   // Online, a missing database closes the staff area. It never falls back to the test version.
   if (!process.env.ORDERS_DATABASE_URL && !isTestMode() && !isOffline()) {
     return (
-      <main className="mx-auto max-w-md px-5 py-24">
+      <main className="desk mx-auto max-w-md px-5 py-24">
         <h1 className="title">Staff area</h1>
         <p className="mt-4 text-ink/75">
           The order system is not set up yet. Please check back later.
@@ -21,7 +21,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     );
   }
   return (
-    <>
+    <div className="desk">
       {isTestMode() && (
         <p className="bg-amber-100 px-5 py-2 text-center text-sm text-amber-950">
           <strong>Test version.</strong> These orders are only on this computer. Do not enter real customers
@@ -29,6 +29,6 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         </p>
       )}
       {children}
-    </>
+    </div>
   );
 }

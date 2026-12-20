@@ -11,7 +11,7 @@ export function OfflineBar({ waiting, copied, failed, canSend }: Props) {
   const [busy, start] = useTransition();
   const [result, setResult] = useState<{ error?: string; done?: string } | null>(null);
   return (
-    <div className="mb-8 rounded-3xl bg-ink p-5 text-white print:hidden">
+    <div className="mb-8 rounded-xl bg-ink p-5 text-white print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="min-w-0 flex-1 basis-64">
           <strong>Working offline.</strong> This copy is from {copied}.{" "}
@@ -21,7 +21,7 @@ export function OfflineBar({ waiting, copied, failed, canSend }: Props) {
           <button
             disabled={busy}
             onClick={() => start(async () => setResult(await sendAction()))}
-            className="btn bg-maize !py-2 text-sm text-ink disabled:opacity-60"
+            className="btn bg-white !py-2 text-sm text-ink disabled:opacity-60"
           >
             {busy ? "Connecting…" : waiting ? "Send to the live books" : "Get the latest"}
           </button>
@@ -30,13 +30,13 @@ export function OfflineBar({ waiting, copied, failed, canSend }: Props) {
       {result && (
         <p
           role={result.error ? "alert" : "status"}
-          className={`mt-4 rounded-2xl px-4 py-3 text-sm font-medium text-ink ${result.error ? "bg-peach" : "bg-mint"}`}
+          className={`mt-4 rounded-lg px-4 py-3 text-sm font-medium text-ink ${result.error ? "bg-peach" : "bg-mint"}`}
         >
           {result.error ?? result.done}
         </p>
       )}
       {failed.length > 0 && (
-        <div className="mt-4 rounded-2xl bg-white p-4 text-ink">
+        <div className="mt-4 rounded-lg bg-white p-4 text-ink">
           <p className="font-bold">These could not be sent. Do them again if they are still needed.</p>
           <ul className="mt-2 space-y-3 text-sm">
             {failed.map((f) => (

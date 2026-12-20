@@ -3,7 +3,7 @@ import { db } from "../../../../lib/db.ts";
 import { MIN_PASSWORD } from "../../../../lib/passwords.ts";
 import { ROLES, has, type Role } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
-import { Avatar } from "../../../stickers.tsx";
+import { Initials } from "../../drawings.tsx";
 import { addStaff, updateStaff } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Text } from "../../order-forms.tsx";
@@ -40,7 +40,7 @@ export default async function Team() {
         <ul className="mt-4 card-list">
           {staff.map((s) => (
             <li key={s.id} className="flex gap-4 py-4">
-              <Avatar name={s.name} />
+              <Initials name={s.name} />
               <div className="min-w-0 flex-1">
               <p>
                 <span className="font-semibold">{s.name}</span>, {[s.role, ...s.extra_roles].map((r) => ROLES[r as Role].toLowerCase()).join(", ")}

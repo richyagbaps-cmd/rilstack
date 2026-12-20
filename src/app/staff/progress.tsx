@@ -1,5 +1,4 @@
 import type { Status } from "../../lib/rules.ts";
-import { Truck } from "../stickers.tsx";
 
 export const STAGES = ["Order", "Items", "Payment", "Invoice", "Goods", "Delivery"];
 const DONE: Record<Status, number> = {
@@ -8,25 +7,21 @@ const DONE: Record<Status, number> = {
   waybill_signed: 4, dispatched: 5, picked_up: 5, completed: 6, cancelled: 0,
 };
 
-/** How far an order has come, with a truck at the front. */
+/** How far an order has come, as six steps. */
 export function Progress({ status, labels }: { status: Status; labels?: boolean }) {
   if (status === "cancelled") return null;
   const done = DONE[status];
-  const share = (done / STAGES.length) * 100;
   return (
     <div className="print:hidden">
-      <div className="relative pt-7">
-        <div className="h-3 overflow-hidden rounded-full bg-ink/10">
-          <div className={`h-full rounded-full ${done === 6 ? "bg-leaf" : "bg-maize"}`} style={{ width: `${share}%` }} />
-        </div>
-        <div className="absolute bottom-1.5 w-14" style={{ left: `clamp(0px, calc(${share}% - 1.75rem), calc(100% - 3.5rem))` }}>
-          <Truck />
-        </div>
+      <div className={`grid grid-cols-6 gap-1 ${labels ? "" : "mt-4"}`} aria-hidden="true">
+        {STAGES.map((stage, i) => (
+          <span key={stage} className={`h-1.5 rounded-full ${i < done ? (done === 6 ? "bg-leaf" : "bg-accent") : i === done ? "bg-accent/35" : "bg-ink/10"}`} />
+        ))}
       </div>
       {labels ? (
-        <ol className="mt-3 grid grid-cols-6 text-center text-[0.7rem] font-bold sm:text-sm">
+        <ol className="mt-2 grid grid-cols-6 gap-1 text-[0.7rem] font-medium sm:text-sm">
           {STAGES.map((stage, i) => (
-            <li key={stage} className={i < done ? "" : i === done ? "text-[#b32c0e]" : "font-medium text-ink/70"}>
+            <li key={stage} className={i < done ? "" : i === done ? "font-bold text-accent" : "text-ink/70"}>
               {stage}
               <span className="sr-only">{i < done ? ", done" : i === done ? ", now" : ", later"}</span>
             </li>
