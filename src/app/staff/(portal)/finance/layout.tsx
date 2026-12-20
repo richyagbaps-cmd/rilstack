@@ -8,7 +8,7 @@ const PAGES: [string, string][] = [
   ["/staff/finance", "Overview"], ["/staff/finance/journal", "Journal"], ["/staff/finance/bills", "Bills"],
   ["/staff/finance/bank", "Bank matching"], ["/staff/finance/accounts", "Accounts and months"],
   ["/staff/finance/report", "Statements and lists"],
-  ["/staff/finance/plan", "Business plan"], ["/staff/finance/practice", "Practice year"],
+  ["/staff/finance/plan", "Business plan"], ["/staff/finance/practice", "Demo year"],
 ];
 
 export default async function FinanceLayout({ children }: { children: React.ReactNode }) {

@@ -21,7 +21,7 @@ export default async function Practice({ searchParams }: { searchParams: Promise
             sum(kilos) as kilos, count(*) filter (where kind = 'sale') as sales
      from ops.practice_log group by 1 order by 1`,
   );
-  if (!months.length) return <p className="card">No practice year has been loaded yet.</p>;
+  if (!months.length) return <p className="card">No demo year has been loaded yet.</p>;
   const search = await searchParams;
   const shown = months.find((m) => m.month === search.month)?.month ?? months[0].month;
   const kind = Object.hasOwn(KINDS, search.kind ?? "") ? search.kind : "";
@@ -30,16 +30,17 @@ export default async function Practice({ searchParams }: { searchParams: Promise
      where to_char(day, 'YYYY-MM') = $1 and ($2 = '' or kind = $2) order by day, id`,
     [shown, kind],
   );
+  const kinds = (await query("select distinct kind from ops.practice_log")).map((r) => r.kind as string);
   const sum = (key: string) => months.reduce((total, m) => total + Number(m[key]), 0);
   const days = [...new Set(rows.map((r) => r.day as string))];
   const link = (m: string, k: string) => `/staff/finance/practice?month=${m}${k ? `&kind=${k}` : ""}`;
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="title">Practice year {shown.slice(0, 4)}</h1>
+        <h1 className="title">Demo year {shown.slice(0, 4)}</h1>
         <p className="mt-3 max-w-2xl rounded-3xl bg-maize px-5 py-4">
-          <strong>Nothing here is real.</strong> It is a made-up year built from the business plan, at your new prices, as if
-          everything that lands is sold. It is kept apart from your orders and your books.
+          <strong>Nothing here is real.</strong> It is a made-up year built from the business plan, for learning and for showing how the
+          app works. The customers and sales are examples. It is kept apart from your orders and your books.
         </p>
       </div>
       <dl className="grid gap-4 sm:grid-cols-3">
@@ -109,7 +110,7 @@ export default async function Practice({ searchParams }: { searchParams: Promise
           ))}
         </nav>
         <nav aria-label="Type" className="mt-3 flex flex-wrap gap-2 text-sm">
-          {[["", "Everything"], ...Object.entries(KINDS)].map(([value, label]) => (
+          {[["", "Everything"], ...Object.entries(KINDS).filter(([k]) => kinds.includes(k))].map(([value, label]) => (
             <Link key={value} href={link(shown, value)} scroll={false} aria-current={kind === value ? "page" : undefined} className="rounded-full bg-white px-4 py-2 font-bold aria-[current]:bg-ink aria-[current]:text-white">
               {label}
             </Link>
