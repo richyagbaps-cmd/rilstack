@@ -552,3 +552,22 @@ create or replace view ops.money_facts as
 
 -- What the assistant guessed for each bank line, until a person records it.
 create table if not exists ops.offline_hints (statement_id uuid primary key, account text not null);
+
+-- Stock on hand. Each product keeps a running total; every change to it is a move that can be added to, never changed.
+alter table ops.products add column if not exists stock numeric(14,3) not null default 0;
+create table if not exists ops.stock_moves (
+  id bigserial primary key,
+  product_id uuid not null references ops.products(id),
+  change numeric(14,3) not null check (change <> 0),
+  balance numeric(14,3) not null,
+  reason text not null,
+  order_id uuid references ops.orders(id),
+  document_id uuid references ops.documents(id),
+  created_by uuid references ops.users(id),
+  created_at timestamptz not null default now()
+);
+create index if not exists stock_moves_product on ops.stock_moves (product_id, id);
+create index if not exists stock_moves_order on ops.stock_moves (order_id);
+drop trigger if exists stock_moves_locked on ops.stock_moves;
+create trigger stock_moves_locked before update or delete on ops.stock_moves
+  for each row execute function ops.refuse_change();

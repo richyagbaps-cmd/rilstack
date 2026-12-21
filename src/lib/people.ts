@@ -14,7 +14,7 @@ export const sellers = (q: Query, all = false) =>
 export async function seller(q: Query, id: string): Promise<Row> {
   const [row] = await q("select * from ops.users where id::text = $1 and active and email not like '%@system.invalid'", [id]);
   if (!row || !rolesOf(row as User).some((r) => SELLERS.includes(r))) {
-    return refuse("Choose who brought this sale: a marketer, marketing officer, marketing manager or director.");
+    return refuse("Choose who brought this sale: a marketer, sales rep, marketing manager or director.");
   }
   return row;
 }

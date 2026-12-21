@@ -251,12 +251,12 @@ export function behind(list: Fact[]) {
 // ---------- the reports people ask for most ----------
 
 type Preset = { name: string; about?: string; pivot: Partial<Pivot> & { kind: Kind }; only?: (f: Fact) => boolean; chart?: boolean; heat?: boolean };
-const REPS = ["Field marketer", "Marketing officer"];
+const REPS = ["Marketer", "Sales rep"];
 export const PRESETS: Record<string, Preset[]> = {
   sales: [
     { name: "Month by month", chart: true, pivot: { kind: "sales", rows: ["month"], show: ["amount", "count", "average"] } },
     { name: "Everyone who sells", pivot: { kind: "sales", rows: ["seller", "role"], show: ["amount", "count", "average", "share"] } },
-    { name: "Sales by sales rep", about: "Field marketers and marketing officers.", only: (f) => REPS.includes(f.is.role), pivot: { kind: "sales", rows: ["seller", "role"], show: ["count", "amount", "average", "share"] } },
+    { name: "Sales by sales rep", about: "Marketers and sales reps.", only: (f) => REPS.includes(f.is.role), pivot: { kind: "sales", rows: ["seller", "role"], show: ["count", "amount", "average", "share"] } },
     { name: "Sales by anyone else", about: "Sales brought by the marketing manager or a director.", only: (f) => !REPS.includes(f.is.role), pivot: { kind: "sales", rows: ["seller", "role"], show: ["count", "amount", "average", "share"] } },
     { name: "Who sold how much each month", heat: true, pivot: { kind: "sales", rows: ["seller"], cols: "month" } },
     { name: "Best customers", pivot: { kind: "sales", rows: ["customer"], show: ["amount", "count", "share"] } },

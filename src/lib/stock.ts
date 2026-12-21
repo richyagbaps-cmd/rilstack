@@ -1,0 +1,86 @@
+import type { Database, Query, Row } from "./db.ts";
+import { optional, refuse, type Input } from "./input.ts";
+import { covers, has, type User } from "./rules.ts";
+
+// How much of each product is in the store. The warehouse records what comes in and what a count finds;
+// goods go out by themselves the moment the director signs a waybill.
+
+export const seesStock = (user: User) => has(user, "warehouse", "marketing_manager", "accountant", "director");
+export const keepsStock = (user: User) => covers(user, "warehouse");
+
+/** One change to one product's stock. The website's "in stock" label follows it. */
+async function move(q: Query, user: User, product: string, change: number, reason: string, order?: string, doc?: string) {
+  const [p] = await q("update ops.products set stock = stock + $2 where id = $1 returning stock, availability", [product, change]);
+  const left = Number(p.stock);
+  const label = left <= 0 ? "out" : p.availability === "out" ? "in_stock" : p.availability;
+  if (label !== p.availability) await q("update ops.products set availability = $2 where id = $1", [product, label]);
+  await q(
+    `insert into ops.stock_moves (product_id, change, balance, reason, order_id, document_id, created_by) values ($1,$2,$3,$4,$5,$6,$7)`,
+    [product, change, left, reason, order ?? null, doc ?? null, user.id],
+  );
+}
+
+/** Gives back whatever an order has taken so far, for a replaced waybill or a cancelled order. */
+export async function giveBack(q: Query, user: User, order: Row, reason: string) {
+  const taken = await q(
+    "select product_id, sum(change) as n from ops.stock_moves where order_id = $1 group by product_id having sum(change) <> 0", [order.id],
+  );
+  for (const t of taken) await move(q, user, t.product_id, -Number(t.n), `${order.number}: ${reason}`, order.id);
+}
+
+/** Takes the goods on a signed waybill out of stock. Gives back the names it could not find in the product list. */
+export async function takeForWaybill(q: Query, user: User, order: Row, doc: Row): Promise<string[]> {
+  await giveBack(q, user, order, `waybill version ${doc.version} replaces the earlier one`);
+  const missing: string[] = [];
+  for (const item of JSON.parse(doc.content).items as { product: string; quantity: string }[]) {
+    const quantity = Number(item.quantity);
+    const [product] = await q("select id from ops.products where lower(name) = lower($1)", [item.product.trim()]);
+    if (!product) missing.push(item.product);
+    else if (quantity > 0) await move(q, user, product.id, -quantity, `${order.number}: waybill ${doc.number} signed`, order.id, doc.id);
+  }
+  return missing;
+}
+
+const amount = (value: string | undefined) => {
+  const n = Number((value ?? "").replaceAll(",", "").trim());
+  return Number.isFinite(n) && (value ?? "").trim() !== "" ? Math.round(n * 1000) / 1000 : null;
+};
+
+/** Goods received, or the result of a count. */
+export async function changeStock(database: Database, user: User, input: Input): Promise<string> {
+  if (!keepsStock(user)) refuse("Only the warehouse and the director change stock.");
+  return database.tx(async (q) => {
+    const [p] = await q("select id, name, unit, stock from ops.products where id::text = $1 for update", [input.product_id ?? ""]);
+    if (!p) refuse("Choose a product.");
+    const note = optional(input, "note", 200);
+    const n = amount(input.quantity);
+    if (input.kind === "received") {
+      if (n === null || n <= 0 || n > 10_000_000) refuse("Enter how many came in, such as 120.");
+      await move(q, user, p.id, n!, `Received${note && `: ${note}`}`);
+      return `Stock received: ${n} ${p.unit} of ${p.name}`;
+    }
+    if (input.kind === "count") {
+      if (n === null || n < 0 || n > 10_000_000) refuse("Enter how many are in the store now, such as 95.");
+      const change = n! - Number(p.stock);
+      if (!change) refuse(`The list already says ${n} ${p.unit}.`);
+      if (!note) refuse("Say why the count is different, such as \u201cmonthly count\u201d or \u201c3 cartons damaged\u201d.");
+      await move(q, user, p.id, change, `Counted: ${note}`);
+      return `Stock counted: ${p.name} set to ${n} ${p.unit} (${change > 0 ? "+" : ""}${change})`;
+    }
+    return refuse("Choose received or counted.");
+  });
+}
+
+export async function stockList(q: Query) {
+  return q("select id, name, unit, stock, availability from ops.products where active order by lower(name)");
+}
+
+export async function stockMoves(q: Query, product?: string) {
+  return q(
+    `select m.*, p.name as product, p.unit, u.name as by_name, o.number as order_number
+     from ops.stock_moves m join ops.products p on p.id = m.product_id left join ops.users u on u.id = m.created_by
+     left join ops.orders o on o.id = m.order_id
+     where ($1::text is null or m.product_id::text = $1) order by m.id desc limit 100`,
+    [product ?? null],
+  );
+}

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Database, Query, Row } from "./db.ts";
 import { Refused, isDate, optional, refuse, text, type Input } from "./input.ts";
 import { accrue, takeBack } from "./commission.ts";
+import { giveBack, takeForWaybill } from "./stock.ts";
 import { bankAccount, entryDate, nextNumber, post, reverse, vatWithin } from "./ledger.ts";
 import { checkPassword } from "./passwords.ts";
 import { seller } from "./people.ts";
@@ -526,7 +527,9 @@ const STEPS: Record<string, Step> = {
         ],
       );
       const to: Status = doc.kind === "invoice" ? "invoice_signed" : "waybill_signed";
-      await log(c.q, c.user, c.order, to, to, "", doc);
+      // Goods leave the stock list the moment the waybill is signed.
+      const missing = doc.kind === "waybill" ? await takeForWaybill(c.q, c.user, c.order, doc) : [];
+      await log(c.q, c.user, c.order, to, to, missing.length ? `Not on the stock list, so not taken out: ${missing.join(", ")}` : "", doc);
     },
   },
 
@@ -796,6 +799,8 @@ async function cancel(c: Context) {
     });
     await takeBack(c.q, c.user, c.order, `${c.order.number} cancelled: ${reason}`);
   }
+  // Goods that have not left go back into stock. Goods already gone come back only when the warehouse receives them.
+  if (!left) await giveBack(c.q, c.user, c.order, "order cancelled before the goods left");
   await c.q("update ops.orders set refund_request = null, refund_due = $2 where id = $1", [
     c.order.id,
     paid > 0,

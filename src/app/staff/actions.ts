@@ -9,6 +9,7 @@ import { finance } from "../../lib/finance.ts";
 import { checkCode, enrol } from "../../lib/codes.ts";
 import { countFailure, isThrottled, record } from "../../lib/guard.ts";
 import { checkPassword, hashPassword, passwordProblem } from "../../lib/passwords.ts";
+import { changeStock } from "../../lib/stock.ts";
 import { isOffline } from "../../lib/offline.ts";
 import { ROLES, has, today, type Role } from "../../lib/rules.ts";
 import {
@@ -162,6 +163,21 @@ export async function productAction(_: Result, form: FormData): Promise<Result> 
   revalidatePath("/products");
   revalidatePath("/");
   return result ?? { done: "Saved." };
+}
+
+export async function stockAction(_: Result, form: FormData): Promise<Result> {
+  const user = await requireUser();
+  let done = "";
+  const result = await attempt(async () => {
+    const database = await db();
+    done = await changeStock(database, user, read(form));
+    await record(database, done, await visitorIp(), user.id, "change");
+  });
+  revalidatePath("/staff/stock");
+  revalidatePath("/staff/products");
+  revalidatePath("/products");
+  revalidatePath("/");
+  return result ?? { done: `${done}.` };
 }
 
 export async function siteAction(_: Result, form: FormData): Promise<Result> {

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { db } from "../../../lib/db.ts";
+import { seesStock } from "../../../lib/stock.ts";
 import { isOffline, offlineStatus } from "../../../lib/offline.ts";
 import { isSeller } from "../../../lib/people.ts";
 import { reach } from "../../../lib/pivot.ts";
@@ -24,6 +25,7 @@ export default async function PortalLayout({ children }: { children: React.React
     ["/staff/reports", "Reports", !!reach(user, "sales")],
     ["/staff/commission", "Commission", isSeller(user) || has(user, "accountant", "director")],
     ["/staff/finance", "Finance", has(user, "accountant", "director")],
+    ["/staff/stock", "Stock", seesStock(user)],
     ["/staff/products", "Products", true],
     ["/staff/team", "Staff", director && !offline],
     ["/staff/audit", "Audit log", director],

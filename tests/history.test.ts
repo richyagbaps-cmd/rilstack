@@ -28,8 +28,8 @@ const balances = async () => Object.fromEntries((await chart(database.query)).ma
 const SALES = `Rick Investments sales 2024
 Txn No,Date,Customer,Product,Qty,Unit,Unit Price,Total,Seller,Payment Method,Bank Account,Payment Ref
 1,03/01/2024,Grace Import-Export,Stockfish,2,bag,"100,000","200,000.00",Tunde Bello,Transfer,GTBank,TRF9
-2,05/01/2024,Obi Retail,Hake,10,carton,"30,000","300,000",field marketer,Cash,,
-2,05/01/2024,Obi Retail,Stockfish,1,bag,"90,000","90,000",field marketer,Cash,,
+2,05/01/2024,Obi Retail,Hake,10,carton,"30,000","300,000",marketer,Cash,,
+2,05/01/2024,Obi Retail,Stockfish,1,bag,"90,000","90,000",marketer,Cash,,
 3,02/02/2024,Grace Import-Export,Hake,1,carton,"31,000","31,000",Tunde Bello,Transfer,GTBank,TRF9
 ,,,,,,TOTAL,"621,000",,,,`;
 const PAYMENTS = `Date,Payee,Amount,Method,Cheque No,Reference,Category,Account,Details
@@ -100,7 +100,7 @@ test("a whole year goes in at once: sales, payments, commission, signatures and 
   assert.equal(profit.rows.find((r) => r[0] === "Total income")![1], 59000000, "sales are dated when they happened");
 
   const owed = await commissionOwed(database.query, 2024);
-  assert.deepEqual(owed.map((p) => [p.name, p.owed, p.historical]), [["Field marketer", 780000, false], ["Tunde Bello", 462000, true]]);
+  assert.deepEqual(owed.map((p) => [p.name, p.owed, p.historical]), [["Marketer", 780000, false], ["Tunde Bello", 462000, true]]);
 
   const orders = (await listOrders(database, people.director)).filter((o) => o.status === "completed");
   assert.equal(orders.length, 3);
@@ -158,7 +158,7 @@ test("separate receipts settle the oldest sales first, and too much is refused",
 
 test("two thousand sales go in within one transaction", async () => {
   const days = (i: number) => new Date(Date.UTC(2023, 0, 1 + (i % 360))).toISOString().slice(0, 10);
-  const rows = Array.from({ length: 2000 }, (_, i) => [String(i + 1), days(i), `Customer ${i % 40}`, "Stockfish", "2", "bag", "90000", "180000", "Field marketer", "Transfer", "GTBank", `R${i}`]);
+  const rows = Array.from({ length: 2000 }, (_, i) => [String(i + 1), days(i), `Customer ${i % 40}`, "Stockfish", "2", "bag", "90000", "180000", "Marketer", "Transfer", "GTBank", `R${i}`]);
   const sheet = toSheet("Sales", [["Sale No", "Date", "Customer", "Product", "Qty", "Unit", "Unit Price", "Total", "Seller", "Method", "Account", "Payment Ref"], ...rows]);
   const id = await startHistory(database.query, people.accountant, "2023.xlsx", [sheet]);
   await saveHistory(database, id, { edits: [], off: {}, kinds: {}, columns: {}, choices: choices({ opening: { "1010": "-1,000" } }) });

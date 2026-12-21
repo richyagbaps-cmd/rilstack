@@ -1,7 +1,7 @@
 // Names, money and "who is this waiting on". Safe to use in the browser.
 export const ROLES = {
-  field_marketer: "Field marketer",
-  marketing_officer: "Marketing officer",
+  field_marketer: "Marketer",
+  marketing_officer: "Sales rep",
   marketing_manager: "Marketing manager",
   director: "Director",
   accountant: "Accountant",

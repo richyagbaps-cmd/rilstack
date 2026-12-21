@@ -76,8 +76,8 @@ test("no order is accepted without somebody attached, and only the director move
   await no(run("director", web.id, "reattribute", { attributed_to: people.field_marketer.id }), /reason/);
   await run("director", web.id, "reattribute", { attributed_to: people.field_marketer.id, note: "He called first" });
   const { order, events } = await view(web.id);
-  assert.equal(order.attributed_to_name, "Field marketer");
-  assert.match(events.at(-1)!.note, /From Marketing officer to Field marketer: He called first/);
+  assert.equal(order.attributed_to_name, "Marketer");
+  assert.match(events.at(-1)!.note, /From Sales rep to Marketer: He called first/);
   await assert.rejects(database.query("update ops.orders set attributed_to = null where id = $1", [web.id]), /orders_attributed/);
 });
 
@@ -178,7 +178,7 @@ test("people see only the reports their role allows", async () => {
     ["own", null], ["all", null], ["all", "all"], [null, null],
   ]);
   const own = (await facts(database.query, people.marketing_officer, readPivot({}))).all;
-  assert.ok(own.length > 0 && own.every((f) => f.is.seller === "Marketing officer"));
+  assert.ok(own.length > 0 && own.every((f) => f.is.seller === "Sales rep"));
   assert.equal((await facts(database.query, people.marketing_manager, readPivot({ kind: "payments" }))).all.length, 0);
 });
 

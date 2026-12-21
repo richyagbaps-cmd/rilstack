@@ -3,6 +3,7 @@ import { before, test } from "node:test";
 import { openLocal, type Database } from "../src/lib/db.ts";
 import { hashPassword } from "../src/lib/passwords.ts";
 import { ROLES, covers, lineTotal, parseNaira, parseQuantity, type Role, type User } from "../src/lib/rules.ts";
+import { changeStock } from "../src/lib/stock.ts";
 import { Refused, act, createOrder, getOrder, listOrders, type Input } from "../src/lib/workflow.ts";
 
 let database: Database;
@@ -268,6 +269,30 @@ test("two people acting at once cannot both win", async () => {
     run("director", id, "reject", input),
   ]);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+});
+
+test("a signed waybill takes goods out of stock at once; a new version and a cancel put them right", async () => {
+  await database.query("insert into ops.products (name, unit) values ('Rice','bags'),('Beans','bag') on conflict do nothing");
+  const [rice] = await database.query("select id from ops.products where name = 'Rice'");
+  const left = async () => Number((await database.query("select stock from ops.products where id = $1", [rice.id]))[0].stock);
+  await no(changeStock(database, people.marketing_manager, { kind: "received", product_id: rice.id, quantity: "5" }), /Only the warehouse/);
+  await no(changeStock(database, people.warehouse, { kind: "received", product_id: rice.id, quantity: "-5" }), /how many/);
+  await changeStock(database, people.warehouse, { kind: "received", product_id: rice.id, quantity: "10" });
+  const start = await left();
+  const id = await orderAt("waybill_review");
+  assert.equal(await left(), start, "nothing leaves before the waybill is signed");
+  await run("director", id, "sign", await signing(id));
+  assert.equal(await left(), start - 2.5, "signing takes the goods out at once");
+  await run("warehouse", id, "amend_waybill", { ...WAYBILL, note: "New driver" });
+  await run("director", id, "sign", await signing(id));
+  assert.equal(await left(), start - 2.5, "a new version does not take the goods twice");
+  await run("director", id, "cancel", { note: "Customer changed their mind" });
+  assert.equal(await left(), start, "goods that never left go back");
+  await no(changeStock(database, people.warehouse, { kind: "count", product_id: rice.id, quantity: "4" }), /why/);
+  await changeStock(database, people.warehouse, { kind: "count", product_id: rice.id, quantity: "0", note: "Monthly count" });
+  assert.equal(await left(), 0);
+  assert.equal((await database.query("select availability from ops.products where id = $1", [rice.id]))[0].availability, "out");
+  await assert.rejects(database.query("delete from ops.stock_moves"), /cannot be changed/);
 });
 
 test("five wrong passwords lock signing", async () => {
