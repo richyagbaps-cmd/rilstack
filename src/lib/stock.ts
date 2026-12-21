@@ -8,6 +8,9 @@ import { covers, has, type User } from "./rules.ts";
 export const seesStock = (user: User) => has(user, "warehouse", "marketing_manager", "accountant", "director");
 export const keepsStock = (user: User) => covers(user, "warehouse");
 
+/** A product is counted from the first time the warehouse records goods received or a count. Until then nothing is checked or taken. */
+const COUNTED = "exists (select 1 from ops.stock_moves c where c.product_id = p.id and c.order_id is null)";
+
 /** One change to one product's stock. The website's "in stock" label follows it. */
 async function move(q: Query, user: User, product: string, change: number, reason: string, order?: string, doc?: string) {
   const [p] = await q("update ops.products set stock = stock + $2 where id = $1 returning stock, availability", [product, change]);
@@ -34,9 +37,9 @@ export async function takeForWaybill(q: Query, user: User, order: Row, doc: Row)
   const missing: string[] = [];
   for (const item of JSON.parse(doc.content).items as { product: string; quantity: string }[]) {
     const quantity = Number(item.quantity);
-    const [product] = await q("select id from ops.products where lower(name) = lower($1)", [item.product.trim()]);
+    const [product] = await q(`select p.id, ${COUNTED} as counted from ops.products p where lower(p.name) = lower($1)`, [item.product.trim()]);
     if (!product) missing.push(item.product);
-    else if (quantity > 0) await move(q, user, product.id, -quantity, `${order.number}: waybill ${doc.number} signed`, order.id, doc.id);
+    else if (quantity > 0 && product.counted) await move(q, user, product.id, -quantity, `${order.number}: waybill ${doc.number} signed`, order.id, doc.id);
   }
   return missing;
 }
@@ -72,7 +75,7 @@ export async function changeStock(database: Database, user: User, input: Input):
 }
 
 export async function stockList(q: Query) {
-  return q("select id, name, unit, stock, availability from ops.products where active order by lower(name)");
+  return q(`select p.id, p.name, p.unit, p.stock, p.availability, ${COUNTED} as counted from ops.products p where p.active order by lower(p.name)`);
 }
 
 export async function stockMoves(q: Query, product?: string) {
@@ -83,4 +86,63 @@ export async function stockMoves(q: Query, product?: string) {
      where ($1::text is null or m.product_id::text = $1) order by m.id desc limit 100`,
     [product ?? null],
   );
+}
+
+// ---------- sold but not yet supplied ----------
+
+/** From approval of the item list until the waybill takes the goods out. */
+const AWAITING = ["items_approved", "payment_confirmed", "invoice_review", "invoice_signed", "invoice_recorded", "goods_loaded", "waybill_review"];
+
+/** Orders whose goods are sold but have not left the store, with their approved items. */
+export async function unsupplied(q: Query, except?: string) {
+  const rows = await q(
+    `select distinct on (d.order_id) d.order_id, d.content, o.number, o.customer_name, o.status,
+       (select i.number from ops.documents i where i.order_id = o.id and i.kind = 'invoice' and i.status = 'signed' order by i.version desc limit 1) as invoice
+     from ops.documents d join ops.orders o on o.id = d.order_id
+     where d.kind = 'item_list' and d.status = 'approved' and o.status = any($1) and o.id::text <> $2
+       and coalesce((select sum(m.change) from ops.stock_moves m where m.order_id = o.id), 0) = 0
+     order by d.order_id, d.version desc`,
+    [AWAITING, except ?? ""],
+  );
+  return rows.map((r) => ({ ...r, items: JSON.parse(r.content).items as { product: string; quantity: string; unit: string }[] })) as (Row & {
+    items: { product: string; quantity: string; unit: string }[];
+  })[];
+}
+
+/** How much of each product (by lower-case name) is sold and still to be supplied. */
+export async function owed(q: Query, except?: string) {
+  const total = new Map<string, number>();
+  for (const order of await unsupplied(q, except)) {
+    for (const item of order.items) {
+      const key = item.product.trim().toLowerCase();
+      total.set(key, (total.get(key) ?? 0) + (Number(item.quantity) || 0));
+    }
+  }
+  return total;
+}
+
+const show = (n: number) => n.toLocaleString("en-NG", { maximumFractionDigits: 3 });
+
+/**
+ * What an order asks for beyond what can be sold (stock less what is already sold) or supplied (what is
+ * in the store). Products not on the product list are not checked.
+ */
+export async function shortages(q: Query, items: { product: string; quantity: string }[], mode: "sell" | "supply", order: string) {
+  const promised = mode === "sell" ? await owed(q, order) : new Map<string, number>();
+  const short: string[] = [];
+  for (const item of items) {
+    const [p] = await q(
+      `select p.name, p.unit, p.stock,
+         -coalesce((select sum(m.change) from ops.stock_moves m where m.product_id = p.id and m.order_id::text = $2), 0) as mine
+       from ops.products p where lower(p.name) = lower($1) and ${COUNTED}`,
+      [item.product.trim(), order],
+    );
+    if (!p) continue;
+    const want = Number(item.quantity) || 0;
+    // A new waybill version first gives back what the order took before.
+    const there = Number(p.stock) + Number(p.mine);
+    const free = mode === "sell" ? there - (promised.get(p.name.toLowerCase()) ?? 0) : there;
+    if (want > free) short.push(`${p.name}: ${show(want)} ${p.unit} wanted, ${show(Math.max(free, 0))} ${mode === "sell" ? "free to sell" : "in the store"}`);
+  }
+  return short;
 }

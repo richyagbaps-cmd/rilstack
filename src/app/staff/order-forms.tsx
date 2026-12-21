@@ -123,7 +123,9 @@ export function OrderActions({
   banks,
   choices,
   people,
+  short = [],
 }: {
+  short?: string[];
   people: Row[];
   refunded: number;
   banks: Bank[];
@@ -154,7 +156,7 @@ export function OrderActions({
   ) : order.refund_due ? (
     <PayRefund {...{ left: held - refunded, banks, form }} />
   ) : (
-    <CurrentStep {...{ user, order, items, docs, payments, docStatus, status, form, banks, choices, people }} />
+    <CurrentStep {...{ user, order, items, docs, payments, docStatus, status, form, banks, choices, people, short }} />
   );
 
   return (
@@ -348,7 +350,9 @@ function CurrentStep({
   banks,
   choices,
   people,
+  short,
 }: {
+  short: string[];
   user: User;
   people: Row[];
   banks: Bank[];
@@ -371,7 +375,7 @@ function CurrentStep({
     const name = DOCS[gate.kind].toLowerCase();
     if (docStatus === "in_review") {
       return has(user, "director") || user.signs ? (
-        <Review {...{ doc, name, form, before: docs.filter((d) => d.kind === doc.kind).at(-2) }} />
+        <Review {...{ doc, name, form, short, before: docs.filter((d) => d.kind === doc.kind).at(-2) }} />
       ) : null;
     }
 
@@ -417,6 +421,7 @@ function CurrentStep({
                 <SellerSelect
                   people={people}
                   value={order.attributed_to}
+                  locked={!!order.attributed_to && !has(user, "director")}
                   hint="Their commission comes from this. Once you accept, only the director can change it."
                 />
               </div>
@@ -439,7 +444,7 @@ function CurrentStep({
       return (
         <ActionForm {...form("resubmit")} submit="Resubmit order">
           <CustomerFields order={order} />
-          <SellerSelect people={people} value={order.attributed_to} />
+          <SellerSelect people={people} value={order.attributed_to} locked={!!order.attributed_to && !has(user, "director")} />
           <ItemsEditor initial={items} choices={choices} />
         </ActionForm>
       );
@@ -498,8 +503,26 @@ function CurrentStep({
 
 type FormProps = Parameters<typeof CurrentStep>[0]["form"];
 
-function Review({ doc, name, form, before }: { doc: Row; name: string; form: FormProps; before?: Row }) {
+function Review({ doc, name, form, before, short = [] }: { doc: Row; name: string; form: FormProps; before?: Row; short?: string[] }) {
   const on = { document_id: doc.id as string, hash: doc.hash as string };
+  const sell = doc.kind === "item_list";
+  const override = short.length > 0 && (
+    <div className="rounded-lg border border-danger/40 bg-[#fdecea] p-4 text-sm">
+      <p className="font-semibold text-danger">Not enough stock {sell ? "to sell this" : "in the store to supply this"}</p>
+      <ul className="mt-1 list-disc pl-5">
+        {short.map((s) => <li key={s}>{s}</li>)}
+      </ul>
+      <p className="mt-2">
+        {sell
+          ? "Approving means selling from stock that is still to come. The decision is written in the order history under your name."
+          : "Signing takes the store below zero until the goods are counted or received. The decision is written in the order history under your name."}
+      </p>
+      <label className="mt-3 flex items-center gap-2 font-medium">
+        <input type="checkbox" name="override" required className="h-4 w-4" />
+        {sell ? "Approve the sale anyway" : "Supply anyway"}
+      </label>
+    </div>
+  );
   return (
     <>
       <p className="text-sm text-ink/75">
@@ -507,9 +530,10 @@ function Review({ doc, name, form, before }: { doc: Row; name: string; form: For
       </p>
       {before && <Changes before={before} after={doc} />}
       {doc.kind === "item_list" ? (
-        <ActionForm {...form("approve", on)} submit="Approve item list" />
+        <ActionForm {...form("approve", on)} submit="Approve item list">{override}</ActionForm>
       ) : (
         <ActionForm {...form("sign", on)} submit={`Sign ${name}`}>
+          {override}
           <Text
             label={isTestMode() ? "Access code" : "Your password"}
             name="password"

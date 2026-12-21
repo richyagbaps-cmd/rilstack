@@ -26,8 +26,18 @@ export function Top({ title, children }: { title: string; children?: React.React
 }
 
 /** Every sale belongs to someone. */
-export function SellerSelect({ people, value = "", label = "Who brought this sale?", hint }: { people: Row[]; value?: string | null; label?: string; hint?: string }) {
+export function SellerSelect({ people, value = "", label = "Who brought this sale?", hint, locked }: { people: Row[]; value?: string | null; label?: string; hint?: string; locked?: boolean }) {
   const known = people.some((p) => p.id === value);
+  if (locked) {
+    const person = people.find((p) => p.id === value);
+    return (
+      <div className="text-sm">
+        <p className="font-medium">{label}</p>
+        <p className="mt-1">{person ? `${person.name} (${ROLES[person.role as Role].toLowerCase()})` : "The person who placed the order"}</p>
+        <p className="mt-1 text-ink/75">Set when the order was placed. Only the director can change it.</p>
+      </div>
+    );
+  }
   return (
     <label className="block text-sm font-medium">
       {label}

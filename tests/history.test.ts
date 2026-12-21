@@ -19,7 +19,7 @@ before(async () => {
     );
     people[role] = user as User;
   }
-  await database.query("insert into ops.products (name, unit, cost_kobo, price_kobo) values ('Stockfish','bag',5000000,9000000)");
+  await database.query("insert into ops.products (name, unit, cost_kobo, price_kobo, stock) values ('Stockfish','bag',5000000,9000000,100000)");
 });
 const no = (promise: Promise<unknown>, pattern: RegExp) => assert.rejects(promise, (e: Error) => e instanceof Refused && pattern.test(e.message));
 const bytes = (text: string) => new TextEncoder().encode(text);

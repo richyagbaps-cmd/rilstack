@@ -23,6 +23,7 @@ before(async () => {
   await saveProduct(database, people.warehouse, { name: "Rice", unit: "bags" });
   const [rice] = await database.query("select id from ops.products");
   await saveProduct(database, people.accountant, { product_id: rice.id, cost: "600" });
+  await database.query("update ops.products set stock = 100000");
 });
 
 const ITEMS = JSON.stringify([{ product: "Rice", quantity: "2", unit: "bags", price: "1000" }]);

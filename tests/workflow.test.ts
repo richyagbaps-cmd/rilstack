@@ -243,7 +243,7 @@ test("the warehouse and submitters never receive financial data", async () => {
   assert.ok(!(await listOrders(database, people.warehouse)).some((o) => o.id === hidden));
   for (const role of ["warehouse", "field_marketer"] as Role[]) {
     const seen = JSON.stringify(await getOrder(database, people[role], id));
-    assert.doesNotMatch(seen, /unit_price|line_total|amount_kobo|₦|300125|3,001|INV-/, role);
+    assert.doesNotMatch(seen, /unit_price|line_total|amount_kobo|₦|300125|3,001/, role);
   }
   assert.equal(await getOrder(database, people.marketing_officer, id), null);
 });
@@ -274,10 +274,12 @@ test("two people acting at once cannot both win", async () => {
 test("a signed waybill takes goods out of stock at once; a new version and a cancel put them right", async () => {
   await database.query("insert into ops.products (name, unit) values ('Rice','bags'),('Beans','bag') on conflict do nothing");
   const [rice] = await database.query("select id from ops.products where name = 'Rice'");
+  const [beans] = await database.query("select id from ops.products where name = 'Beans'");
   const left = async () => Number((await database.query("select stock from ops.products where id = $1", [rice.id]))[0].stock);
   await no(changeStock(database, people.marketing_manager, { kind: "received", product_id: rice.id, quantity: "5" }), /Only the warehouse/);
   await no(changeStock(database, people.warehouse, { kind: "received", product_id: rice.id, quantity: "-5" }), /how many/);
-  await changeStock(database, people.warehouse, { kind: "received", product_id: rice.id, quantity: "10" });
+  await changeStock(database, people.warehouse, { kind: "received", product_id: rice.id, quantity: "1000" });
+  await changeStock(database, people.warehouse, { kind: "received", product_id: beans.id, quantity: "1000" });
   const start = await left();
   const id = await orderAt("waybill_review");
   assert.equal(await left(), start, "nothing leaves before the waybill is signed");
@@ -293,8 +295,29 @@ test("a signed waybill takes goods out of stock at once; a new version and a can
   assert.equal(await left(), 0);
   assert.equal((await database.query("select availability from ops.products where id = $1", [rice.id]))[0].availability, "out");
   await assert.rejects(database.query("delete from ops.stock_moves"), /cannot be changed/);
+
+  // With nothing free to sell, only the director's override lets the sale and the supply through.
+  const short = await orderAt("item_list_review");
+  await no(run("director", short, "approve", await review(short)), /Not enough stock.*Rice/);
+  await run("director", short, "approve", await review(short, { override: "on" }));
+  assert.match((await view(short)).events.at(-1)!.note, /stock short \(director's decision\)/);
+  for (const stage of PATH.slice(3, 10)) await run(stage.role, short, stage.action, await stage.data?.(short));
+  assert.match(JSON.parse((await view(short)).docs.at(-1)!.content).invoice, /^INV-/, "the waybill names the invoice");
+  await no(run("director", short, "sign", await signing(short)), /Not enough stock.*in the store/);
+  await run("director", short, "sign", await review(short, { password: PASSWORD, override: "on" }));
+  assert.equal(await left(), -2.5, "the store goes below zero until the goods come in");
+  await changeStock(database, people.warehouse, { kind: "received", product_id: rice.id, quantity: "1000" });
 });
 
+test("the person who placed the order keeps the sale unless the director changes it", async () => {
+  const id = await createOrder(database, people.field_marketer, DELIVERY);
+  await no(run("marketing_manager", id, "accept", { ...DELIVERY, attributed_to: people.marketing_officer.id }), /Only the director/);
+  await run("marketing_manager", id, "accept", { ...DELIVERY, attributed_to: people.field_marketer.id });
+  assert.equal((await view(id)).order.attributed_to, people.field_marketer.id);
+  const other = await createOrder(database, people.field_marketer, DELIVERY);
+  await run("director", other, "accept", { ...DELIVERY, attributed_to: people.marketing_officer.id });
+  assert.equal((await view(other)).order.attributed_to, people.marketing_officer.id);
+});
 test("five wrong passwords lock signing", async () => {
   const id = await orderAt("invoice_review");
   const input = await review(id, { password: "wrong" });

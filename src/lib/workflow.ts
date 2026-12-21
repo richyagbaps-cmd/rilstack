@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Database, Query, Row } from "./db.ts";
 import { Refused, isDate, optional, refuse, text, type Input } from "./input.ts";
 import { accrue, takeBack } from "./commission.ts";
-import { giveBack, takeForWaybill } from "./stock.ts";
+import { giveBack, shortages, takeForWaybill } from "./stock.ts";
 import { bankAccount, entryDate, nextNumber, post, reverse, vatWithin } from "./ledger.ts";
 import { checkPassword } from "./passwords.ts";
 import { seller } from "./people.ts";
@@ -208,8 +208,11 @@ async function invoiceContent(q: Query, order: Row, input: Input) {
 async function waybillContent(q: Query, order: Row, input: Input) {
   const { items } = await approvedItems(q, order.id);
   const pickup = order.fulfilment === "pickup";
+  // The warehouse cannot open the invoice, but the waybill names it for reference.
+  const invoice = await latest(q, order.id, "invoice");
   return {
     order: order.number,
+    ...(invoice && { invoice: invoice.number as string }),
     method: order.fulfilment,
     customer_name: order.customer_name,
     customer_phone: order.customer_phone,
@@ -335,7 +338,11 @@ async function updateDetails({ q, order, input }: Context) {
 }
 
 /** Nothing is accepted until the sale belongs to somebody. From then on only the director can change it. */
-async function settleSeller({ q, order, input }: Context) {
+async function settleSeller({ q, order, input, user }: Context) {
+  // Whoever placed the order brought the sale; only the director may say otherwise.
+  if (order.attributed_to && input.attributed_to && input.attributed_to !== order.attributed_to && !has(user, "director")) {
+    refuse("Only the director can change who brought this sale.");
+  }
   const owner = await seller(q, input.attributed_to || order.attributed_to || "");
   await q("update ops.orders set attributed_to = $2, attribution_locked_at = now() where id = $1", [order.id, owner.id]);
   return owner.id === order.attributed_to ? "" : `sale brought by ${owner.name}`;
@@ -467,6 +474,16 @@ const sendBack = (to: "queried" | "rejected", label: string): Step => ({
   },
 });
 
+/** Selling or supplying more than the stock allows needs the director to say so, and it is written in the history. */
+async function overriding(c: Context, items: { product: string; quantity: string }[], mode: "sell" | "supply") {
+  const short = await shortages(c.q, items, mode, c.order.id);
+  if (!short.length) return "";
+  if (c.input.override !== "on") {
+    refuse(`Not enough stock. ${short.join("; ")}. Tick \u201c${mode === "sell" ? "Approve the sale anyway" : "Supply anyway"}\u201d to go ahead.`);
+  }
+  return `${mode === "sell" ? "Sale approved" : "Supply signed"} with stock short (director's decision): ${short.join("; ")}`;
+}
+
 const STEPS: Record<string, Step> = {
   accept: {
     role: "marketing_manager",
@@ -507,9 +524,10 @@ const STEPS: Record<string, Step> = {
     from: ["item_list_review"],
     run: async (c) => {
       const doc = await reviewed(c);
+      const short = await overriding(c, JSON.parse(doc.content).items, "sell");
       await c.q("update ops.documents set status = 'approved' where id = $1", [doc.id]);
       await c.q("update ops.orders set items_approved_at = now() where id = $1", [c.order.id]);
-      await log(c.q, c.user, c.order, "item_list_approved", "items_approved", "", doc);
+      await log(c.q, c.user, c.order, "item_list_approved", "items_approved", short, doc);
     },
   },
   sign: {
@@ -517,6 +535,7 @@ const STEPS: Record<string, Step> = {
     from: ["invoice_review", "waybill_review"],
     run: async (c) => {
       const doc = await reviewed(c);
+      const short = doc.kind === "waybill" ? await overriding(c, JSON.parse(doc.content).items, "supply") : "";
       await c.q("update ops.documents set status = 'signed' where id = $1", [doc.id]);
       await c.q(
         `insert into ops.signatures (document_id, version, hash, signer_id, signer_name, signer_role, ip, user_agent)
@@ -529,7 +548,8 @@ const STEPS: Record<string, Step> = {
       const to: Status = doc.kind === "invoice" ? "invoice_signed" : "waybill_signed";
       // Goods leave the stock list the moment the waybill is signed.
       const missing = doc.kind === "waybill" ? await takeForWaybill(c.q, c.user, c.order, doc) : [];
-      await log(c.q, c.user, c.order, to, to, missing.length ? `Not on the stock list, so not taken out: ${missing.join(", ")}` : "", doc);
+      const note = [short, missing.length && `Not on the stock list, so not taken out: ${missing.join(", ")}`].filter(Boolean).join(". ");
+      await log(c.q, c.user, c.order, to, to, note, doc);
     },
   },
 
@@ -736,6 +756,7 @@ async function resubmit(c: Context) {
   const items = JSON.stringify(requestedItems(c.input));
   const changes = [await updateDetails(c)];
   if (c.input.attributed_to && c.input.attributed_to !== c.order.attributed_to) {
+    if (c.order.attributed_to && !has(c.user, "director")) refuse("Only the director can change who brought this sale.");
     const owner = await seller(c.q, c.input.attributed_to);
     await c.q("update ops.orders set attributed_to = $2 where id = $1", [c.order.id, owner.id]);
     changes.push(`sale brought by ${owner.name}`);

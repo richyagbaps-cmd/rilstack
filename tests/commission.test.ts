@@ -20,7 +20,7 @@ before(async () => {
     );
     people[role] = user as User;
   }
-  await database.query("insert into ops.products (name, unit, price_kobo, public_visible, category) values ('Rice','bag',100000,true,'Grains')");
+  await database.query("insert into ops.products (name, unit, price_kobo, public_visible, category, stock) values ('Rice','bag',100000,true,'Grains',100000)");
 });
 const YEAR = Number(today().slice(0, 4));
 const no = (promise: Promise<unknown>, pattern: RegExp) => assert.rejects(promise, (e: Error) => e instanceof Refused && pattern.test(e.message));

@@ -11,6 +11,7 @@ import { Initials } from "../../../drawings.tsx";
 import { DocumentView } from "../../../document.tsx";
 import { Progress } from "../../../progress.tsx";
 import { OrderActions } from "../../../order-forms.tsx";
+import { shortages } from "../../../../../lib/stock.ts";
 import { PdfLink } from "../../../pieces.tsx";
 
 export const metadata: Metadata = { title: "Order" };
@@ -30,7 +31,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const banks = await database.query("select code, name from ops.accounts where is_bank and active order by code");
   const choices = await productChoices(database.query, seesPrices(user));
   const people = await sellers(database.query);
+  // What this order asks for beyond the stock, shown to the director before deciding.
   const status = order.status as Status;
+  const deciding = status === "item_list_review" || status === "waybill_review";
+  const pending = deciding ? docs.filter((d) => d.kind === (status === "item_list_review" ? "item_list" : "waybill")).at(-1) : undefined;
+  const short = pending && pending.status === "in_review" && (has(user, "director") || user.signs)
+    ? await shortages(database.query, JSON.parse(pending.content).items, status === "item_list_review" ? "sell" : "supply", order.id)
+    : [];
   const waiting = nextFor(order);
   const lastNote = events.findLast((e) => /_(queried|rejected)$|^returned$/.test(e.action));
   const showNote = lastNote && (docStatus === "queried" || docStatus === "rejected" || status === "returned");
@@ -71,7 +78,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
       <OrderActions
         key={`${status}-${docStatus}-${docs.at(-1)?.id}-${!!order.refund_request}`}
-        {...{ user, order, items, docs, payments, docStatus, refunded, choices, people }}
+        {...{ user, order, items, docs, payments, docStatus, refunded, choices, people, short }}
         banks={banks as { code: string; name: string }[]}
       />
 

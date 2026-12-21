@@ -33,7 +33,7 @@ export type Sheet = {
     person: string;
     person_phone: string;
     vehicle?: string;
-    /** The invoice for the same order, only for someone allowed to see invoices. */
+    /** The invoice for the same order, for reference. */
     invoice_number?: string;
   };
 };
@@ -69,7 +69,7 @@ export function sheetOf(doc: Row, invoiceNumber?: string): Sheet {
     ...base, kind: "waybill",
     waybill: {
       pickup: c.method === "pickup", customer: c.customer_name, phone: c.customer_phone, address: c.address || undefined,
-      person: c.person, person_phone: c.person_phone, vehicle: c.vehicle || undefined, invoice_number: invoiceNumber,
+      person: c.person, person_phone: c.person_phone, vehicle: c.vehicle || undefined, invoice_number: c.invoice || invoiceNumber,
     },
   };
 }
