@@ -8,19 +8,24 @@ import { record } from "../../lib/guard.ts";
 import { Refused, refuse } from "../../lib/input.ts";
 import { isOffline } from "../../lib/offline.ts";
 import { sendAndUpdate } from "../../lib/send.ts";
-import { requireUser } from "../../lib/session.ts";
+import { requireUser, visitorIp } from "../../lib/session.ts";
 import type { Result } from "./actions.ts";
 
 export type Answer<T> = { error: string; value?: undefined } | { error?: undefined; value: T };
 
-/** Only on this computer, and only for the accountant and the director. */
+/** Only for the accountant and the director. */
 async function open() {
   const user = await requireUser();
-  if (!isOffline()) refuse("The assistant works only in Rick Books on the office computer.");
   if (!canSeeFinance(user)) refuse("Your role cannot do this.");
   const database = await db();
-  const log = (query: Query, event: string) => record({ ...database, query }, event, "office computer", user.id, "change");
-  return { user, database, log };
+  const ip = isOffline() ? "office computer" : await visitorIp();
+  const log = (query: Query, event: string) => record({ ...database, query }, event, ip, user.id, "change");
+  return { user, database, log, from: { ip, agent: isOffline() ? "Rick Books" : "Assistant" } };
+}
+/** Sending changes is only for Rick Books. */
+async function openOffline() {
+  if (!isOffline()) refuse("This works only in Rick Books on the office computer.");
+  return open();
 }
 
 async function answer<T>(run: () => Promise<T>): Promise<Answer<T>> {
@@ -37,7 +42,7 @@ async function answer<T>(run: () => Promise<T>): Promise<Answer<T>> {
 
 export async function sendAction(): Promise<Result> {
   const result = await answer(async () => {
-    const { database } = await open();
+    const { database } = await openOffline();
     const outcomes = await sendAndUpdate(database);
     const stuck = outcomes.filter((o) => o.error).length;
     const went = outcomes.length - stuck;
@@ -53,7 +58,7 @@ export async function sendAction(): Promise<Result> {
 
 export async function forgetFailed(_: Result, form: FormData): Promise<Result> {
   const result = await answer(async () => {
-    const { database } = await open();
+    const { database } = await openOffline();
     await database.query("delete from ops.offline_failed where id::text = $1", [String(form.get("id"))]);
   });
   revalidatePath("/staff", "layout");
@@ -72,10 +77,10 @@ type Outcome = { done: number; problems: string[] };
 
 export async function recordLines(lines: { id: string; value: string; memo: string }[]): Promise<Answer<Outcome>> {
   const result = await answer(async () => {
-    const { user, database, log } = await open();
+    const { user, database, log, from } = await open();
     const outcome: Outcome = { done: 0, problems: [] };
     for (const l of lines.slice(0, 300)) {
-      const one = await answer(() => recordLine(database, user, l.id, l.value, l.memo, log));
+      const one = await answer(() => recordLine(database, user, l.id, l.value, l.memo, log, from));
       if (one.error) outcome.problems.push(`${l.memo}: ${one.error}`);
       else outcome.done++;
     }
@@ -90,7 +95,7 @@ export async function tell(message: string): Promise<Answer<Reply>> {
     const { database } = await open();
     const words = message.trim().slice(0, 500);
     if (!words) return refuse("Type something first.");
-    if (!(await aiReady())) return refuse("The AI is still waking up, or is not installed. Everything else on this page still works.");
+    if (!(await aiReady())) return refuse(isOffline() ? "The AI is still waking up, or is not installed. Everything else on this page still works." : "The assistant is switched off on the live site. Everything else on this page still works.");
     return understand(database.query, words);
   });
 }

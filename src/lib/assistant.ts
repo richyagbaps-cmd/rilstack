@@ -1,22 +1,65 @@
+import Anthropic from "@anthropic-ai/sdk";
 import type { Database, Query, Row } from "./db.ts";
 import { REPORTS, candidates, chart, finance, owing } from "./finance.ts";
 import { refuse } from "./input.ts";
 import { naira, parseNaira, today, type User } from "./rules.ts";
+import { isOffline } from "./offline.ts";
 import { readDay } from "./statement.ts";
 import { act } from "./workflow.ts";
 
-// The AI runs on this computer. It only sorts and understands words: every amount, date and total
-// is taken from the statement, the person's own message or the books, and a person approves each entry.
+// In Rick Books the AI runs on the office computer; on the live site it is Claude. Either way it only
+// sorts and understands words: every amount, date and total is taken from the statement, the person's
+// own message or the books, and a person approves each entry.
 
 const AI = () => ({ url: process.env.RICK_AI_URL ?? "", key: process.env.RICK_AI_KEY ?? "" });
 
 export async function aiReady() {
+  if (!isOffline()) return Boolean(process.env.ANTHROPIC_API_KEY);
   const { url } = AI();
   if (!url) return false;
   return fetch(`${url}/health`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok, () => false);
 }
 
+/** Structured answers accept no length limits; the answer is checked against the message anyway. */
+const plain = (schema: unknown): unknown =>
+  Array.isArray(schema) ? schema.map(plain)
+    : schema && typeof schema === "object" ? Object.fromEntries(Object.entries(schema).filter(([k]) => k !== "maxLength").map(([k, v]) => [k, plain(v)]))
+      : schema;
+
+async function askClaude<T>(system: string, message: string, schema: object): Promise<T> {
+  const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
+  let response: Anthropic.Beta.BetaMessage;
+  try {
+    response = await client.beta.messages.create({
+      model: "claude-opus-5-5",
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system,
+      messages: [{ role: "user", content: message }],
+      output_config: { effort: "low", format: { type: "json_schema", schema: plain(schema) as Record<string, unknown> } },
+    });
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError) {
+      console.error("assistant: the AI key was refused");
+      return refuse("The assistant is switched off on the live site: its key is missing or wrong.");
+    }
+    if (error instanceof Anthropic.RateLimitError) return refuse("The assistant is busy. Please try again in a minute.");
+    if (error instanceof Anthropic.APIError) console.error(`assistant: AI error ${error.status}`);
+    else console.error("assistant: could not reach the AI");
+    return refuse("The assistant is not answering right now. Please try again in a minute.");
+  }
+  if (response.stop_reason === "refusal") return refuse("The assistant would not answer that. Please say it another way.");
+  const text = response.content.find((b) => b.type === "text")?.text ?? "";
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return refuse("The assistant could not answer that. Please say it another way.");
+  }
+}
+
 async function ask<T>(system: string, message: string, schema: object, most: number): Promise<T> {
+  if (!isOffline()) return askClaude<T>(system, message, schema);
   const { url, key } = AI();
   const answer = await fetch(`${url}/v1/chat/completions`, {
     method: "POST",
@@ -206,7 +249,10 @@ money in: PAYMENT FOR STOCKFISH FATIMA -> 4000`;
 
 type Log = Parameters<typeof finance>[4];
 /** Records one approved line. */
-export async function recordLine(database: Database, user: User, id: string, value: string, memo: string, log: Log) {
+export async function recordLine(
+  database: Database, user: User, id: string, value: string, memo: string, log: Log,
+  from = { ip: "office computer", agent: "Rick Books" },
+) {
   const [kind, target] = [value.slice(0, value.indexOf(":")), value.slice(value.indexOf(":") + 1)];
   if (kind === "match") return finance(database, user, "match", { statement_id: id, journal_line_id: target }, log);
   if (kind === "bill") return finance(database, user, "explain", { statement_id: id, bill_id: target }, log);
@@ -218,7 +264,6 @@ export async function recordLine(database: Database, user: User, id: string, val
   );
   if (!line) return refuse("That bank line has already been recorded.");
   const reference = line.description.match(/\d{8,}/)?.[0] ?? `BANK-${id.slice(0, 8)}`;
-  const from = { ip: "office computer", agent: "Rick Books" };
   await act(database, user, target, "record_payment",
     { amount: (Number(line.amount_kobo) / 100).toFixed(2), method: "transfer", reference, paid_on: line.day, account: line.account }, from);
   const [order] = await database.query("select number, status from ops.orders where id::text = $1", [target]);

@@ -15,7 +15,7 @@ export default async function FinanceLayout({ children }: { children: React.Reac
   if (!canSeeFinance(await requireUser())) redirect("/staff");
   return (
     <>
-      <Tabs pages={isOffline() ? [["/staff/finance/assistant", "Assistant"], ...PAGES] : [...PAGES, ["/staff/finance/import", "Bring in old records"]]} label="Finance" />
+      <Tabs pages={isOffline() ? [["/staff/finance/assistant", "Assistant"], ...PAGES] : [...PAGES, ["/staff/finance/assistant", "Assistant"], ["/staff/finance/import", "Bring in old records"]]} label="Finance" />
       {children}
     </>
   );

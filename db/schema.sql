@@ -549,3 +549,6 @@ create or replace view ops.money_facts as
   left join ops.accounts lc on lc.code = l.category
   left join ops.orders o on e.source_type in ('payment','refund') and o.id::text = e.source_id
   where e.source_type <> 'opening';
+
+-- What the assistant guessed for each bank line, until a person records it.
+create table if not exists ops.offline_hints (statement_id uuid primary key, account text not null);
