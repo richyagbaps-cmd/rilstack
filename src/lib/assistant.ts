@@ -52,12 +52,12 @@ const CHARGE = /sms (alert|charge)|stamp duty|\bemtl\b|electronic money transfer
 
 // Words that say by themselves what money was for. The AI is only needed when these say nothing, or disagree.
 const WORDS: [string, RegExp, "out" | "in" | "both"][] = [
-  ["1200", /\b(customs|clearing agent|container|cartons?|shipment|stock ?fish|mackerel|herring|croaker|titus|frozen|supplier)\b/i, "out"],
+  ["1200", /\b(customs|clearing agent|container|cartons?|ctns?|shipment|stock ?fish|mackerel|herring|croaker|hake|titus|frozen|supplier)\b/i, "out"],
   ["6000", /\b(rent|lease|tenancy)\b/i, "out"],
-  ["6010", /\b(salary|salaries|wages?|payroll|staff (pay|allowance|bonus))\b/i, "out"],
-  ["6020", /\b(petrol|filling station|dispatch( rider)?|logistics|waybill|haulage|transport|delivery|driver|van|truck|lorry|toll|uber|bolt)\b/i, "out"],
-  ["6030", /\b(diesel|generator|electric(ity)?|nepa|phcn|[ie]kedc|prepaid (meter|token)|airtime|data (bundle|plan|sub)|internet|wifi|water|dstv)\b/i, "out"],
-  ["6040", /\b(printing|printer|stationery|letterhead|flyers?|repairs?|cleaning|software|laptop|photocopy)\b/i, "out"],
+  ["6010", /\b(salary|salaries|wages?|payroll|staff (pay|allowance|bonus)|(guard|driver|cleaner|security)('?s)? (pay|salary))\b/i, "out"],
+  ["6020", /\b(petrol|filling station|dispatch( rider)?|logistics|waybill|haulage|transport|delivery|driver|van|truck|lorry|toll|uber|bolt|tyres?|tires?|alignment|mechanic)\b/i, "out"],
+  ["6030", /\b(diesel|generator|electric(ity)?|nepa|phcn|[ie]kedc|prepaid (meter|token)|airtime|data (bundle|plan|sub)|internet|wifi|water|dstv|gotv|spectranet|smile data|starlink)\b/i, "out"],
+  ["6040", /\b(printing|printer|stationery|letterhead|flyers?|repairs?|cleaning|software|laptop|photocopy|a4|paper|office (depot|supplies))\b/i, "out"],
   ["6070", /\b(tax|firs|lirs|nrs|paye|levy|withholding)\b/i, "out"],
   ["4900", /\b(interest|refund|cashback)\b/i, "in"],
   ["3000", /\b(capital|director'?s? loan|owner'?s? (money|equity|contribution))\b/i, "in"],
@@ -350,6 +350,9 @@ export async function reply(
     case "record_income": {
       const { on, rest } = dayIn(message);
       const amount = amountIn(rest);
+      // "Oluwaseun is salary" is about lines already on the statement, not a new payment.
+      const about = !amount && account && message.match(/^(?:all )?(?:the )?(?:(?:transfers?|payments?) (?:to|from) )?(.{2,60}?) (?:is|are|was|were) /i)?.[1];
+      if (about) return reply(q, message, { ...u, do: "sort_lines", words: about }, accounts, banks);
       if (!amount) return { kind: "say", text: "How much was it? Say it with the amount, for example: \u201cpaid 20,000 cash for fuel yesterday\u201d." };
       if (!account) return { kind: "say", text: "What was it for?" };
       if (on > today()) return { kind: "say", text: "That date is in the future." };
