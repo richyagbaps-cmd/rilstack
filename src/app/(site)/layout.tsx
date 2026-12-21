@@ -21,7 +21,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
 
       <footer className="bg-ink pb-20 text-white md:pb-0">
         <div className="wrap grid gap-8 py-12 text-sm text-white/80 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="lg:col-span-2">
+          <div>
             <p className="text-base font-bold text-white">{COMPANY.name}</p>
             <p className="mt-2 max-w-sm">A consumables trading company in Lagos, Nigeria. Registered with the Corporate Affairs Commission, RC {COMPANY.rc}.</p>
           </div>
@@ -35,6 +35,13 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
               <a href={COMPANY.phoneHref} className="hover:text-white hover:underline">{COMPANY.phone}</a>
               <br />
               <a href={`mailto:${COMPANY.email}`} className="break-words hover:text-white hover:underline">{COMPANY.email}</a>
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold text-white">Staff</p>
+            <p className="mt-2 space-y-1">
+              <Link href="/app" className="block hover:text-white hover:underline">Download the staff app</Link>
+              <Link href="/staff" className="block hover:text-white hover:underline">Staff login</Link>
             </p>
           </div>
         </div>

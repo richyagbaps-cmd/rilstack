@@ -13,8 +13,8 @@ export async function GET(request: Request) {
   const paper = make && (await make(await db(), user, search));
   if (!paper) return new Response("Not found", { status: 404 });
   await noteRead(user, `Downloaded a PDF: ${paper.title}`);
-  const { file, title, about, blocks } = paper;
-  return new Response(new Uint8Array(await makePdf({ title, about, blocks, by: user.name })), {
+  const { file, title, about, blocks, bare } = paper;
+  return new Response(new Uint8Array(await makePdf({ title, about, blocks, bare, by: user.name })), {
     headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${file.replace(/[^\w.-]/g, "-")}.pdf"`, "Cache-Control": "no-store" },
   });
 }

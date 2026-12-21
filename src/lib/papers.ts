@@ -4,13 +4,14 @@ import type { Database, Row } from "./db.ts";
 import { REPORTS, canSeeFinance, chart, journal, overview, whoList, type Report } from "./finance.ts";
 import { isDate } from "./input.ts";
 import type { Block } from "./pdf.ts";
+import { sheetOf } from "./sheets.ts";
 import { PRESETS, asReport, behind, describe, facts, pivot, presetPivot, reach, readPivot } from "./pivot.ts";
 import { DOCS, DOC_STATUSES, ROLES, STATUSES, has, naira, today, when, type DocKind, type DocStatus, type PricedItem, type Role, type Status, type User } from "./rules.ts";
 import { getOrder, listOrders } from "./workflow.ts";
 
 // Everything that can be downloaded as a PDF. Each one gives a person exactly what its screen would.
 
-export type Paper = { file: string; title: string; about?: string[]; blocks: Block[] };
+export type Paper = { file: string; title: string; about?: string[]; blocks: Block[]; bare?: boolean };
 type Search = Record<string, string | undefined>;
 type Make = (database: Database, user: User, search: Search) => Promise<Paper | null>;
 
@@ -48,13 +49,21 @@ export function documentBlocks(doc: Row): Block[] {
 const signature = (doc: Row) =>
   doc.auth_method === "migration" ? "Auto-signed (migration): brought in from old records" : `Signed by ${doc.signer_name}${doc.signer_role === "stand-in" ? " for the director" : ""}, with a password`;
 
+/** The number of the order's current invoice, for its waybill. */
+export const invoiceFor = (docs: Row[]) =>
+  docs.filter((d) => d.kind === "invoice" && d.status !== "rejected" && d.status !== "superseded").sort((a, b) => b.version - a.version)[0]?.number as string | undefined;
+
 const docTitle = (doc: Row) => `${DOCS[doc.kind as DocKind]} ${doc.number}`;
 const words = (value: string) => value[0].toUpperCase() + value.slice(1).replaceAll("_", " ");
 
 export const PAPERS: Record<string, Make> = {
   doc: async (database, user, { order, id }) => {
-    const doc = (await getOrder(database, user, order ?? ""))?.docs.find((d) => d.id === id);
-    return doc ? { file: doc.number, title: docTitle(doc), about: [DOC_STATUSES[doc.status as DocStatus]], blocks: documentBlocks(doc) } : null;
+    const docs = (await getOrder(database, user, order ?? ""))?.docs ?? [];
+    const doc = docs.find((d) => d.id === id);
+    if (!doc) return null;
+    const paper = { file: `${doc.number}-v${doc.version}`, title: docTitle(doc), about: [DOC_STATUSES[doc.status as DocStatus]] };
+    if (doc.kind === "item_list") return { ...paper, blocks: documentBlocks(doc) };
+    return { ...paper, bare: true, blocks: [{ kind: "sheet", sheet: sheetOf(doc, invoiceFor(docs)) }] };
   },
 
   order: async (database, user, { id }) => {
@@ -93,7 +102,7 @@ export const PAPERS: Record<string, Make> = {
       file: `invoices-${from}-${to}`, title: `Invoices signed ${from} to ${to}`, about: [docs.length === 1 ? "1 invoice" : `${docs.length} invoices`, ...(docs.length === 400 ? ["Only the first 400 are here. Choose a shorter period for the rest."] : [])],
       blocks: [
         table({ columns: ["Invoice", "Bill to", "Signed", "Total"], rows: docs.map((d) => [d.number, JSON.parse(d.content).bill_to, when(d.signed_at), JSON.parse(d.content).total]), totals: ["Total", "", "", docs.reduce((t, d) => t + JSON.parse(d.content).total, 0)] }),
-        ...docs.flatMap((d): Block[] => [{ kind: "page", title: docTitle(d) }, ...documentBlocks(d)]),
+        ...docs.map((d): Block => ({ kind: "sheet", sheet: sheetOf(d) })),
       ],
     };
   },

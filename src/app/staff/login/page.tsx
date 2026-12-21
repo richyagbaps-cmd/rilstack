@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { GetApp } from "../../get-app.tsx";
 import { ROLES } from "../../../lib/rules.ts";
 import { isTestMode } from "../../../lib/test-mode.ts";
 import { login } from "../actions.ts";
@@ -38,6 +39,9 @@ export default function Login() {
           {!test && (
             <p className="soft mt-6 text-center text-sm">Forgotten your password? Ask the director to set a new one.</p>
           )}
+        </div>
+        <div className="mt-6 text-center">
+          <GetApp />
         </div>
       </div>
     </main>
