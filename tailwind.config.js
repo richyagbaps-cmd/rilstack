@@ -22,7 +22,6 @@ module.exports = {
       },
       fontFamily: {
         sans: ["var(--font-body)", "system-ui", "sans-serif"],
-        fat: ["var(--font-fat)", "var(--font-body)", "system-ui", "sans-serif"],
       },
     },
   },

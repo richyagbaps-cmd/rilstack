@@ -12,10 +12,10 @@ export default async function Page() {
   const site = await getSite();
   return (
     <>
-      <PageHead title="What we do" panel="bg-tomato" edge="#ff5a36" cast={["sack", "bottle", "corn"]}>{site.intro}</PageHead>
-      <div className="wrap pb-20 pt-24 md:pb-28 md:pt-32">
+      <PageHead title="What we do">{site.intro}</PageHead>
+      <div className="wrap py-16 md:py-20">
         <Services site={site} />
-        <h2 className="headline mb-6 mt-24">How to order</h2>
+        <h2 className="headline mb-10 mt-20">How to order</h2>
         <Steps />
       </div>
     </>

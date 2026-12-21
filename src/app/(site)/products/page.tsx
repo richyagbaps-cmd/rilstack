@@ -14,7 +14,7 @@ export default async function Page() {
   const products = await getProducts();
   return (
     <>
-      <PageHead title="Our products" panel="bg-leaf" edge="#2fbf6b" cast={["mackerel", "stockfish", "croaker"]}>
+      <PageHead title="Our products">
         {products.length ? "Order below, or call " : "To ask what we have in stock today, call "}
         <a href={telephone(site.hotlines[0])} className="link whitespace-nowrap">
           {site.hotlines[0]}
@@ -22,7 +22,7 @@ export default async function Page() {
         .
       </PageHead>
       <Shop />
-      <div className="wrap pb-20 pt-24 md:pb-28 md:pt-32">
+      <div className="wrap py-16 md:py-24">
         <h2 className="headline mb-10">What we trade</h2>
         <Services site={site} />
       </div>

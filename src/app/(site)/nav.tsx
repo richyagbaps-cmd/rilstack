@@ -16,16 +16,16 @@ export function Nav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-4 rounded-full bg-ink p-1.5 text-white shadow-xl shadow-ink/30 md:static md:flex md:gap-1 md:bg-transparent md:p-0 md:text-ink md:shadow-none"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/10 bg-ink px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 text-white md:static md:flex md:gap-7 md:border-0 md:bg-transparent md:p-0 md:text-ink"
     >
       {LINKS.map(([href, label, icon]) => (
         <Link
           key={href}
           href={href}
           aria-current={path === href ? "page" : undefined}
-          className="flex flex-col items-center gap-0.5 rounded-full py-1.5 text-xs font-bold aria-[current]:bg-maize aria-[current]:text-ink md:px-4 md:py-2.5 md:text-base md:hover:bg-white md:aria-[current]:bg-ink md:aria-[current]:text-white"
+          className="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-xs font-medium text-white/80 aria-[current]:bg-white/[0.14] aria-[current]:text-white md:rounded-none md:border-b-2 md:border-transparent md:px-0 md:py-5 md:text-[0.9375rem] md:text-ink/75 md:hover:text-ink md:aria-[current]:border-accent md:aria-[current]:bg-transparent md:aria-[current]:font-semibold md:aria-[current]:text-ink"
         >
-          <svg viewBox="0 0 24 24" className="h-6 w-6 md:hidden" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-6 w-6 md:hidden" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d={icon} />
           </svg>
           {label}

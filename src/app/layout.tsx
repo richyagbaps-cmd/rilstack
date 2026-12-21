@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Bagel_Fat_One, Figtree } from "next/font/google";
+import { Figtree } from "next/font/google";
 import { COMPANY } from "./company";
 import "../styles/globals.css";
 
 const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
-const fat = Bagel_Fat_One({ weight: "400", subsets: ["latin"], variable: "--font-fat" });
 
 export const metadata: Metadata = {
   title: { default: COMPANY.name, template: `%s | ${COMPANY.name}` },
@@ -18,7 +17,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${body.variable} ${fat.variable}`}>
+    <html lang="en" className={`${body.variable}`}>
       <body>{children}</body>
     </html>
   );

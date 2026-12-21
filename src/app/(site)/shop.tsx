@@ -14,10 +14,10 @@ export async function Shop() {
     : site.services.map((s) => s.title);
   return (
     <>
-      <section id="order" className="relative z-10 bg-ink text-white">
-        <div className="wrap py-20 md:py-28">
+      <section id="order" className="border-b border-line bg-[#f7f6f9] scroll-mt-16">
+        <div className="wrap py-16 md:py-24">
           <h2 className="headline">{priced.length ? "Prices and orders" : "Make your list"}</h2>
-          <p className="mb-10 mt-4 max-w-2xl text-xl">
+          <p className="soft mb-10 mt-3 max-w-2xl text-lg">
             {priced.length
               ? "Add what you want and see your total straight away. We call you to confirm every order before you pay."
               : "Pick what you need and send it to us in one go."}
@@ -36,7 +36,7 @@ export async function Shop() {
         </div>
       </section>
       {others.length > 0 && (
-        <section className="wrap py-20 md:py-28">
+        <section className="wrap py-16 md:py-24">
           <h2 className="headline mb-10">Ask us for a price</h2>
           <ProductList products={others} />
         </section>

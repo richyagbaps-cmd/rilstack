@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Terms" };
 
 export default function Terms() {
   return (
-    <article className="mx-auto max-w-2xl px-6 pb-20 pt-32 leading-relaxed text-ink/85 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_p]:mt-3">
+    <article className="mx-auto max-w-2xl px-6 pb-20 pt-16 leading-relaxed text-ink/85 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_p]:mt-3">
       <h1 className="headline text-ink">Website terms</h1>
       <p>Last updated: December 17, 2026</p>
 

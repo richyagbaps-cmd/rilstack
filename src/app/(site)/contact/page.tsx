@@ -12,8 +12,8 @@ export default async function Page() {
   const site = await getSite();
   return (
     <>
-      <PageHead title="Contact" panel="bg-pink" edge="#ff9ed2" cast={["onion", "plantain", "pepper"]}>To place an order, call us or come to the office.</PageHead>
-      <div className="wrap pb-20 pt-24 md:pb-28 md:pt-32">
+      <PageHead title="Contact">To place an order, call us or come to the office.</PageHead>
+      <div className="wrap py-16 md:py-20">
         <Contact site={site} />
       </div>
     </>

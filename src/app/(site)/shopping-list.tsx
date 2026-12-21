@@ -1,10 +1,8 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
-import { burstFrom } from "../burst.ts";
-import { Sticker, characterFor } from "../stickers.tsx";
+import { useState } from "react";
 
-const box = "mt-1 w-full rounded-2xl border-2 border-ink/50 px-4 py-2.5 text-base font-normal";
+const box = "mt-1 w-full rounded-lg border border-ink/45 px-3.5 py-2.5 text-base font-normal";
 
 /** Tap what you want, say how much, and send the list by text message or email. Nothing is stored. */
 export function ShoppingList({ names, phone, email }: { names: string[]; phone: string; email: string }) {
@@ -21,7 +19,6 @@ export function ShoppingList({ names, phone, email }: { names: string[]; phone: 
       const { [name]: had, ...rest } = now;
       return had === undefined ? { ...now, [name]: "" } : rest;
     });
-  const cheer = (event: MouseEvent) => burstFrom(event.currentTarget);
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr]">
@@ -34,11 +31,8 @@ export function ShoppingList({ names, phone, email }: { names: string[]; phone: 
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(name)}
-                className={`flex h-full w-full flex-col items-center justify-between gap-3 rounded-3xl p-4 text-center text-lg font-bold leading-tight transition-colors ${on ? "bg-maize text-ink" : "bg-white/15 text-white hover:bg-white/25"}`}
+                className={`flex h-full w-full items-center justify-center rounded-xl border p-4 text-center font-semibold leading-snug transition-colors ${on ? "border-accent bg-sky" : "border-line bg-white hover:border-accent"}`}
               >
-                <span className={`block w-3/5 ${on ? "pop" : ""}`}>
-                  <Sticker name={characterFor(name)} />
-                </span>
                 {name}
               </button>
             </li>
@@ -46,9 +40,9 @@ export function ShoppingList({ names, phone, email }: { names: string[]; phone: 
         })}
       </ul>
 
-      <div className="rounded-3xl bg-white p-6 text-ink">
-        <h3 className="font-fat text-2xl">Your list</h3>
-        {!chosen.length && <p className="mt-2 text-lg">Nothing yet. Tap a sticker to add it.</p>}
+      <div className="card">
+        <h3 className="text-lg font-bold">Your list</h3>
+        {!chosen.length && <p className="mt-2 text-lg">Nothing yet. Tap an item to add it.</p>}
         {chosen.length > 0 && (
           <>
             <ul className="mt-4 space-y-4">
@@ -64,8 +58,8 @@ export function ShoppingList({ names, phone, email }: { names: string[]; phone: 
                       onChange={(e) => setPicked({ ...picked, [name]: e.target.value })}
                     />
                   </label>
-                  <button type="button" onClick={() => toggle(name)} aria-label={`Remove ${name}`} className="btn h-12 w-12 shrink-0 bg-peach !p-0">
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" aria-hidden="true">
+                  <button type="button" onClick={() => toggle(name)} aria-label={`Remove ${name}`} className="btn h-12 w-12 shrink-0 border border-line !p-0">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                       <path d="M5 5 L19 19 M19 5 L5 19" />
                     </svg>
                   </button>
@@ -77,10 +71,10 @@ export function ShoppingList({ names, phone, email }: { names: string[]; phone: 
               <input className={box} autoComplete="name" maxLength={80} value={from} onChange={(e) => setFrom(e.target.value)} />
             </label>
             <div className="mt-6 flex flex-wrap gap-3">
-              <a className="btn bg-ink text-white" onClick={cheer} href={`sms:${phone.replace(/[^+\d]/g, "")}?&body=${encodeURIComponent(message)}`}>
+              <a className="btn bg-ink text-white" href={`sms:${phone.replace(/[^+\d]/g, "")}?&body=${encodeURIComponent(message)}`}>
                 Send as a text
               </a>
-              <a className="btn bg-sky" onClick={cheer} href={`mailto:${email}?subject=${encodeURIComponent("Order request")}&body=${encodeURIComponent(message)}`}>
+              <a className="btn border border-ink/30" href={`mailto:${email}?subject=${encodeURIComponent("Order request")}&body=${encodeURIComponent(message)}`}>
                 Send by email
               </a>
             </div>

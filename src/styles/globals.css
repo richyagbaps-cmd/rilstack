@@ -47,7 +47,7 @@ body {
     @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
   }
   .headline {
-    @apply font-fat text-[2.6rem] leading-[1] md:text-6xl;
+    @apply font-bold text-[2.6rem] leading-[1] md:text-6xl;
     text-wrap: balance;
   }
   .link {
@@ -56,11 +56,11 @@ body {
 
   /* ---------- staff ---------- */
   .title {
-    @apply font-fat text-3xl leading-tight md:text-4xl;
+    @apply font-bold text-3xl leading-tight md:text-4xl;
     text-wrap: balance;
   }
   .heading {
-    @apply font-fat text-xl leading-tight;
+    @apply font-bold text-xl leading-tight;
   }
   .card {
     @apply rounded-3xl bg-white p-5 sm:p-6;
@@ -118,6 +118,22 @@ body {
 }
 
 /* ---------- the staff side: the same company in working clothes ---------- */
+/* The public website wears the same clothes, a little larger. */
+.desk.site {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.desk .headline {
+  font-weight: 700;
+  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.4rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.desk .link {
+  text-decoration-thickness: 1px;
+  font-weight: 600;
+}
+
 .desk {
   --maize: #fbe7b2;
   --tomato: #f9d9d3;
@@ -129,7 +145,7 @@ body {
   font-size: 0.9375rem;
   line-height: 1.55;
 }
-.desk :is(.title, .heading, .font-fat) {
+.desk :is(.title, .heading) {
   font-family: var(--font-body), system-ui, sans-serif;
   font-weight: 700;
   letter-spacing: -0.012em;
@@ -236,107 +252,6 @@ input[type="checkbox"] {
   width: 1.3rem;
   height: 1.3rem;
   accent-color: #2b0f3a;
-}
-
-/* The scalloped edge of a market awning, hanging from whatever is above it. */
-.awning {
-  height: 26px;
-  margin-bottom: -26px;
-  position: relative;
-  z-index: 2;
-  background: radial-gradient(ellipse 50% 100% at 50% 0, var(--edge) 97%, transparent) 50% 0 / 52px 26px repeat-x;
-}
-
-/* ---------- the cast ---------- */
-.pupil {
-  transform: translate(var(--lx, 0), var(--ly, 1px));
-}
-.blink {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: blink 5.2s infinite;
-}
-:nth-child(2n) > * .blink {
-  animation-delay: -1.7s;
-}
-:nth-child(3n) > * .blink {
-  animation-delay: -3.4s;
-}
-@keyframes blink {
-  0%, 94%, 100% { transform: scaleY(1); }
-  97% { transform: scaleY(0.08); }
-}
-
-.pit-sticker {
-  --w: calc(clamp(6.5rem, 11.5vw, 10.5rem) * var(--size));
-  position: absolute;
-  width: var(--w);
-  left: var(--at);
-  bottom: calc(var(--row) * 6rem);
-  pointer-events: auto;
-  touch-action: pan-y;
-  cursor: grab;
-  user-select: none;
-  will-change: transform;
-}
-.pit-sticker:active {
-  cursor: grabbing;
-}
-@media (max-width: 767px) {
-  .pit-sticker {
-    --w: calc(5.6rem * var(--size));
-    left: var(--at-phone);
-    bottom: calc(var(--row-phone) * 4.6rem);
-  }
-}
-
-/* Small drawn scenes: the cast sways, and hops when its panel is pointed at or touched. */
-.hop {
-  animation: bob 3.4s ease-in-out infinite alternate;
-  animation-delay: calc(var(--n, 0) * -0.7s);
-}
-.scene:hover .hop,
-.scene:active .hop {
-  animation: hop 620ms cubic-bezier(0.3, 0, 0.4, 1) infinite;
-  animation-delay: calc(var(--n, 0) * 90ms);
-}
-@keyframes bob {
-  from { transform: rotate(-3deg); }
-  to { transform: translateY(-5px) rotate(3deg); }
-}
-@keyframes hop {
-  0%, 100% { transform: scale(1.08, 0.9); }
-  45% { transform: translateY(-30px) rotate(7deg) scale(0.95, 1.06); }
-}
-
-/* A truck that crosses the road as the page scrolls past. */
-.road {
-  height: 12px;
-  border-radius: 99px;
-  background: repeating-linear-gradient(90deg, #fff 0 26px, transparent 26px 46px) 0 50% / 100% 3px no-repeat #2b0f3a;
-}
-.drive {
-  width: max-content;
-  margin-left: 4%;
-}
-@supports (animation-timeline: view()) {
-  .drive {
-    animation: drive linear both;
-    animation-timeline: view();
-    animation-range: entry 10% exit 60%;
-  }
-}
-@keyframes drive {
-  from { margin-left: 0; }
-  to { margin-left: calc(100% - 9rem); }
-}
-.wheel {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: roll 1.2s linear infinite;
-}
-@keyframes roll {
-  to { transform: rotate(1turn); }
 }
 
 @keyframes pop {
