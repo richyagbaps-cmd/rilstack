@@ -415,9 +415,10 @@ create table if not exists ops.commission_entries (
 );
 create index if not exists commission_invoice on ops.commission_entries (invoice_id);
 -- An invoice earns commission once. Only after that is taken back can somebody else earn it.
+-- A negative entry, such as a share taken back when some goods are returned, is not a second earning.
 create or replace function ops.commission_once() returns trigger language plpgsql as $$
 begin
-  if new.reversal_of is null and exists (select 1 from ops.commission_entries c where c.invoice_id = new.invoice_id and c.reversal_of is null
+  if new.reversal_of is null and new.amount_kobo > 0 and exists (select 1 from ops.commission_entries c where c.invoice_id = new.invoice_id and c.reversal_of is null
       and not exists (select 1 from ops.commission_entries r where r.reversal_of = c.id)) then
     raise exception 'commission on this invoice has already been recorded';
   end if;
@@ -571,3 +572,234 @@ create index if not exists stock_moves_order on ops.stock_moves (order_id);
 drop trigger if exists stock_moves_locked on ops.stock_moves;
 create trigger stock_moves_locked before update or delete on ops.stock_moves
   for each row execute function ops.refuse_change();
+
+-- ================= operations and controls (December 2026) =================
+
+-- Each login knows its device and place, so a person can see and end their own sessions.
+alter table ops.sessions add column if not exists id uuid not null default gen_random_uuid();
+alter table ops.sessions add column if not exists ip text not null default '';
+alter table ops.sessions add column if not exists agent text not null default '';
+alter table ops.sessions add column if not exists started_at timestamptz not null default now();
+alter table ops.security_log add column if not exists agent text not null default '';
+
+-- Old passwords cannot come back; the director's and accountant's run out after 90 days.
+create table if not exists ops.password_history (
+  user_id uuid not null references ops.users(id),
+  hash text not null,
+  changed_at timestamptz not null default now()
+);
+alter table ops.users add column if not exists password_changed_at timestamptz not null default now();
+create table if not exists ops.password_resets (
+  token_hash text primary key,
+  user_id uuid not null references ops.users(id),
+  expires_at timestamptz not null,
+  used_at timestamptz
+);
+
+-- Away from work, and who covers.
+alter table ops.users add column if not exists away_from date;
+alter table ops.users add column if not exists away_until date;
+alter table ops.users add column if not exists away_alternate uuid references ops.users(id);
+alter table ops.users add column if not exists signer_from timestamptz;
+alter table ops.users add column if not exists signs_for uuid references ops.users(id);
+alter table ops.users add column if not exists muted text[] not null default '{}';
+
+-- A role lent for a few days. It ends by itself.
+create table if not exists ops.grants (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references ops.users(id),
+  role text not null,
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz not null,
+  reason text not null,
+  granted_by uuid not null references ops.users(id),
+  granted_at timestamptz not null default now(),
+  ended_at timestamptz
+);
+
+-- Customers: one record per phone number.
+create table if not exists ops.customers (
+  id uuid primary key default gen_random_uuid(),
+  phone text not null unique,
+  name text not null,
+  email text not null default '',
+  address text not null default '',
+  notes text not null default '',
+  terms_days int not null default 15 check (terms_days between 0 and 365),
+  notify boolean not null default false,
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  anonymized_at timestamptz
+);
+alter table ops.orders add column if not exists customer_id uuid references ops.customers(id);
+create index if not exists orders_customer on ops.orders (customer_id);
+
+-- Products: category, code, low-stock line, picture, price history, recycle bin.
+alter table ops.products add column if not exists category text not null default '';
+alter table ops.products add column if not exists sku text;
+create unique index if not exists products_sku on ops.products (lower(sku)) where sku is not null and sku <> '';
+alter table ops.products add column if not exists low_at numeric(14,3);
+alter table ops.products add column if not exists vat boolean not null default true;
+alter table ops.products add column if not exists image bytea;
+alter table ops.products add column if not exists image_type text;
+alter table ops.products add column if not exists deleted_at timestamptz;
+create table if not exists ops.price_history (
+  id bigserial primary key,
+  product_id uuid not null references ops.products(id),
+  old_kobo bigint,
+  new_kobo bigint,
+  changed_by uuid references ops.users(id),
+  changed_at timestamptz not null default now()
+);
+drop trigger if exists price_history_locked on ops.price_history;
+create trigger price_history_locked before update or delete on ops.price_history
+  for each row execute function ops.refuse_change();
+
+-- Messages on an order. Added to, never changed.
+create table if not exists ops.order_messages (
+  id bigserial primary key,
+  order_id uuid not null references ops.orders(id),
+  user_id uuid not null references ops.users(id),
+  user_name text not null,
+  role text not null,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+drop trigger if exists order_messages_locked on ops.order_messages;
+create trigger order_messages_locked before update or delete on ops.order_messages
+  for each row execute function ops.refuse_change();
+
+-- Saved orders, and the ones that come round every month.
+create table if not exists ops.order_templates (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  customer_id uuid not null references ops.customers(id),
+  items jsonb not null,
+  fulfilment text not null default 'pickup',
+  address text not null default '',
+  day_of_month int check (day_of_month between 1 and 28),
+  last_run date,
+  created_by uuid not null references ops.users(id),
+  created_at timestamptz not null default now(),
+  active boolean not null default true
+);
+
+-- Notices for all staff, and alerts for one person.
+create table if not exists ops.announcements (
+  id uuid primary key default gen_random_uuid(),
+  body text not null,
+  ends_at timestamptz not null,
+  created_by uuid not null references ops.users(id),
+  created_at timestamptz not null default now()
+);
+create table if not exists ops.dismissals (
+  announcement_id uuid not null references ops.announcements(id),
+  user_id uuid not null references ops.users(id),
+  primary key (announcement_id, user_id)
+);
+create table if not exists ops.notifications (
+  id bigserial primary key,
+  user_id uuid not null references ops.users(id),
+  kind text not null,
+  body text not null,
+  link text not null default '',
+  dedupe text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create unique index if not exists notifications_once on ops.notifications (user_id, dedupe) where dedupe is not null;
+create index if not exists notifications_user on ops.notifications (user_id, id desc);
+
+-- Sales targets per person, by month (2026-12) or quarter (2026-Q4).
+create table if not exists ops.targets (
+  user_id uuid not null references ops.users(id),
+  period text not null check (period ~ '^[0-9]{4}-([0-9]{2}|Q[1-4])$'),
+  amount_kobo bigint not null check (amount_kobo > 0),
+  primary key (user_id, period)
+);
+
+-- Goods brought back after a completed order.
+create table if not exists ops.returns (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  order_id uuid not null references ops.orders(id),
+  items jsonb not null,
+  mode text not null check (mode in ('restock','write_off')),
+  refund_kobo bigint not null default 0 check (refund_kobo >= 0),
+  credit_kobo bigint not null default 0 check (credit_kobo >= 0),
+  reason text not null,
+  created_by uuid not null references ops.users(id),
+  created_at timestamptz not null default now()
+);
+drop trigger if exists returns_locked on ops.returns;
+create trigger returns_locked before update or delete on ops.returns
+  for each row execute function ops.refuse_change();
+
+-- Proof of a transfer, attached by the accountant.
+alter table ops.payments add column if not exists proof bytea;
+alter table ops.payments add column if not exists proof_type text;
+
+-- Large bills need the director, and the largest need the accountant and the director.
+alter table ops.bills add column if not exists approvals jsonb not null default '[]';
+
+-- Scans of the code on a waybill: when the goods left, and when they arrived.
+create table if not exists ops.delivery_scans (
+  id bigserial primary key,
+  document_id uuid not null references ops.documents(id),
+  stage text not null check (stage in ('dispatched','received')),
+  name text not null default '',
+  user_id uuid references ops.users(id),
+  ip text not null default '',
+  agent text not null default '',
+  created_at timestamptz not null default now()
+);
+drop trigger if exists delivery_scans_locked on ops.delivery_scans;
+create trigger delivery_scans_locked before update or delete on ops.delivery_scans
+  for each row execute function ops.refuse_change();
+
+-- Returns, the year-end close and the petty cash float post to the books too.
+alter table ops.journal_entries drop constraint if exists journal_entries_source_type_check;
+alter table ops.journal_entries add constraint journal_entries_source_type_check check (source_type in
+  ('payment','invoice','advance','goods','refund','cancellation','bill','bill_payment','manual','commission',
+   'commission_payment','opening','return','year_end','petty_cash'));
+insert into ops.accounts (code, name, type, is_bank) values ('1020','Petty cash','asset',true), ('6080','Stock written off','expense',false)
+on conflict (code) do nothing;
+create table if not exists ops.closed_years (
+  year int primary key,
+  entry_id uuid references ops.journal_entries(id),
+  closed_by uuid not null references ops.users(id),
+  closed_at timestamptz not null default now()
+);
+
+-- Every order belongs to one customer, found by phone number. 0803..., +234803... and 234803... are the same.
+create or replace function ops.phone_key(raw text) returns text language sql immutable as $$
+  select case when d like '234%' and length(d) = 13 then '0' || substr(d, 4) else d end
+  from (select regexp_replace(coalesce(raw, ''), '\D', '', 'g') as d) x
+$$;
+create or replace function ops.link_customer() returns trigger language plpgsql as $$
+declare key text := ops.phone_key(new.customer_phone);
+begin
+  if new.customer_phone like 'removed-%' or key = '' then return new; end if;
+  insert into ops.customers (phone, name, address) values (key, new.customer_name, coalesce(new.address, ''))
+  on conflict (phone) do update set deleted_at = null,
+    address = case when ops.customers.address = '' then excluded.address else ops.customers.address end
+  returning id into new.customer_id;
+  return new;
+end $$;
+drop trigger if exists orders_customer on ops.orders;
+create trigger orders_customer before insert or update of customer_phone on ops.orders
+  for each row execute function ops.link_customer();
+update ops.orders set customer_phone = customer_phone where customer_id is null and customer_phone not like 'removed-%';
+
+-- The website shows a product's picture when it has one; products in the recycle bin are never shown.
+create or replace view ops.public_products as
+  select name, description, availability, unit, price_kobo, unit_kg, id, image is not null as has_image, category
+  from ops.products where public_visible and active and deleted_at is null;
+alter table ops.returns add column if not exists credit_kobo bigint not null default 0;
+
+-- A share of commission taken back, such as when some of the goods are returned, points at the entry it reduces.
+alter table ops.commission_entries add column if not exists partial_of uuid references ops.commission_entries(id);
+alter table ops.commission_entries drop constraint if exists commission_entries_check;
+alter table ops.commission_entries add constraint commission_entries_check check (
+  (reversal_of is null and partial_of is null and amount_kobo >= 0)
+  or ((reversal_of is not null or partial_of is not null) and amount_kobo <= 0));

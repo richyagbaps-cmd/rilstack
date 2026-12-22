@@ -4,5 +4,11 @@
     "env": {
       "NODE_OPTIONS": "--openssl-legacy-provider"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/daily",
+      "schedule": "0 6 * * *"
+    }
+  ]
 }

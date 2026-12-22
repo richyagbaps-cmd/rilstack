@@ -5,7 +5,7 @@ export type Copy = { saved_at: string; tables: Record<string, string[]> };
 
 // Open logins are not worth keeping, and phone keys are left out so that a stolen copy
 // cannot be used to log in: after a restore, everyone sets up their phone again.
-const SKIP = ["sessions", "throttle"];
+const SKIP = ["sessions", "throttle", "password_resets"];
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const tableNames = async (q: Query) =>

@@ -4,6 +4,8 @@ import { date, optional, refuse, text, type Input } from "./input.ts";
 import { COMMISSION_ACTIONS, commissionEntries, commissionOwed, payoutList } from "./commission.ts";
 import { bankAccount, financeSettings, nextNumber, paidBy, post, reverse } from "./ledger.ts";
 import { address, reach, readPivot } from "./pivot.ts";
+import { billBlock } from "./more.ts";
+import { notify } from "./notify.ts";
 import { covers, has, naira, parseNaira, today, type PricedItem, type User } from "./rules.ts";
 
 // ---------- what the accountant and director can do ----------
@@ -124,8 +126,12 @@ const ACTIONS: Record<string, Action> = {
         source_id: row.id,
         lines: [{ account: category.code, debit: amount }, { account: "2000", credit: amount }],
       });
-      if (input.account) await payBill(c, row, on);
-      return `Recorded ${row.number} from ${supplier}, ${naira(amount)}`;
+      const block = await billBlock(q, row);
+      if (input.account && !block) await payBill(c, row, on);
+      if (block) {
+        await notify(q, { roles: ["director"] }, "money", `${row.number} from ${supplier}, ${naira(amount)}, is waiting for approval before it is paid.`, "/staff/finance/bills");
+      }
+      return `Recorded ${row.number} from ${supplier}, ${naira(amount)}${block && input.account ? ". Not paid yet: it needs approval first" : ""}`;
     },
   },
   pay_bill: {
@@ -133,6 +139,8 @@ const ACTIONS: Record<string, Action> = {
     run: async (c) => {
       const row = await bill(c);
       if (row.paid) refuse("That bill is already paid.");
+      const block = await billBlock(c.q, row);
+      if (block) refuse(block);
       await payBill(c, row, date(c.input, "paid_on", "payment date"));
       return `Paid ${row.number} to ${row.supplier}, ${naira(Number(row.amount_kobo))}`;
     },

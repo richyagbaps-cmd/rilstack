@@ -2,7 +2,7 @@
 
 import { useActionState, useId, useState, startTransition, type ReactNode } from "react";
 import type { Choice } from "../../lib/catalog.ts";
-import { lineTotal, naira, parseNaira, parseQuantity } from "../../lib/rules.ts";
+import { discountOf, lineTotal, naira, parseNaira, parseQuantity } from "../../lib/rules.ts";
 import type { Result } from "./actions.ts";
 
 export const field =
@@ -73,7 +73,9 @@ export function ItemsEditor({
   initial,
   priced = false,
   choices = [],
+  discount: firstDiscount = "",
 }: {
+  discount?: string;
   choices?: Choice[];
   initial: { product: string; quantity: string; unit: string; price?: string }[];
   priced?: boolean;
@@ -91,6 +93,7 @@ export function ItemsEditor({
     })),
   );
   const listId = useId();
+  const [discount, setDiscount] = useState(firstDiscount);
   const change = (key: number, name: keyof Line, value: string) => {
     // Picking a known product fills in its unit.
     const known = name === "product" && choices.find((c) => c.name === value);
@@ -201,12 +204,25 @@ export function ItemsEditor({
         >
           Add another item
         </button>
-        {priced && (
-          <p className="font-semibold tabular-nums">
-            Total {naira(totals.reduce((a, b) => a + b, 0))}
-          </p>
-        )}
+        {priced && (() => {
+          const subtotal = totals.reduce((a, b) => a + b, 0);
+          const off = discountOf(discount, subtotal);
+          const amount = off && !("error" in off) ? off.amount : 0;
+          return (
+            <p className="text-right font-semibold tabular-nums">
+              {amount > 0 && <span className="block text-sm font-normal text-ink/75">Before discount {naira(subtotal)}, less {naira(amount)}</span>}
+              Total {naira(subtotal - amount)}
+            </p>
+          );
+        })()}
       </div>
+      {priced && (
+        <label className="mt-4 block max-w-xs text-sm font-medium">
+          Discount (optional)
+          <input name="discount" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="10000 or 5%" className={field} />
+          <span className="mt-1 block font-normal text-ink/75">The director sees it when approving the list.</span>
+        </label>
+      )}
     </fieldset>
   );
 }

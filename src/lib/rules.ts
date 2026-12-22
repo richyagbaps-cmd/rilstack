@@ -194,3 +194,18 @@ export function age(since: string | Date, now = Date.now()) {
 
 /** Kobo for one kilo of something sold in packs, rounded up so that kilos never undercut the pack. */
 export const kiloPrice = (packKobo: number, packKilos: number) => Math.ceil(Math.round((packKobo / packKilos) * 1000) / 1000);
+
+/** "5%" or "10,000": the discount in kobo on a subtotal, its label, or a reason it cannot be read. */
+export function discountOf(entry: string, subtotal: number): { amount: number; label: string } | { error: string } | null {
+  const value = entry.trim();
+  if (!value) return null;
+  if (value.endsWith("%")) {
+    const percent = Number(value.slice(0, -1).trim());
+    if (!(percent > 0 && percent < 100)) return { error: "Enter a discount between 0% and 100%." };
+    return { amount: Math.round((subtotal * percent) / 100), label: `Discount ${percent}%` };
+  }
+  const amount = parseNaira(value);
+  if (!amount) return { error: "Enter the discount as an amount, such as 10000, or a percentage, such as 5%." };
+  if (amount >= subtotal) return { error: "The discount must be less than the total." };
+  return { amount, label: "Discount" };
+}

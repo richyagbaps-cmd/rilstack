@@ -1,4 +1,5 @@
 import type { Choice } from "../../lib/catalog.ts";
+import { CustomerMatch } from "./customer-match.tsx";
 import type { Row } from "../../lib/db.ts";
 import {
   DOCS,
@@ -63,10 +64,7 @@ export function Area({ label, name, value = "" }: { label: string; name: string;
 export function CustomerFields({ order }: { order?: Row }) {
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Text label="Customer name" name="customer_name" value={order?.customer_name} />
-        <Text label="Customer phone" name="customer_phone" type="tel" value={order?.customer_phone} />
-      </div>
+      <CustomerMatch name={order?.customer_name} phone={order?.customer_phone} />
       <label className="block text-sm font-medium">
         Delivery or pickup
         <select className={field} name="fulfilment" defaultValue={order?.fulfilment ?? "delivery"}>
@@ -274,7 +272,7 @@ function Amend({
             The current version stays on record. The order waits until the director decides on the new one.
           </p>
           <Area label="Reason for the change" name="note" />
-          {kind === "item_list" && <ItemsEditor priced choices={choices} initial={editable(content.items)} />}
+          {kind === "item_list" && <ItemsEditor priced choices={choices} initial={editable(content.items)} discount={discountText(content)} />}
           {kind === "invoice" && <InvoiceFields order={order} content={content} />}
           {kind === "waybill" && <WaybillFields order={order} content={content} />}
         </ActionForm>
@@ -391,7 +389,7 @@ function CurrentStep({
         )}
         <Area label={queried ? "Your answer" : "What you corrected (optional)"} name="note" />
         {gate.kind === "item_list" && (
-          <ItemsEditor priced choices={choices} initial={editable(content.items)} />
+          <ItemsEditor priced choices={choices} initial={editable(content.items)} discount={discountText(content)} />
         )}
         {gate.kind === "invoice" && <InvoiceFields order={order} content={content} />}
         {gate.kind === "waybill" && <WaybillFields order={order} content={content} />}
@@ -662,4 +660,10 @@ function Payment({ docs, payments, form, banks }: { docs: Row[]; payments: Row[]
       ))}
     </>
   );
+}
+
+/** The discount on a saved list, as it would be typed again. */
+function discountText(content: { discount?: { label: string; amount: number } }) {
+  if (!content.discount) return "";
+  return content.discount.label.match(/[\d.]+%/)?.[0] ?? String(content.discount.amount / 100);
 }

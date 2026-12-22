@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { targetProgress } from "../../../../lib/kpi.ts";
 import { redirect } from "next/navigation";
 import { db } from "../../../../lib/db.ts";
 import {
@@ -234,6 +235,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         ? [["Commission", naira(of("amount"))], ["Sales", of("count").toLocaleString("en-NG")], ["People", String(sold)], ["Products", String(new Set(kept.map((f) => f.is.product)).size)]]
         : [["Sales", naira(of("amount"))], ["Orders", of("count").toLocaleString("en-NG")], ["Average order", naira(of("average"))], sales === "all" ? ["People who sold", String(sold)] : ["Products", String(new Set(kept.map((f) => f.is.product)).size)]];
   const waiting = tab === "sales" ? await pipeline(query, user) : [];
+  const everyone = reach(user, "sales") === "all";
+  const progress = tab === "sales" ? (await targetProgress(query)).filter((t) => everyone || t.id === user.id) : [];
   const presets = await Promise.all(
     PRESETS[tab].map(async (preset, i) => {
       // A marketer's own page needs no list of sellers.
@@ -302,6 +305,31 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {progress.length > 0 && (
+        <section className="card">
+          <h2 className="heading">{everyone ? "Sales against targets" : "Your sales against your target"}</h2>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-sm">
+              <thead><tr className="border-b border-line text-left"><th className="py-2">#</th><th className="py-2">Person</th><th className="py-2 text-right">This month</th><th className="py-2 text-right">Target</th><th className="py-2 text-right">This quarter</th><th className="py-2 text-right">Target</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {progress.map((t, i) => {
+                  const pct = (a: number, b: number) => (b ? ` (${Math.round((a / b) * 100)}%)` : "");
+                  return (
+                    <tr key={t.id}>
+                      <td className="py-2 text-ink/60">{i + 1}</td>
+                      <td className="py-2 font-semibold">{t.name}</td>
+                      <td className="py-2 text-right tabular-nums">{naira(Number(t.month_kobo))}<span className="text-ink/60">{pct(Number(t.month_kobo), Number(t.month_target ?? 0))}</span></td>
+                      <td className="py-2 text-right tabular-nums">{t.month_target ? naira(Number(t.month_target)) : "–"}</td>
+                      <td className="py-2 text-right tabular-nums">{naira(Number(t.quarter_kobo))}<span className="text-ink/60">{pct(Number(t.quarter_kobo), Number(t.quarter_target ?? 0))}</span></td>
+                      <td className="py-2 text-right tabular-nums">{t.quarter_target ? naira(Number(t.quarter_target)) : "–"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </div>

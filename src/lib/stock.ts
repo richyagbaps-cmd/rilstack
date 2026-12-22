@@ -1,3 +1,4 @@
+import { notify } from "./notify.ts";
 import type { Database, Query, Row } from "./db.ts";
 import { optional, refuse, type Input } from "./input.ts";
 import { covers, has, type User } from "./rules.ts";
@@ -13,9 +14,13 @@ const COUNTED = "exists (select 1 from ops.stock_moves c where c.product_id = p.
 
 /** One change to one product's stock. The website's "in stock" label follows it. */
 async function move(q: Query, user: User, product: string, change: number, reason: string, order?: string, doc?: string) {
-  const [p] = await q("update ops.products set stock = stock + $2 where id = $1 returning stock, availability", [product, change]);
+  const [p] = await q("update ops.products set stock = stock + $2 where id = $1 returning stock, availability, low_at, name, unit", [product, change]);
   const left = Number(p.stock);
-  const label = left <= 0 ? "out" : p.availability === "out" ? "in_stock" : p.availability;
+  const low = p.low_at === null ? null : Number(p.low_at);
+  const label = left <= 0 ? "out" : low !== null && left <= low ? "low" : ["out", "low"].includes(p.availability) ? "in_stock" : p.availability;
+  if (low !== null && left <= low && left - change > low) {
+    await notify(q, { roles: ["warehouse", "director"] }, "stock", `Low stock: ${p.name} is down to ${left} ${p.unit} (alert line ${low}).`, "/staff/stock");
+  }
   if (label !== p.availability) await q("update ops.products set availability = $2 where id = $1", [product, label]);
   await q(
     `insert into ops.stock_moves (product_id, change, balance, reason, order_id, document_id, created_by) values ($1,$2,$3,$4,$5,$6,$7)`,

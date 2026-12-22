@@ -1,4 +1,5 @@
 import path from "node:path";
+import { qrModules } from "./qr.ts";
 import PDFDocument from "pdfkit";
 import { COMPANY } from "../app/company.ts";
 import type { Report } from "./finance.ts";
@@ -217,7 +218,10 @@ export function makePdf({ title, about = [], blocks, by, bare = false }: { title
 
     // Totals on the right, the amount in words on the left.
     const tw = 230;
-    const lines: [string, string][] = v.tax > 0 ? [["Subtotal (before VAT)", naira(v.total - v.tax)], [`VAT ${v.vat_percent ?? ""}%`, naira(v.tax)]] : [];
+    const lines: [string, string][] = [
+      ...(v.discount ? ([["Goods", naira(v.discount.subtotal)], [v.discount.label, `-${naira(v.discount.amount)}`]] as [string, string][]) : []),
+      ...(v.tax > 0 ? ([["Subtotal (before VAT)", naira(v.total - v.tax)], [`VAT ${v.vat_percent ?? ""}%`, naira(v.tax)]] as [string, string][]) : []),
+    ];
     const th = lines.length * 18 + 30;
     room(Math.max(th, 60) + 16);
     const ty = doc.y + 10;
@@ -299,6 +303,17 @@ export function makePdf({ title, about = [], blocks, by, bare = false }: { title
       at(value, MARGIN + i * kw + 12, ky + 18, kw - 24, 9.5, "bold");
     });
     doc.y = ky + 48;
+
+    if (s.scan) {
+      const m = qrModules(s.scan);
+      const cell = 76 / m.length;
+      const qy = doc.y;
+      doc.rect(MARGIN, qy, width, 92).lineWidth(0.8).strokeColor(INK).stroke();
+      m.forEach((row, r) => row.forEach((dark, c) => { if (dark) doc.rect(MARGIN + 8 + c * cell, qy + 8 + r * cell, cell, cell).fill("#000000"); }));
+      at("Proof of delivery", MARGIN + 100, qy + 22, width - 110, 10, "bold");
+      at("Scan with a phone camera when the goods leave the store, and again when they arrive. Each scan is recorded with the time.", MARGIN + 100, qy + 38, width - 120, 9, "plain", MUTED);
+      doc.y = qy + 104;
+    }
 
     itemTable(
       [{ name: "#", w: 26 }, { name: "Goods", w: 0 }, { name: "Quantity", w: 80, right: true }, { name: "Unit", w: 70 }, { name: "Checked", w: 64 }],

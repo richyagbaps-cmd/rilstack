@@ -28,8 +28,7 @@ import {
   type RequestedItem,
   type Role,
   type Status,
-  type User,
-} from "./rules.ts";
+  type User, discountOf } from "./rules.ts";
 
 export { Refused, type Input };
 /** Where a request came from, kept with signatures and history. */
@@ -63,7 +62,7 @@ function requestedItems(input: Input): RequestedItem[] {
   });
 }
 
-function pricedItems(input: Input): { items: PricedItem[]; total: number } {
+function pricedItems(input: Input): { items: PricedItem[]; total: number; subtotal?: number; discount?: { label: string; amount: number } } {
   const raw = rows(input);
   const items = requestedItems(input).map((item, i) => {
     const price =
@@ -74,9 +73,12 @@ function pricedItems(input: Input): { items: PricedItem[]; total: number } {
       line_total: lineTotal(parseQuantity(item.quantity)!, price),
     };
   });
-  const total = items.reduce((sum, item) => sum + item.line_total, 0);
-  if (!Number.isSafeInteger(total)) refuse("The order total is too large.");
-  return { items, total };
+  const subtotal = items.reduce((sum, item) => sum + item.line_total, 0);
+  if (!Number.isSafeInteger(subtotal)) refuse("The order total is too large.");
+  const discount = discountOf(input.discount ?? "", subtotal);
+  if (discount && "error" in discount) refuse(discount.error);
+  if (!discount) return { items, total: subtotal };
+  return { items, subtotal, discount, total: subtotal - discount.amount };
 }
 
 function details(input: Input) {
@@ -186,8 +188,17 @@ async function newVersion(
 async function approvedItems(q: Query, orderId: string) {
   const list = await latest(q, orderId, "item_list");
   if (list?.status !== "approved") return refuse("The item list has not been approved.");
-  const content = JSON.parse(list.content) as { items: PricedItem[]; total: number };
+  const content = JSON.parse(list.content) as { items: PricedItem[]; total: number; subtotal?: number; discount?: { label: string; amount: number } };
   return { ...content, source: `${list.number} v${list.version}` };
+}
+
+/** The part of a total that carries VAT: goods marked "VAT applies", less their share of any discount. */
+async function vatable(q: Query, list: { items: PricedItem[]; total: number; subtotal?: number }) {
+  const exempt = new Set((await q("select lower(name) as name from ops.products where not vat")).map((r) => r.name as string));
+  if (!exempt.size) return list.total;
+  const goods = list.items.reduce((t, i) => t + i.line_total, 0);
+  const taxed = list.items.filter((i) => !exempt.has(i.product.toLowerCase())).reduce((t, i) => t + i.line_total, 0);
+  return goods ? Math.round((list.total * taxed) / goods) : 0;
 }
 
 // The lines and total always come from the approved list, never from the form.
@@ -200,8 +211,9 @@ async function invoiceContent(q: Query, order: Row, input: Input) {
     bill_address: optional(input, "bill_address", 500),
     notes: optional(input, "notes"),
     items: approved.items,
+    ...(approved.discount && { subtotal: approved.subtotal, discount: approved.discount }),
     total: approved.total,
-    ...(await vatWithin(q, approved.total)),
+    ...(await vatWithin(q, await vatable(q, approved))),
   };
 }
 
@@ -1041,7 +1053,7 @@ export async function getOrder(database: Database, user: User, id: string) {
   const money = seesMoney(user);
   const payments = money
     ? await database.query(
-        `select p.id, p.amount_kobo, p.method, p.reference, p.paid_on::text as paid_on, p.voided_at,
+        `select p.id, p.amount_kobo, p.method, p.reference, p.paid_on::text as paid_on, p.voided_at, p.proof is not null as has_proof,
                 (o.payment_confirmed_at is null
                   or p.created_at > coalesce(o.released_at, o.payment_confirmed_at)) as can_void
          from ops.payments p join ops.orders o on o.id = p.order_id

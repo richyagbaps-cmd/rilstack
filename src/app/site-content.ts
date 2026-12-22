@@ -42,6 +42,6 @@ export async function getSite(): Promise<Site> {
   return { ...DEFAULTS, ...(row?.value as Site | undefined) };
 }
 export const getProducts = () =>
-  fetchRows("select name, description, availability, unit, price_kobo, unit_kg from ops.public_products order by lower(name)");
+  fetchRows("select name, description, availability, unit, price_kobo, unit_kg, id, has_image, category from ops.public_products order by lower(name)");
 
 export const telephone = (number: string) => `tel:${number.replace(/[^+\d]/g, "")}`;

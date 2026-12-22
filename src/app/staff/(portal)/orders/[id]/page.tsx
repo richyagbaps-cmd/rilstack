@@ -13,6 +13,7 @@ import { Progress } from "../../../progress.tsx";
 import { OrderActions } from "../../../order-forms.tsx";
 import { shortages } from "../../../../../lib/stock.ts";
 import { PdfLink } from "../../../pieces.tsx";
+import { OrderExtras, lateness } from "../../../order-extras.tsx";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -42,6 +43,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const lastNote = events.findLast((e) => /_(queried|rejected)$|^returned$/.test(e.action));
   const showNote = lastNote && (docStatus === "queried" || docStatus === "rejected" || status === "returned");
   const latest = [...docs].reverse();
+  const late = await lateness(database.query, order);
 
   return (
     <div className="space-y-8">
@@ -54,6 +56,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <p className="mt-1">
           <span className={`badge ${status === "completed" ? "bg-mint" : status === "cancelled" ? "bg-peach" : "bg-sky"}`}>{STATUSES[status]}</span>
           {waiting && ` Waiting on ${ROLES[waiting.role].toLowerCase()} for ${age(order.waiting_since)}`}
+          {late && <span className="badge ml-2 bg-danger/20 text-danger">Late: over {late.limit} hours at this step</span>}
         </p>
         </div>
         </div>
@@ -156,6 +159,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           )}
         </section>
       )}
+
+      <OrderExtras q={database.query} user={user} order={order} payments={payments} />
 
       <section className="card">
         <h2 className="heading">History</h2>

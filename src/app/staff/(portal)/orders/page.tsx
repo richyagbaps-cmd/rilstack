@@ -1,8 +1,9 @@
 import { field } from "../../forms.tsx";
 import { OrderList } from "../../order-list.tsx";
 import { PdfLink, Top } from "../../pieces.tsx";
+import { BulkOrders } from "../../bulk.tsx";
 import { db } from "../../../../lib/db.ts";
-import { ROLES, SOURCES, STATUSES, has } from "../../../../lib/rules.ts";
+import { ROLES, SOURCES, STATUSES, has, today } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
 import { listOrders, type Filter } from "../../../../lib/workflow.ts";
 
@@ -53,7 +54,16 @@ export default async function Orders({
             label="All invoices signed in these dates"
           />
         )}
+        {has(user, "director", "warehouse") && (
+          <PdfLink what="waybills" with={{ from: filter.from ?? today(), to: filter.to ?? today() }} label={filter.from ? "Waybills signed in these dates" : "Today's waybills"} />
+        )}
       </Top>
+      {has(user, "director") && (
+        <BulkOrders orders={orders.filter((o) => o.status === "item_list_review" && o.doc_status === "in_review" && !o.refund_request)} what="approve" title="Approve several item lists" submit="Approve the ticked lists" />
+      )}
+      {has(user, "warehouse", "director") && (
+        <BulkOrders orders={orders.filter((o) => o.status === "invoice_recorded").map((o) => ({ ...o, total: null }))} what="load_goods" title="Mark several orders loaded" submit="Mark the ticked orders loaded" />
+      )}
       <form className="card space-y-4">
         <div className="flex items-end gap-3">
           <label className="min-w-0 flex-1 text-sm font-medium">

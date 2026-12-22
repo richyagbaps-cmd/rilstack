@@ -60,6 +60,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
             <p className="text-ink/75">
               {!r.name ? "Nobody logged in" : r.name.startsWith("system:") ? "The import of old records" : `${r.name} (${ROLES[r.role as Role].toLowerCase()})`}, {when(r.created_at)}
               {r.ip && `, from ${r.ip}`}
+              {r.agent && <span className="block text-xs text-ink/55">{r.agent.slice(0, 120)}</span>}
             </p>
           </li>
         ))}

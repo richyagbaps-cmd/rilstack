@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Query, Row } from "../../lib/db.ts";
 import { overview } from "../../lib/finance.ts";
-import { ROLES, naira, type Role } from "../../lib/rules.ts";
+import { ROLES, STATUSES, naira, type Role, type Status } from "../../lib/rules.ts";
+import { billsDue, byStage, lateOrders, lowStock, targetProgress } from "../../lib/kpi.ts";
 import { nextFor } from "../../lib/workflow.ts";
 import { Icon } from "./drawings.tsx";
 import { OrderList } from "./order-list.tsx";
@@ -18,13 +19,110 @@ const JOBS: [string, string, string][] = [
   ["Bring in old records", "/staff/finance/import", "records"],
   ["Change the website", "/staff/site", "/staff/site"],
 ];
-const SHOWN = ["Cash and bank", "Customers owe", "Sales today", "Net profit this month"];
+const SHOWN = ["Sales today", "Sales this month", "Sales this year", "Cash and bank", "Customers owe", "Commission we owe", "Net profit this month"];
 
 /** The director's shortcuts and money at a glance. */
 export async function DirectorTop({ query }: { query: Query }) {
   const { cards, alerts } = await overview(query);
+  const [late, low, due, stages, targets, [check], [unmatched]] = await Promise.all([
+    lateOrders(query), lowStock(query), billsDue(query), byStage(query), targetProgress(query),
+    query("select value from ops.settings where key = 'backup_check'"),
+    query("select count(*)::int as n from ops.statement_lines where journal_line_id is null"),
+  ]);
+  const most = Math.max(1, ...stages.map((s) => s.n));
+  const dueTotal = due.reduce((t, b) => t + Number(b.amount_kobo), 0);
+  const warnings = [
+    ...(check && !check.value.ok ? [`The last backup restore test FAILED: ${check.value.problem}`] : []),
+    ...(!check ? ["No backup restore test has run yet. It runs on the office computer once a month."] : []),
+    ...alerts,
+  ];
+  void unmatched;
   return (
     <>
+      <section>
+        <h2 className="heading">At a glance</h2>
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {cards.filter(([label]) => SHOWN.includes(label)).map(([label, value, href]) => (
+            <div key={label} className="stat">
+              <dt>{label}</dt>
+              <dd><Link className="hover:underline" href={href}>{typeof value === "number" ? naira(value) : value}</Link></dd>
+            </div>
+          ))}
+          <div className="stat">
+            <dt>Bills due this week</dt>
+            <dd><Link className="hover:underline" href="/staff/finance/bills">{naira(dueTotal)}</Link></dd>
+            {due.length > 0 && <p className="text-sm text-ink/70">{due.length} {due.length === 1 ? "bill" : "bills"}</p>}
+          </div>
+        </dl>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="card">
+          <h2 className="heading">Orders by step</h2>
+          <ul className="mt-4 space-y-2">
+            {stages.map((s) => (
+              <li key={s.status}>
+                <Link href={`/staff/orders?status=${s.status}`} className="group grid grid-cols-[9.5rem_1fr_2rem] items-center gap-3 text-sm">
+                  <span className="truncate group-hover:underline">{s.name}</span>
+                  <span className="h-2.5 rounded-full bg-pale"><span className="block h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400" style={{ width: `${(s.n / most) * 100}%` }} /></span>
+                  <span className="text-right font-semibold tabular-nums">{s.n}</span>
+                </Link>
+              </li>
+            ))}
+            {!stages.length && <li className="text-sm text-ink/60">No open orders.</li>}
+          </ul>
+        </section>
+
+        <section className="card">
+          <h2 className="heading">Needs attention</h2>
+          <ul className="mt-4 space-y-2 text-sm">
+            {late.slice(0, 6).map((o) => (
+              <li key={o.id} className="flex items-start gap-2">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden />
+                <Link href={`/staff/orders/${o.id}`} className="hover:underline">{o.number} {o.customer_name}: {o.hours} hours at &ldquo;{STATUSES[o.status as Status]}&rdquo; (limit {o.limit})</Link>
+              </li>
+            ))}
+            {late.length > 6 && <li className="text-ink/70">and {late.length - 6} more late orders</li>}
+            {low.map((p) => (
+              <li key={p.id} className="flex items-start gap-2">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-maize" aria-hidden />
+                <Link href="/staff/stock" className="hover:underline">Low stock: {p.name}, {Number(p.stock)} {p.unit} left (line {Number(p.low_at)})</Link>
+              </li>
+            ))}
+            {warnings.map((a) => (
+              <li key={a} className="flex items-start gap-2">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
+                <span>{a}</span>
+              </li>
+            ))}
+            {!late.length && !low.length && !warnings.length && <li className="text-ink/60">Nothing needs attention.</li>}
+          </ul>
+        </section>
+      </div>
+
+      {targets.length > 0 && (
+        <section className="card">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="heading">Sales against targets, this month</h2>
+            <Link href="/staff/settings" className="chip">Set targets</Link>
+          </div>
+          <ol className="mt-4 space-y-3">
+            {targets.map((t, i) => {
+              const target = Number(t.month_target ?? 0);
+              const pct = target ? Math.round((Number(t.month_kobo) / target) * 100) : null;
+              return (
+                <li key={t.id} className="grid grid-cols-[1.5rem_8rem_1fr_auto] items-center gap-3 text-sm">
+                  <span className="font-semibold text-ink/60">{i + 1}</span>
+                  <span className="truncate font-semibold">{t.name}</span>
+                  <span className="h-2.5 rounded-full bg-pale">{pct !== null && <span className={`block h-full rounded-full ${pct >= 100 ? "bg-leaf" : "bg-gradient-to-r from-violet-500 to-fuchsia-400"}`} style={{ width: `${Math.min(pct, 100)}%` }} />}</span>
+                  <span className="tabular-nums">{naira(Number(t.month_kobo))}{pct !== null && <span className="text-ink/60"> of {naira(target)} ({pct}%)</span>}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
       <section>
         <h2 className="heading">Shortcuts</h2>
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -37,33 +135,6 @@ export async function DirectorTop({ query }: { query: Query }) {
             </li>
           ))}
         </ul>
-      </section>
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="heading">Money</h2>
-          <Link href="/staff/finance" className="chip">
-            Open finance
-          </Link>
-        </div>
-        <dl className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {cards.filter(([label]) => SHOWN.includes(label)).map(([label, value, href]) => (
-            <div key={label} className="stat">
-              <dt>{label}</dt>
-              <dd>
-                <Link className="hover:underline" href={href}>
-                  {typeof value === "number" ? naira(value) : value}
-                </Link>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {alerts.length > 0 && (
-          <ul className="mt-4 space-y-1 rounded-xl bg-note p-5">
-            {alerts.map((a) => (
-              <li key={a}>{a}</li>
-            ))}
-          </ul>
-        )}
       </section>
     </>
   );

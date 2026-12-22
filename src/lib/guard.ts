@@ -27,10 +27,12 @@ export const record = (
   ip: string,
   userId?: string,
   kind: "security" | "change" | "read" = "security",
+  agent = "",
 ) =>
-  database.query("insert into ops.security_log (user_id, event, ip, kind) values ($1,$2,$3,$4)", [
+  database.query("insert into ops.security_log (user_id, event, ip, kind, agent) values ($1,$2,$3,$4,$5)", [
     userId ?? null,
     event,
     ip,
     kind,
+    agent.slice(0, 300),
   ]);

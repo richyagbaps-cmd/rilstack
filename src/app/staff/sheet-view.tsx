@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { qrPath } from "../../lib/qr.ts";
 import { naira } from "../../lib/rules.ts";
 import type { Sheet } from "../../lib/sheets.ts";
 import { COMPANY } from "../company.ts";
@@ -101,6 +102,18 @@ function Invoice({ sheet }: { sheet: Sheet }) {
           <p className="mt-1 text-sm font-semibold">{v.words}</p>
         </div>
         <div className="w-full text-sm sm:w-64">
+          {v.discount && (
+            <>
+              <p className="flex justify-between px-3 py-1">
+                <span className="text-ink/60">Goods</span>
+                <span className="tabular-nums">{naira(v.discount.subtotal)}</span>
+              </p>
+              <p className="flex justify-between px-3 py-1">
+                <span className="text-ink/60">{v.discount.label}</span>
+                <span className="tabular-nums">-{naira(v.discount.amount)}</span>
+              </p>
+            </>
+          )}
           {v.tax > 0 && (
             <>
               <p className="flex justify-between px-3 py-1">
@@ -192,6 +205,7 @@ function Waybill({ sheet }: { sheet: Sheet }) {
           </div>
         ))}
       </div>
+      {sheet.scan && <ScanCode link={sheet.scan} />}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead className="bg-pale text-[11px] uppercase tracking-wider">
@@ -242,6 +256,22 @@ function Waybill({ sheet }: { sheet: Sheet }) {
       </div>
       <Status sheet={sheet} />
       <Check sheet={sheet} />
+    </div>
+  );
+}
+
+/** Scanned at the store when the goods leave, and by the receiver when they arrive. */
+function ScanCode({ link }: { link: string }) {
+  const { d, size } = qrPath(link);
+  return (
+    <div className="flex items-center gap-4 border border-ink p-3">
+      <svg viewBox={`-2 -2 ${size + 4} ${size + 4}`} className="h-24 w-24 shrink-0 bg-white" aria-label="Delivery code" shapeRendering="crispEdges">
+        <path d={d} fill="#000" />
+      </svg>
+      <div className="text-sm">
+        <p className="font-bold">Proof of delivery</p>
+        <p className="text-ink/70">Scan with a phone camera when the goods leave the store, and again when they arrive. Each scan is recorded with the time.</p>
+      </div>
     </div>
   );
 }

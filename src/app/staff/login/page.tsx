@@ -37,7 +37,7 @@ export default function Login() {
             )}
           </ActionForm>
           {!test && (
-            <p className="soft mt-6 text-center text-sm">Forgotten your password? Ask the director to set a new one.</p>
+            <p className="soft mt-6 text-center text-sm">Forgotten your password? <a href="/staff/forgot" className="font-semibold text-accent underline">Get a link by email</a>, or ask the director to set a new one.</p>
           )}
         </div>
         <div className="mt-6 text-center">

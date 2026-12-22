@@ -8,9 +8,10 @@ import { db } from "../../lib/db.ts";
 import { finance } from "../../lib/finance.ts";
 import { checkCode, enrol } from "../../lib/codes.ts";
 import { countFailure, isThrottled, record } from "../../lib/guard.ts";
-import { checkPassword, hashPassword, passwordProblem } from "../../lib/passwords.ts";
+import { checkPassword, hashPassword, passwordProblem, reused, storePassword } from "../../lib/passwords.ts";
 import { changeStock } from "../../lib/stock.ts";
 import { isOffline } from "../../lib/offline.ts";
+import { outsideAllowedPlaces } from "../../lib/controls.ts";
 import { ROLES, has, today, type Role } from "../../lib/rules.ts";
 import {
   endSession,
@@ -19,6 +20,7 @@ import {
   requireVerified,
   startSession,
   startTestSession,
+  visitorAgent,
   visitorIp,
 } from "../../lib/session.ts";
 import { isTestMode, testEmail } from "../../lib/test-mode.ts";
@@ -62,8 +64,13 @@ export async function login(_: Result, form: FormData): Promise<Result> {
   const check = await checkPassword(database, input.email ?? "", input.password ?? "", { more: true });
   if (!check.ok) {
     await countFailure(database, ip);
-    await record(database, check.id ? check.error : "Login tried with an unknown email.", ip, check.id);
+    await record(database, check.id ? check.error : "Login tried with an unknown email.", ip, check.id, "security", await visitorAgent());
     return { error: check.error };
+  }
+  const blocked = await outsideAllowedPlaces(database, check.id, ip);
+  if (blocked) {
+    await record(database, `Login refused: ${ip} is not one of the director's allowed connections.`, ip, check.id);
+    return { error: blocked };
   }
   // Phone keys never leave the live database. Offline, having this computer is the second step.
   if (isOffline()) {
@@ -90,7 +97,7 @@ export async function verifyCode(_: Result, form: FormData): Promise<Result> {
     return problem;
   }
   await startSession(user.id, true);
-  await record(database, "Logged in.", ip, user.id);
+  await record(database, "Logged in.", ip, user.id, "security", await visitorAgent());
   redirect("/staff");
 }
 
@@ -313,7 +320,10 @@ export async function changePassword(_: Result, form: FormData): Promise<Result>
     if (!check.ok) {
       throw new Refused(check.error.startsWith("Wrong") ? "Your current password is wrong." : check.error);
     }
-    await database.query("update ops.users set password_hash = $2, must_change = false where id = $1", [user.id, hash]);
+    if (await reused(database, user.id, input.new_password ?? "")) {
+      throw new Refused("Choose a password you have not used before. The last five cannot be used again.");
+    }
+    await storePassword(database, user.id, hash);
     await database.query("delete from ops.sessions where user_id = $1", [user.id]);
     await startSession(user.id, true);
     await record(database, "Changed their password.", await visitorIp(), user.id);

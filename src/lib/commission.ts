@@ -40,16 +40,20 @@ export async function accrue(q: Query, user: User, sale: { order: Row; invoice: 
 /** Takes back the commission on a sale that is undone. If it was already paid, it comes off the next payout. */
 export async function takeBack(q: Query, user: User, order: Row, reason: string) {
   const open = await q(
-    `select * from ops.commission_entries c where order_id = $1 and reversal_of is null
+    `select c.*, coalesce((select sum(p.amount_kobo) from ops.commission_entries p where p.partial_of = c.id), 0) as taken,
+            coalesce((select sum(p.base_kobo) from ops.commission_entries p where p.partial_of = c.id), 0) as taken_base
+     from ops.commission_entries c where order_id = $1 and reversal_of is null and partial_of is null
        and not exists (select 1 from ops.commission_entries r where r.reversal_of = c.id)`,
     [order.id],
   );
   const on = await entryDate(q);
+  // Whatever was already taken back for returned goods is not taken back twice.
   for (const c of open) {
     await q(
       `insert into ops.commission_entries (order_id, invoice_id, user_id, sold_on, year, base_kobo, rate, amount_kobo, reversal_of, reason)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      [c.order_id, c.invoice_id, c.user_id, on, Number(on.slice(0, 4)), -Number(c.base_kobo), c.rate, -Number(c.amount_kobo), c.id, reason.slice(0, 2000)],
+      [c.order_id, c.invoice_id, c.user_id, on, Number(on.slice(0, 4)), -(Number(c.base_kobo) + Number(c.taken_base)), c.rate,
+        -(Number(c.amount_kobo) + Number(c.taken)), c.id, reason.slice(0, 2000)],
     );
   }
   const entries = await q(
@@ -74,10 +78,10 @@ export async function commissionOwed(q: Query, year = Number(today().slice(0, 4)
   const rows = await q(
     `select u.id, u.name, u.role, u.historical, e.*, p.* from ops.users u
      left join lateral (select
-       count(*) filter (where year = $1 and reversal_of is null) as sales,
+       count(*) filter (where year = $1 and reversal_of is null and partial_of is null) as sales,
        coalesce(sum(base_kobo) filter (where year = $1), 0) as base,
-       coalesce(sum(amount_kobo) filter (where year = $1 and reversal_of is null), 0) as accrued,
-       coalesce(sum(amount_kobo) filter (where year = $1 and reversal_of is not null), 0) as reversed,
+       coalesce(sum(amount_kobo) filter (where year = $1 and reversal_of is null and partial_of is null), 0) as accrued,
+       coalesce(sum(amount_kobo) filter (where year = $1 and (reversal_of is not null or partial_of is not null)), 0) as reversed,
        coalesce(sum(amount_kobo) filter (where year < $1), 0) as earlier, coalesce(sum(amount_kobo), 0) as everything
        from ops.commission_entries c where c.user_id = u.id) e on true
      left join lateral (select
@@ -119,8 +123,9 @@ export async function commissionEntries(q: Query, person: string | null, year?: 
   for (const r of rows) {
     r.amount = Number(r.amount_kobo);
     r.base = Number(r.base_kobo);
-    r.state = r.reversal_of ? "Taken back" : r.undone ? "Sale undone" : "Owed";
-    if (r.reversal_of || r.undone) continue;
+    r.state = r.reversal_of || r.partial_of ? "Taken back" : r.undone ? "Sale undone" : "Owed";
+    if (r.partial_of) running.set(r.user_id, (running.get(r.user_id) ?? 0) + r.amount);
+    if (r.reversal_of || r.partial_of || r.undone) continue;
     const total = (running.get(r.user_id) ?? 0) + r.amount;
     running.set(r.user_id, total);
     let sum = 0;

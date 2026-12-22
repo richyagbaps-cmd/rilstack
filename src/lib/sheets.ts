@@ -1,3 +1,4 @@
+import { scanLink } from "./qr.ts";
 import type { Row } from "./db.ts";
 import type { PricedItem } from "./rules.ts";
 
@@ -14,6 +15,8 @@ export type Sheet = {
   /** Who signed, and when. */
   seal?: string;
   hash: string;
+  /** On a signed waybill: the link its QR code opens. */
+  scan?: string;
   notes?: string;
   items: { product: string; quantity: string; unit: string; unit_price?: number; line_total?: number }[];
   invoice?: {
@@ -23,6 +26,7 @@ export type Sheet = {
     total: number;
     tax: number;
     vat_percent?: number;
+    discount?: { label: string; amount: number; subtotal: number };
     words: string;
   };
   waybill?: {
@@ -53,16 +57,17 @@ export function sheetOf(doc: Row, invoiceNumber?: string): Sheet {
     seal: doc.signed_at
       ? doc.auth_method === "migration"
         ? `Brought in from old records, ${longDate(doc.signed_at)}`
-        : `Approved by ${doc.signer_name}${doc.signer_role === "stand-in" ? " for the director" : ", Director"}, ${longDate(doc.signed_at)}`
+        : `Approved by ${doc.signer_name}${doc.signer_role === "stand-in" ? " on behalf of the director" : ", Director"}, ${longDate(doc.signed_at)}`
       : undefined,
     hash: doc.hash as string,
+    ...(final && doc.kind === "waybill" && { scan: scanLink(String(doc.id), String(doc.hash)) }),
     notes: c.notes || undefined,
     items: c.items as PricedItem[],
   };
   if (doc.kind === "invoice") {
     return {
       ...base, kind: "invoice",
-      invoice: { bill_to: c.bill_to, bill_address: c.bill_address || undefined, item_list: c.item_list, total: c.total, tax: c.tax ?? 0, vat_percent: c.vat_percent, words: nairaInWords(c.total) },
+      invoice: { bill_to: c.bill_to, bill_address: c.bill_address || undefined, item_list: c.item_list, total: c.total, tax: c.tax ?? 0, vat_percent: c.vat_percent, ...(c.discount && { discount: { ...c.discount, subtotal: c.subtotal } }), words: nairaInWords(c.total) },
     };
   }
   return {

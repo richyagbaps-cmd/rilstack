@@ -86,6 +86,7 @@ export async function checkPassword(
   if (user && !attempt) return { ok: false, error: LOCKED, id: user.id };
   const good = await matches(password.slice(0, MAX_PASSWORD), user?.password_hash ?? DECOY);
   if (!user || !good || !user.active) {
+    if (user && attempt?.locks) await lockAlert(database, user.id);
     return { ok: false, error: "Wrong email or password.", id: user?.id };
   }
   if (more) {
@@ -98,4 +99,38 @@ export async function checkPassword(
     await clearAttempts(database, user.id);
   }
   return { ok: true, id: user.id };
+}
+
+/** True when the new password is the current one or one of the last five. */
+export async function reused(database: Database, userId: string, password: string) {
+  const rows = await database.query(
+    `select password_hash as hash from ops.users where id = $1
+     union all (select hash from ops.password_history where user_id = $1 order by changed_at desc limit 5)`,
+    [userId],
+  );
+  for (const row of rows) if (await matches(password.slice(0, MAX_PASSWORD), row.hash)) return true;
+  return false;
+}
+
+/** Keeps the old password so it cannot be chosen again, and starts the 90 days afresh. */
+export async function storePassword(database: Database, userId: string, hash: string, mustChange = false) {
+  await database.query(
+    "insert into ops.password_history (user_id, hash) select id, password_hash from ops.users where id = $1",
+    [userId],
+  );
+  await database.query(
+    `update ops.users set password_hash = $2, must_change = $3, password_changed_at = now(),
+       failed_attempts = 0, locked_until = null where id = $1`,
+    [userId, hash, mustChange],
+  );
+}
+
+async function lockAlert(database: Database, userId: string) {
+  await database.query(
+    `insert into ops.notifications (user_id, kind, body, link)
+     select d.id, 'security', 'The account of ' || u.name || ' (' || u.role || ') was locked after 5 wrong passwords.', '/staff/audit'
+     from ops.users u, ops.users d
+     where u.id = $1 and u.role in ('director','accountant') and d.role = 'director' and d.active`,
+    [userId],
+  );
 }

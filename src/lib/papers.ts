@@ -47,7 +47,7 @@ export function documentBlocks(doc: Row): Block[] {
 }
 /** A document from before this app never carries the director's name as if the director had signed it. */
 const signature = (doc: Row) =>
-  doc.auth_method === "migration" ? "Auto-signed (migration): brought in from old records" : `Signed by ${doc.signer_name}${doc.signer_role === "stand-in" ? " for the director" : ""}, with a password`;
+  doc.auth_method === "migration" ? "Auto-signed (migration): brought in from old records" : `Signed by ${doc.signer_name}${doc.signer_role === "stand-in" ? " on behalf of the director" : ""}, with a password`;
 
 /** The number of the order's current invoice, for its waybill. */
 export const invoiceFor = (docs: Row[]) =>
@@ -104,6 +104,25 @@ export const PAPERS: Record<string, Make> = {
         table({ columns: ["Invoice", "Bill to", "Signed", "Total"], rows: docs.map((d) => [d.number, JSON.parse(d.content).bill_to, when(d.signed_at), JSON.parse(d.content).total]), totals: ["Total", "", "", docs.reduce((t, d) => t + JSON.parse(d.content).total, 0)] }),
         ...docs.map((d): Block => ({ kind: "sheet", sheet: sheetOf(d) })),
       ],
+    };
+  },
+
+  /** Every waybill signed on a day, each on its own page, for the day's dispatches. */
+  waybills: async ({ query }, user, { from, to }) => {
+    if (!has(user, "director", "warehouse") || !isDate(from) || !isDate(to)) return null;
+    const docs = await query(
+      `select d.*, s.signer_name, s.signer_role, s.signed_at, s.auth_method,
+              exists (select 1 from ops.documents n where n.order_id = d.order_id and n.kind = d.kind and n.version > d.version) as replaced
+       from ops.documents d join ops.signatures s on s.document_id = d.id join ops.orders o on o.id = d.order_id
+       where d.kind = 'waybill' and o.status <> 'cancelled' and (s.signed_at at time zone 'Africa/Lagos')::date between $1::date and $2::date
+         and not exists (select 1 from ops.documents n where n.order_id = d.order_id and n.kind = 'waybill' and n.version > d.version)
+       order by s.signed_at, d.number limit 200`,
+      [from, to],
+    );
+    return {
+      file: `waybills-${from}-${to}`, title: from === to ? `Waybills signed ${from}` : `Waybills signed ${from} to ${to}`, about: [docs.length === 1 ? "1 waybill" : `${docs.length} waybills`],
+      bare: true,
+      blocks: docs.map((d): Block => ({ kind: "sheet", sheet: sheetOf(d) })),
     };
   },
 
@@ -303,10 +322,10 @@ export function auditRows(q: Database["query"], { kind = "", before, person, lim
        select 'e' || e.id as id, 'order' as kind, e.actor_name as name, e.actor_role as role,
               replace(e.action, '_', ' ') || coalesce(', version ' || e.doc_version, '') || case when e.note <> '' then ': ' || e.note else '' end as event,
               e.ip, e.created_at, o.id as order_id, o.number, o.attributed_to::text as seller,
-              e.actor_name = 'system:migration' and e.action like '%signed' as migration
+              e.actor_name = 'system:migration' and e.action like '%signed' as migration, '' as agent
        from ops.events e join ops.orders o on o.id = e.order_id
        union all
-       select 's' || l.id, l.kind, u.name, u.role, l.event, l.ip, l.created_at, null, null, null, false
+       select 's' || l.id, l.kind, u.name, u.role, l.event, l.ip, l.created_at, null, null, null, false, l.agent
        from ops.security_log l left join ops.users u on u.id = l.user_id) x
      where ($1 = '' or kind = $1 or ($1 = 'migration' and migration)) and ($2::timestamptz is null or created_at < $2::timestamptz) and ($3 = '' or seller = $3)
      order by created_at desc, id desc limit $4`,

@@ -74,6 +74,12 @@ export function DocumentView({ doc }: { doc: Row }) {
           </tbody>
           {priced && (
             <tfoot>
+              {content.discount && (
+                <tr>
+                  <td className="py-2" colSpan={3}>{content.discount.label} (goods {naira(content.subtotal)})</td>
+                  <td className="py-2 text-right tabular-nums">-{naira(content.discount.amount)}</td>
+                </tr>
+              )}
               <tr className="font-semibold">
                 <td className="py-2" colSpan={3}>
                   Total
