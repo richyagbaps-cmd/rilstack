@@ -65,7 +65,7 @@ export default async function Orders({
               defaultValue={filter.q}
             />
           </label>
-          <button className="btn bg-ink text-white">Search</button>
+          <button className="btn bg-brand text-white">Search</button>
         </div>
         <details
           open={Boolean(

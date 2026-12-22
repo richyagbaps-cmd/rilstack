@@ -40,7 +40,7 @@ export default async function PrintPage({
       {sheet ? (
         <SheetView sheet={sheet} />
       ) : (
-        <>
+        <div className="paper space-y-6 bg-surface p-6 ring-1 ring-line print:p-0 print:ring-0 sm:p-10">
           <header className="flex items-center gap-5 border-b border-ink/40 pb-5">
             <Image
               src="/images/rick-investments-logo.png"
@@ -58,13 +58,13 @@ export default async function PrintPage({
             </div>
           </header>
           {!final && (
-            <p className="border-2 border-red-800 p-3 font-bold text-red-800">
+            <p className="border-2 border-danger p-3 font-bold text-danger">
               {doc.replaced ? "REPLACED BY A NEWER VERSION." : "NOT SIGNED."}{" "}
               NOT VALID.
             </p>
           )}
           <DocumentView doc={doc} />
-        </>
+        </div>
       )}
     </div>
   );

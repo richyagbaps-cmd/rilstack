@@ -17,7 +17,7 @@ export default async function Verify() {
   const user = await requirePending();
   const setup = user.enrolled ? null : (user.setup ?? (await saveSetup(newSetup())));
   return (
-    <main className="min-h-screen bg-[#f7f6f9] px-4 py-10 sm:py-16">
+    <main className="min-h-screen bg-canvas px-4 py-10 sm:py-16">
       <div className="mx-auto card max-w-lg !p-7 sm:!p-10">
       {setup ? (
         <>

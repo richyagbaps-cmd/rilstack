@@ -14,7 +14,7 @@ export async function Shop() {
     : site.services.map((s) => s.title);
   return (
     <>
-      <section id="order" className="border-b border-line bg-[#f7f6f9] scroll-mt-16">
+      <section id="order" className="border-b border-line bg-canvas scroll-mt-16">
         <div className="wrap py-16 md:py-24">
           <h2 className="headline">{priced.length ? "Prices and orders" : "Make your list"}</h2>
           <p className="soft mb-10 mt-3 max-w-2xl text-lg">

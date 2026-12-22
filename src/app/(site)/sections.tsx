@@ -13,7 +13,7 @@ export function Icon({ d, className = "h-6 w-6" }: { d: string; className?: stri
 /** The heading band at the top of every inner page. */
 export function PageHead({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="border-b border-line bg-[#f7f6f9]">
+    <div className="border-b border-line bg-canvas">
       <div className="wrap py-12 md:py-16">
         <h1 className="headline">{title}</h1>
         {children && <div className="soft mt-3 max-w-2xl text-lg">{children}</div>}

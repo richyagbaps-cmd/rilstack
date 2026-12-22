@@ -280,7 +280,7 @@ export default async function StockPage({
                   </div>
                   <p className="tabular-nums">
                     <span
-                      className={`font-semibold ${n < 0 ? "text-danger" : "text-[#1d6b40]"}`}
+                      className={`font-semibold ${n < 0 ? "text-danger" : "text-leaf"}`}
                     >
                       {n > 0 ? "+" : ""}
                       {qty(n)}

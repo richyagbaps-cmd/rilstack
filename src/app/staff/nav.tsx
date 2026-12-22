@@ -23,7 +23,7 @@ export function StaffNav({ links, waiting }: { links: [string, string][]; waitin
       {more && (
         <div className="fixed inset-0 z-30 bg-ink/40 lg:hidden" onClick={() => setMore(false)}>
           <div
-            className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] grid grid-cols-2 gap-1 rounded-xl bg-ink p-2 shadow-xl"
+            className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] grid grid-cols-2 gap-1 rounded-xl bg-deep p-2 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {links.slice(ON_BAR).map(([href, label]) => (
@@ -42,7 +42,7 @@ export function StaffNav({ links, waiting }: { links: [string, string][]; waitin
       )}
       <nav
         aria-label="Staff"
-        className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-white/10 bg-ink px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:static lg:flex-col lg:gap-0.5 lg:border-0 lg:p-0"
+        className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-white/10 bg-deep px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:static lg:flex-col lg:gap-0.5 lg:border-0 lg:p-0"
       >
         {links.map(([href, label], i) => (
           <Link

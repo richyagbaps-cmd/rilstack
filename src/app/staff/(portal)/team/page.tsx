@@ -44,7 +44,7 @@ export default async function Team() {
               <div className="min-w-0 flex-1">
               <p>
                 <span className="font-semibold">{s.name}</span>, {[s.role, ...s.extra_roles].map((r) => ROLES[r as Role].toLowerCase()).join(", ")}
-                {s.historical ? <span> (from old records, cannot log in)</span> : !s.active && <span className="text-red-800"> (access removed)</span>}
+                {s.historical ? <span> (from old records, cannot log in)</span> : !s.active && <span className="text-danger"> (access removed)</span>}
               </p>
               {!s.historical && <p className="text-sm text-ink/75">{s.email}, {s.enrolled ? "phone codes on" : "phone codes not set up yet"}
                 {s.signs_until && `, signs for the director until ${s.signs_until}`}</p>}

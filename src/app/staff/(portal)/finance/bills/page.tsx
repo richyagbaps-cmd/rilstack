@@ -67,7 +67,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<{ 
                 <span className="font-semibold">{b.supplier}</span>
                 <span className="tabular-nums">{naira(Number(b.amount_kobo))}</span>
               </p>
-              <p className={late ? "font-medium text-red-800" : "text-ink/75"}>
+              <p className={late ? "font-medium text-danger" : "text-ink/75"}>
                 {b.number}, {b.category_name.toLowerCase()}, {b.billed}
                 {b.description && `, ${b.description}`}.{" "}
                 {b.voided_at ? "Voided." : b.paid ? `Paid ${b.paid}${b.method && ` by ${b.method}`}${b.reference && ` ${b.reference}`}.` : `Not paid${b.due ? `, due ${b.due}` : ""}.`}

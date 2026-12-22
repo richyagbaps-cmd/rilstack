@@ -16,7 +16,7 @@ export function Nav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/10 bg-ink px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 text-white md:static md:flex md:gap-7 md:border-0 md:bg-transparent md:p-0 md:text-ink"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/10 bg-deep px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 text-white md:static md:flex md:gap-7 md:border-0 md:bg-transparent md:p-0 md:text-ink"
     >
       {LINKS.map(([href, label, icon]) => (
         <Link

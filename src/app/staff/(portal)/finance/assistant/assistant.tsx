@@ -104,7 +104,7 @@ export function Sorter({ lines: given, accounts, ready }: { lines: Suggestion[];
       )}
       <ul className="mt-4 space-y-3">
         {lines.map((l) => (
-          <li key={l.id} className={`rounded-xl p-4 sm:p-5 ${l.tick && l.value ? "bg-mint" : "bg-white"}`}>
+          <li key={l.id} className={`rounded-xl p-4 sm:p-5 ${l.tick && l.value ? "bg-mint" : "bg-surface"}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
               <p className="min-w-0 flex-1 basis-60 break-words font-bold">{l.description || "No description"}</p>
               <p className="font-bold tabular-nums">{naira(Math.abs(l.amount))} {l.amount < 0 ? "out" : "in"}</p>
@@ -160,7 +160,7 @@ export function Sorter({ lines: given, accounts, ready }: { lines: Suggestion[];
         <button
           disabled={busy || !ticked.length}
           onClick={save}
-          className="btn w-full bg-ink text-lg text-white ring-4 ring-pale disabled:bg-[#6d5c78]"
+          className="btn w-full bg-brand text-lg text-white ring-4 ring-pale disabled:opacity-50"
         >
           {busy ? "Recording…" : ticked.length ? `Record ${ticked.length === 1 ? "1 line" : `${ticked.length} lines`}` : "Tick the lines that are right"}
         </button>
@@ -205,7 +205,7 @@ export function Chat({ ready }: { ready: boolean }) {
       <div className="mt-4 space-y-3" aria-live="polite">
         {said.map((s, i) =>
           "mine" in s ? (
-            <p key={i} className="ml-auto w-fit max-w-[85%] break-words rounded-xl bg-ink px-5 py-3 text-white">{s.mine}</p>
+            <p key={i} className="ml-auto w-fit max-w-[85%] break-words rounded-xl bg-brand px-5 py-3 text-white">{s.mine}</p>
           ) : "error" in s ? (
             <p key={i} className="w-fit max-w-[85%] rounded-xl bg-peach px-5 py-3">{s.error}</p>
           ) : (
@@ -215,7 +215,7 @@ export function Chat({ ready }: { ready: boolean }) {
                 <Link href={s.link} className="mt-1 inline-block font-bold underline">See where that comes from</Link>
               )}
               {s.kind === "entry" && (
-                <div className="mt-3 rounded-lg bg-white p-4">
+                <div className="mt-3 rounded-lg bg-surface p-4">
                   <p className="text-xl font-bold tabular-nums">{naira(s.amount)}</p>
                   <p>{s.memo}, {day(s.date)}</p>
                   <p className="mb-3">From {s.credit.label} to {s.debit.label}</p>
@@ -251,7 +251,7 @@ export function Chat({ ready }: { ready: boolean }) {
           <span className="sr-only">Message</span>
           <input className={`${field} !mt-0`} value={words} maxLength={500} onChange={(e) => setWords(e.target.value)} placeholder="The transfers to Musa are for diesel" />
         </label>
-        <button disabled={busy || !ready} className="btn bg-ink text-white disabled:opacity-60">Send</button>
+        <button disabled={busy || !ready} className="btn bg-brand text-white disabled:opacity-60">Send</button>
       </form>
     </section>
   );

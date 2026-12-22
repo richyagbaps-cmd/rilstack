@@ -12,7 +12,7 @@ const Small = ({ children, accent }: { children: React.ReactNode; accent?: boole
 
 function Status({ sheet }: { sheet: Sheet }) {
   if (sheet.warning) return <p className="border-2 border-danger p-3 text-center font-bold uppercase text-danger">{sheet.warning}</p>;
-  if (sheet.seal) return <p className="border border-leaf px-4 py-2 text-sm font-semibold text-[#1d6b40]">{sheet.seal}</p>;
+  if (sheet.seal) return <p className="border border-leaf px-4 py-2 text-sm font-semibold text-leaf">{sheet.seal}</p>;
   return null;
 }
 const Check = ({ sheet }: { sheet: Sheet }) => (
@@ -23,7 +23,7 @@ const Check = ({ sheet }: { sheet: Sheet }) => (
 
 export function SheetView({ sheet }: { sheet: Sheet }) {
   return (
-    <div className="bg-white p-6 text-ink shadow-sm ring-1 ring-line print:p-0 print:shadow-none print:ring-0 sm:p-10">
+    <div className="paper bg-surface p-6 text-ink shadow-sm ring-1 ring-line print:p-0 print:shadow-none print:ring-0 sm:p-10">
       {sheet.kind === "invoice" ? <Invoice sheet={sheet} /> : <Waybill sheet={sheet} />}
     </div>
   );

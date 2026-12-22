@@ -526,7 +526,7 @@ function Review({ doc, name, form, before, short = [] }: { doc: Row; name: strin
   const on = { document_id: doc.id as string, hash: doc.hash as string };
   const sell = doc.kind === "item_list";
   const override = short.length > 0 && (
-    <div className="rounded-lg border border-danger/40 bg-[#fdecea] p-4 text-sm">
+    <div className="rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm">
       <p className="font-semibold text-danger">Not enough stock {sell ? "to sell this" : "in the store to supply this"}</p>
       <ul className="mt-1 list-disc pl-5">
         {short.map((s) => <li key={s}>{s}</li>)}

@@ -6,8 +6,8 @@ import { Nav } from "./nav.tsx";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="desk site flex min-h-screen flex-col bg-white">
-      <header className="sticky top-0 z-30 border-b border-line bg-white">
+    <div className="desk site flex min-h-screen flex-col bg-surface">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="wrap flex h-16 items-center justify-between gap-6">
           <Link href="/" className="flex items-center gap-3">
             <Image src="/icons/rick-investments-badge.png" alt="" width={36} height={36} priority className="rounded-full" />
@@ -19,7 +19,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
 
       <main className="flex-1">{children}</main>
 
-      <footer className="bg-ink pb-20 text-white md:pb-0">
+      <footer className="bg-deep pb-20 text-white md:pb-0">
         <div className="wrap grid gap-8 py-12 text-sm text-white/80 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="text-base font-bold text-white">{COMPANY.name}</p>

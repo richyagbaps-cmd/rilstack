@@ -10,7 +10,7 @@ import { Trouble } from "../../upload.tsx";
 
 const plain = (kobo: number | null) => (kobo === null ? "" : (kobo / 100).toFixed(2));
 const cell = "w-full rounded-md border px-2.5 py-1.5";
-const YELLOW = "border-[#b07800] bg-note";
+const YELLOW = "border-maize bg-note";
 const AT_A_TIME = 100;
 
 /** Money typed by a person: whatever cannot be read stays on screen and is not saved. */
@@ -19,7 +19,7 @@ function Money({ value, name, warn, change }: { value: number | null; name: stri
   const bad = typed !== null && typed.trim() !== "" && readMoney(typed) === null;
   return (
     <input
-      aria-label={name} aria-invalid={bad} inputMode="decimal" className={`${cell} text-right tabular-nums ${bad ? "border-red-800 bg-peach" : warn ? YELLOW : "border-ink/20 bg-white"}`}
+      aria-label={name} aria-invalid={bad} inputMode="decimal" className={`${cell} text-right tabular-nums ${bad ? "border-danger bg-peach" : warn ? YELLOW : "border-ink/20 bg-surface"}`}
       value={typed ?? plain(value)}
       onChange={(e) => {
         setTyped(e.target.value);
@@ -96,7 +96,7 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
       <section className="card grid items-end gap-4 sm:grid-cols-3">
         <label className="text-sm font-medium">
           Account
-          <select className={`${cell} mt-1 border-ink/40 bg-white !py-2.5`} value={draft.account ?? ""} onChange={(e) => change({ account: e.target.value })}>
+          <select className={`${cell} mt-1 border-ink/40 bg-surface !py-2.5`} value={draft.account ?? ""} onChange={(e) => change({ account: e.target.value })}>
             <option value="" disabled>Choose</option>
             {banks.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
           </select>
@@ -138,10 +138,10 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
                 <tr key={i} className={`border-b border-ink/10 align-top ${l.off ? "opacity-60" : ""}`}>
                   <td className="p-2 pt-3.5"><input type="checkbox" aria-label={`Use line ${i + 1}`} checked={!l.off} onChange={(e) => set(i, { off: !e.target.checked })} /></td>
                   <td className="p-1.5">
-                    <input type="date" aria-label={`Date of line ${i + 1}`} max={now} value={l.on} onChange={(e) => set(i, { on: e.target.value })} className={`${cell} !w-36 ${unclear("date") || l.on > now || !l.on ? YELLOW : "border-ink/20 bg-white"}`} />
+                    <input type="date" aria-label={`Date of line ${i + 1}`} max={now} value={l.on} onChange={(e) => set(i, { on: e.target.value })} className={`${cell} !w-36 ${unclear("date") || l.on > now || !l.on ? YELLOW : "border-ink/20 bg-surface"}`} />
                   </td>
                   <td className="p-1.5">
-                    <input aria-label={`Description of line ${i + 1}`} maxLength={300} value={l.description} onChange={(e) => set(i, { description: e.target.value })} className={`${cell} ${unclear("description") ? YELLOW : "border-ink/20 bg-white"}`} />
+                    <input aria-label={`Description of line ${i + 1}`} maxLength={300} value={l.description} onChange={(e) => set(i, { description: e.target.value })} className={`${cell} ${unclear("description") ? YELLOW : "border-ink/20 bg-surface"}`} />
                     {reasons[i].length > 0 && <p className="mt-1 font-medium">{reasons[i].join(". ")}.</p>}
                     {(reasons[i].length > 0 || method === "picture") && l.raw && <p className="mt-0.5 text-xs text-ink/75">It said: {l.raw}</p>}
                     {method === "picture" && !!l.unsure?.length && !l.off && (
@@ -178,7 +178,7 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
         <Trouble error={error} />
         {saved && <p role="status" className="rounded-lg bg-mint px-4 py-3 text-sm font-medium">{saved}</p>}
         <div className="flex flex-wrap gap-3">
-          <button disabled={busy || !!stop || (!agrees && !sure)} onClick={() => decide("confirm_statement")} className="btn bg-ink text-white disabled:bg-[#6d5c78]">
+          <button disabled={busy || !!stop || (!agrees && !sure)} onClick={() => decide("confirm_statement")} className="btn bg-brand text-white disabled:opacity-50">
             {busy ? "Working…" : `Confirm ${used.length === 1 ? "1 line" : `${used.length} lines`}`}
           </button>
           <button disabled={busy} onClick={save} className="btn bg-sky disabled:opacity-60">Save and finish later</button>

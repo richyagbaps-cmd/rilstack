@@ -161,7 +161,7 @@ export function HistoryReview({ id, sheets, choices: given, fields, problems, as
                 return (
                   <label key={n.key} className="min-w-0 text-sm">
                     <span className="font-medium">{n.name || "Rows with no account written"}</span>
-                    <select className={`${field} ${now ? "" : "!border-[#b07800] !bg-note"}`} value={now} onChange={(e) => choose(group, n.key, e.target.value)}>
+                    <select className={`${field} ${now ? "" : "!border-maize !bg-note"}`} value={now} onChange={(e) => choose(group, n.key, e.target.value)}>
                       <option value="">Choose</option>
                       {group === "sellers" && <option value="new">Add {n.name} as a past seller</option>}
                       {group === "sellers" && <option value="director">Nobody knows. Give it to the director</option>}
@@ -202,8 +202,8 @@ export function HistoryReview({ id, sheets, choices: given, fields, problems, as
               </label>
             )}
             <div className="flex flex-wrap gap-2 pb-1">
-              <button type="button" className="chip !bg-pale aria-[current]:!bg-ink" aria-current={!only || undefined} onClick={() => { setOnly(false); setPage(0); }}>All rows</button>
-              <button type="button" className="chip !bg-pale aria-[current]:!bg-ink" aria-current={only || undefined} onClick={() => { setOnly(true); setPage(0); }}>To put right</button>
+              <button type="button" className="chip !bg-pale aria-[current]:!bg-brand" aria-current={!only || undefined} onClick={() => { setOnly(false); setPage(0); }}>All rows</button>
+              <button type="button" className="chip !bg-pale aria-[current]:!bg-brand" aria-current={only || undefined} onClick={() => { setOnly(true); setPage(0); }}>To put right</button>
             </div>
           </div>
           {kind !== "skip" && !kinds[at] && (
@@ -236,7 +236,7 @@ export function HistoryReview({ id, sheets, choices: given, fields, problems, as
                       return (
                         <th key={c} className="min-w-36 p-1 font-normal">
                           <span className="block truncate px-1 text-xs">{sheet.headers[c] || "New column"}</span>
-                          <select aria-label={`What ${sheet.headers[c] || "the new column"} holds`} className={`w-full rounded-md border px-2 py-1 ${f ? "border-ink/40 bg-mint" : "border-ink/20 bg-white"}`} value={f} onChange={(e) => setColumn(c, e.target.value)}>
+                          <select aria-label={`What ${sheet.headers[c] || "the new column"} holds`} className={`w-full rounded-md border px-2 py-1 ${f ? "border-ink/40 bg-mint" : "border-ink/20 bg-surface"}`} value={f} onChange={(e) => setColumn(c, e.target.value)}>
                             <option value="">Not used</option>
                             {(fields[kind] ?? []).map(([v, name]) => <option key={v} value={v}>{name}</option>)}
                           </select>
@@ -261,7 +261,7 @@ export function HistoryReview({ id, sheets, choices: given, fields, problems, as
                             <td key={c} className="p-1">
                               <input
                                 aria-label={`${sheet.headers[c] || "New column"}, row ${r + 1}`} aria-invalid={trouble.length > 0} value={value(r, c)} onChange={(e) => put(r, c, e.target.value)}
-                                className={`w-full min-w-32 rounded-md border px-2.5 py-1.5 ${trouble.length ? "border-[#b07800] bg-note" : "border-ink/20 bg-white"}`}
+                                className={`w-full min-w-32 rounded-md border px-2.5 py-1.5 ${trouble.length ? "border-maize bg-note" : "border-ink/20 bg-surface"}`}
                               />
                               {trouble.map((p) => <p key={p.text} className="mt-1 max-w-56 text-xs font-medium">{p.text}</p>)}
                             </td>
@@ -288,7 +288,7 @@ export function HistoryReview({ id, sheets, choices: given, fields, problems, as
       <section className="card space-y-4">
         <Trouble error={error} />
         {dirty || !ready ? (
-          <button disabled={busy || !dirty} onClick={save} className="btn bg-ink text-white disabled:bg-[#6d5c78]">{busy ? "Checking…" : dirty ? "Save and check again" : "Put right what is listed at the top"}</button>
+          <button disabled={busy || !dirty} onClick={save} className="btn bg-brand text-white disabled:opacity-50">{busy ? "Checking…" : dirty ? "Save and check again" : "Put right what is listed at the top"}</button>
         ) : (
           <ActionForm action={decideHistory} hidden={{ import_id: id, action: "confirm" }} submit="Confirm and put it in the books" wide>
             <p className="text-sm text-ink/75">

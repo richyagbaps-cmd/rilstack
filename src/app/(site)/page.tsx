@@ -17,8 +17,8 @@ export default async function Home() {
   const site = await getSite();
   return (
     <>
-      <section className="bg-ink text-white">
-        <div className="wrap grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[1.25fr_1fr]">
+      <section className="hero relative overflow-hidden bg-deep text-white">
+        <div className="wrap relative grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[1.25fr_1fr]">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#ffc21a]">Consumables trading, Lagos</p>
             <h1 className="mt-4 text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]">
@@ -26,15 +26,15 @@ export default async function Home() {
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">{site.intro}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#order" className="btn bg-white text-ink">See prices and order</a>
+              <a href="#order" className="btn bg-brand text-white">See prices and order</a>
               <a href={telephone(site.hotlines[0])} className="btn border border-white/40 text-white hover:bg-white/10">
                 Call {site.hotlines[0]}
               </a>
             </div>
           </div>
-          <ul className="grid gap-px overflow-hidden rounded-xl border border-white/15 bg-white/15 sm:grid-cols-2">
+          <ul className="grid gap-px overflow-hidden rounded-xl border border-white/15 bg-white/10 sm:grid-cols-2">
             {FACTS.map(([icon, title, text]) => (
-              <li key={title} className="bg-ink p-5">
+              <li key={title} className="bg-deep/90 p-5 backdrop-blur">
                 <Icon d={icon} className="h-6 w-6 text-[#ffc21a]" />
                 <p className="mt-3 font-semibold">{title}</p>
                 <p className="mt-1 text-sm text-white/70">{text}</p>
@@ -52,7 +52,7 @@ export default async function Home() {
         <Services site={site} />
       </section>
 
-      <section className="border-y border-line bg-[#f7f6f9]">
+      <section className="border-y border-line bg-canvas">
         <div className="wrap py-16 md:py-24">
           <h2 className="headline mb-10">How to order</h2>
           <Steps />

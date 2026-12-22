@@ -15,7 +15,7 @@ export function Entries({ entries, user }: { entries: Row[]; user: User }) {
         <li key={e.id} className="py-4">
           <p>
             <span className="font-semibold">{e.memo}</span>
-            {e.reversed && <span className="text-red-800"> (reversed)</span>}
+            {e.reversed && <span className="text-danger"> (reversed)</span>}
           </p>
           <p className="text-ink/75">
             {e.number}, {e.date}, by {e.posted_by}

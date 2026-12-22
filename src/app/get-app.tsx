@@ -78,7 +78,7 @@ export function GetApp({ tone = "light", open: startOpen = false }: { tone?: "li
       <button
         type="button"
         onClick={install}
-        className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold ${tone === "dark" ? "bg-white text-ink hover:bg-white/90" : "bg-ink text-white hover:bg-ink/90"}`}
+        className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold ${tone === "dark" ? "bg-surface text-ink hover:bg-white/90" : "bg-brand text-white hover:bg-ink/90"}`}
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" />
@@ -86,7 +86,7 @@ export function GetApp({ tone = "light", open: startOpen = false }: { tone?: "li
         Download the staff app
       </button>
       {open && (
-        <div className={`rounded-xl p-5 text-left text-sm ${tone === "dark" ? "bg-white/10 text-white" : "border border-line bg-white text-ink"}`}>
+        <div className={`rounded-xl p-5 text-left text-sm ${tone === "dark" ? "bg-white/10 text-white" : "border border-line bg-surface text-ink"}`}>
           <Steps device={device} here />
           <details className="mt-4">
             <summary className={`cursor-pointer font-medium ${tone === "dark" ? "text-white/80" : "text-accent"}`}>On another kind of device</summary>

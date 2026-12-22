@@ -16,7 +16,7 @@ export function PivotTable({ p, t, heat, most = 500, links = true }: { p: Pivot;
         <thead>
           <tr className="border-b border-ink/40">
             {t.columns.map((c, i) => (
-              <th key={i} scope="col" className={`px-3 py-3 font-medium ${i < t.labels ? "text-left" : "text-right"} ${i ? "" : "sticky left-0 bg-white pl-5"}`}>
+              <th key={i} scope="col" className={`px-3 py-3 font-medium ${i < t.labels ? "text-left" : "text-right"} ${i ? "" : "sticky left-0 bg-surface pl-5"}`}>
                 {c}
               </th>
             ))}
@@ -30,7 +30,7 @@ export function PivotTable({ p, t, heat, most = 500, links = true }: { p: Pivot;
                 return (
                   <td
                     key={i}
-                    className={`px-3 py-2.5 ${i < t.labels ? "" : "whitespace-nowrap text-right"} ${i ? "" : "sticky left-0 min-w-32 bg-white pl-5 font-medium"} ${last && i >= row.length - last ? "font-bold" : ""}`}
+                    className={`px-3 py-2.5 ${i < t.labels ? "" : "whitespace-nowrap text-right"} ${i ? "" : "sticky left-0 min-w-32 bg-surface pl-5 font-medium"} ${last && i >= row.length - last ? "font-bold" : ""}`}
                     style={depth ? { backgroundColor: `rgba(122, 43, 214, ${(0.05 + depth * 0.33).toFixed(3)})` } : undefined}
                   >
                     {cell.filters ? link(cell.value, cell.filters) : money(cell.value)}
@@ -43,7 +43,7 @@ export function PivotTable({ p, t, heat, most = 500, links = true }: { p: Pivot;
         <tfoot>
           <tr className="font-bold">
             {t.totals.map((cell, i) => (
-              <td key={i} className={`px-3 py-3 ${i < t.labels ? "" : "whitespace-nowrap text-right"} ${i ? "" : "sticky left-0 bg-white pl-5"}`}>
+              <td key={i} className={`px-3 py-3 ${i < t.labels ? "" : "whitespace-nowrap text-right"} ${i ? "" : "sticky left-0 bg-surface pl-5"}`}>
                 {cell.filters && links ? link(cell.value, cell.filters) : money(cell.value)}
               </td>
             ))}

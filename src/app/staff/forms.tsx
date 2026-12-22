@@ -6,10 +6,10 @@ import { lineTotal, naira, parseNaira, parseQuantity } from "../../lib/rules.ts"
 import type { Result } from "./actions.ts";
 
 export const field =
-  "mt-1 w-full rounded-lg border border-ink/45 bg-white px-3.5 py-2.5 text-base focus:border-accent";
+  "mt-1 w-full rounded-lg border border-ink/45 bg-surface px-3.5 py-2.5 text-base focus:border-accent";
 
 const BUTTONS = {
-  primary: "bg-ink text-white",
+  primary: "bg-brand text-white",
   plain: "bg-sky text-ink",
   danger: "bg-danger text-white",
 };
@@ -138,7 +138,7 @@ export function ItemsEditor({
                 onChange={(e) => change(line.key, "product", e.target.value)}
               />
               {choices.some((c) => c.name === line.product && c.stock !== "In stock") && (
-                <span className="mt-1 block font-medium text-amber-900">
+                <span className="mt-1 block font-medium text-ink">
                   {choices.find((c) => c.name === line.product)!.stock}
                 </span>
               )}
@@ -255,7 +255,7 @@ export function JournalLines({ accounts }: { accounts: { code: string; name: str
         </button>
         <p className="tabular-nums">
           Debits {naira(sum("debit"))}, credits {naira(sum("credit"))}
-          {gap !== 0 && <span className="ml-2 font-semibold text-red-800">out by {naira(Math.abs(gap))}</span>}
+          {gap !== 0 && <span className="ml-2 font-semibold text-danger">out by {naira(Math.abs(gap))}</span>}
         </p>
       </div>
     </fieldset>

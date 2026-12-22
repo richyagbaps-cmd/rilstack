@@ -9,7 +9,7 @@ import { Text } from "../order-forms.tsx";
 export default function Login() {
   const test = isTestMode();
   return (
-    <main className="flex min-h-screen flex-col bg-[#f7f6f9]">
+    <main className="flex min-h-screen flex-col bg-canvas">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
         <div className="card !p-7 sm:!p-9">
           <Image src="/images/rick-investments-logo.png" alt="Rick Investments Limited" width={871} height={900} className="mx-auto h-auto w-28" priority />

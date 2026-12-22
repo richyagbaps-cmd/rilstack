@@ -23,7 +23,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   return (
     <div className="desk">
       {isTestMode() && (
-        <p className="bg-amber-100 px-5 py-2 text-center text-sm text-amber-950">
+        <p className="bg-note px-5 py-2 text-center text-sm text-ink">
           <strong>Test version.</strong> These orders are only on this computer. Do not enter real customers
           or payments.
         </p>

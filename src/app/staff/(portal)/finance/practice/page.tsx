@@ -38,7 +38,7 @@ export default async function Practice({ searchParams }: { searchParams: Promise
     <div className="space-y-8">
       <div>
         <h1 className="title">Demo year {shown.slice(0, 4)}</h1>
-        <p className="mt-3 max-w-2xl rounded-lg border border-[#ecd48f] bg-note px-4 py-3">
+        <p className="mt-3 max-w-2xl rounded-lg border border-maize/50 bg-note px-4 py-3">
           <strong>Nothing here is real.</strong> It is a made-up year built from the business plan, for learning and for showing how the
           app works. The customers and sales are examples. It is kept apart from your orders and your books.
         </p>

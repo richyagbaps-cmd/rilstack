@@ -52,7 +52,7 @@ function Filters({ tab, chosen, dims, all, children }: { tab: string; chosen: Pi
     <div className="card space-y-5 print:hidden">
       <nav className="flex flex-wrap gap-2" aria-label="Dates">
         {Object.entries(PERIODS).map(([name, text]) => (
-          <Link key={name} href={link(...period(name))} aria-current={now(name) ? "page" : undefined} className="chip !bg-pale aria-[current]:!bg-ink">
+          <Link key={name} href={link(...period(name))} aria-current={now(name) ? "page" : undefined} className="chip !bg-pale aria-[current]:!bg-brand">
             {text}
           </Link>
         ))}
@@ -81,7 +81,7 @@ function Filters({ tab, chosen, dims, all, children }: { tab: string; chosen: Pi
               <input type="checkbox" name="ordered" value="1" defaultChecked={chosen.ordered} /> Use the day of the order, not the day the invoice was signed
             </label>
           )}
-          <button className="btn bg-ink text-white">Show</button>
+          <button className="btn bg-brand text-white">Show</button>
           {Object.keys(chosen.filters).length > 0 && (
             <Link className="text-sm underline" href={`/staff/reports?tab=${tab}&${address({ ...chosen, filters: {} })}`}>
               Clear the filters

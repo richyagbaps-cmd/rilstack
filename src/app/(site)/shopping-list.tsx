@@ -31,7 +31,7 @@ export function ShoppingList({ names, phone, email }: { names: string[]; phone: 
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(name)}
-                className={`flex h-full w-full items-center justify-center rounded-xl border p-4 text-center font-semibold leading-snug transition-colors ${on ? "border-accent bg-sky" : "border-line bg-white hover:border-accent"}`}
+                className={`flex h-full w-full items-center justify-center rounded-xl border p-4 text-center font-semibold leading-snug transition-colors ${on ? "border-accent bg-sky" : "border-line bg-surface hover:border-accent"}`}
               >
                 {name}
               </button>
@@ -71,7 +71,7 @@ export function ShoppingList({ names, phone, email }: { names: string[]; phone: 
               <input className={box} autoComplete="name" maxLength={80} value={from} onChange={(e) => setFrom(e.target.value)} />
             </label>
             <div className="mt-6 flex flex-wrap gap-3">
-              <a className="btn bg-ink text-white" href={`sms:${phone.replace(/[^+\d]/g, "")}?&body=${encodeURIComponent(message)}`}>
+              <a className="btn bg-brand text-white" href={`sms:${phone.replace(/[^+\d]/g, "")}?&body=${encodeURIComponent(message)}`}>
                 Send as a text
               </a>
               <a className="btn border border-ink/30" href={`mailto:${email}?subject=${encodeURIComponent("Order request")}&body=${encodeURIComponent(message)}`}>

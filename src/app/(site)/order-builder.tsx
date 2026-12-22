@@ -9,7 +9,7 @@ type Product = {
 };
 type Choice = { quantity: string; kilos: boolean };
 
-const box = "mt-1 w-full rounded-lg border border-ink/45 bg-white px-3.5 py-2.5 text-base font-normal text-ink";
+const box = "mt-1 w-full rounded-lg border border-ink/45 bg-surface px-3.5 py-2.5 text-base font-normal text-ink";
 const money = (kobo: number) => naira(kobo).replace(/\.00$/, "");
 
 export function OrderBuilder({ products, phone }: { products: Product[]; phone: string }) {
@@ -64,7 +64,7 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
           };
           const on = now > 0 && !p.out;
           return (
-            <li key={p.name} className={`rounded-xl border bg-white p-4 transition-colors sm:p-5 ${on ? "border-accent ring-1 ring-accent" : "border-line"}`}>
+            <li key={p.name} className={`rounded-xl border bg-surface p-4 transition-colors sm:p-5 ${on ? "border-accent ring-1 ring-accent" : "border-line"}`}>
               <div className="flex items-center gap-4">
                 <div className="min-w-0 flex-1">
                   <h3 className="text-lg font-bold leading-snug">{p.name}</h3>
@@ -97,7 +97,7 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
                             type="button"
                             aria-pressed={c.kilos === kilos}
                             onClick={() => set(p, { kilos })}
-                            className="rounded-md px-3 py-1.5 capitalize aria-pressed:bg-ink aria-pressed:text-white"
+                            className="rounded-md px-3 py-1.5 capitalize aria-pressed:bg-brand aria-pressed:text-white"
                           >
                             {kilos ? "Kilos" : `${p.unit}s`}
                           </button>
@@ -109,7 +109,7 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
                         &minus;
                       </button>
                       <input
-                        className="h-11 w-16 rounded-lg border border-ink/45 bg-white text-center text-lg font-bold tabular-nums"
+                        className="h-11 w-16 rounded-lg border border-ink/45 bg-surface text-center text-lg font-bold tabular-nums"
                         inputMode="decimal"
                         aria-label={`${p.name}, number of ${unit === "kg" ? "kilos" : `${unit}s`}`}
                         placeholder="0"
@@ -117,7 +117,7 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
                         value={c.quantity}
                         onChange={(e) => set(p, { quantity: e.target.value })}
                       />
-                      <button type="button" onClick={() => step(1)} aria-label={`More ${p.name}`} className="btn h-11 w-11 bg-ink !p-0 text-xl text-white">
+                      <button type="button" onClick={() => step(1)} aria-label={`More ${p.name}`} className="btn h-11 w-11 bg-brand !p-0 text-xl text-white">
                         +
                       </button>
                     </div>
@@ -129,7 +129,7 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
         })}
       </ul>
       {lines.length > 0 && (
-        <a href="#your-order" className="btn sticky bottom-20 z-10 mt-3 !flex justify-between bg-ink text-white shadow-lg lg:hidden">
+        <a href="#your-order" className="btn sticky bottom-20 z-10 mt-3 !flex justify-between bg-brand text-white shadow-lg lg:hidden">
           <span>Your order</span>
           <span className="tabular-nums">{money(total)}</span>
         </a>
@@ -162,12 +162,12 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
                       </span>
                       <span className="font-bold tabular-nums">{money(cost)}</span>
                     </div>
-                    {!whole && <p className="mt-1 text-sm font-bold text-[#b32c0e]">Order whole {unit}s, or switch to kilos.</p>}
+                    {!whole && <p className="mt-1 text-sm font-bold text-danger">Order whole {unit}s, or switch to kilos.</p>}
                   </li>
                 ))}
               </ul>
             )}
-            {unreadable && <p className="mt-3 font-bold text-[#b32c0e]">Use numbers only for how many you want.</p>}
+            {unreadable && <p className="mt-3 font-bold text-danger">Use numbers only for how many you want.</p>}
             <p className="mt-4 flex items-baseline justify-between gap-4 border-t-2 border-ink pt-3" aria-live="polite">
               <span className="font-bold">Total</span>
               <span key={total} className="block text-2xl font-bold tabular-nums">{money(total)}</span>
@@ -189,7 +189,7 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
                 </label>
                 <div role="group" aria-label="Delivery or pickup" className="grid grid-cols-2 rounded-lg border border-line p-0.5 font-semibold">
                   {[true, false].map((d) => (
-                    <button key={String(d)} type="button" aria-pressed={delivery === d} onClick={() => setDelivery(d)} className="rounded-md py-2.5 aria-pressed:bg-ink aria-pressed:text-white">
+                    <button key={String(d)} type="button" aria-pressed={delivery === d} onClick={() => setDelivery(d)} className="rounded-md py-2.5 aria-pressed:bg-brand aria-pressed:text-white">
                       {d ? "Deliver it" : "I will collect"}
                     </button>
                   ))}
@@ -209,7 +209,7 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
                     {placed.error}
                   </p>
                 )}
-                <button disabled={sending || !ready} className="btn w-full bg-ink text-lg text-white disabled:opacity-60">
+                <button disabled={sending || !ready} className="btn w-full bg-brand text-lg text-white disabled:opacity-60">
                   {sending ? "Sending…" : "Place order"}
                 </button>
                 <p className="text-sm">

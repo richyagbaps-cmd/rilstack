@@ -32,10 +32,10 @@ export default async function PortalLayout({ children }: { children: React.React
     ["/staff/site", "Website", director && !offline],
   ];
   return (
-    <div className="min-h-screen bg-[#f7f6f9] lg:grid lg:grid-cols-[15.5rem_1fr] print:block print:bg-white">
-      <header className="bg-ink text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:gap-7 lg:overflow-y-auto lg:px-3 lg:py-5 print:hidden">
+    <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[15.5rem_1fr] print:block print:bg-white">
+      <header className="glow bg-deep text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:gap-7 lg:overflow-y-auto lg:px-3 lg:py-5 print:hidden">
         <Link href="/staff" className="hidden items-center gap-3 px-2 lg:flex">
-          <span className="shrink-0 overflow-hidden rounded-full bg-white p-1">
+          <span className="shrink-0 overflow-hidden rounded-full bg-surface p-1">
             <Image src="/icons/rick-investments-badge.png" alt="" width={34} height={34} />
           </span>
           <span className="font-semibold leading-tight">Rick Investments</span>

@@ -44,7 +44,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
             ))}
           </select>
         </label>
-        <button className="btn bg-ink text-white">Show</button>
+        <button className="btn bg-brand text-white">Show</button>
       </form>
       <ol className="card-list text-sm">
         {rows.map((r) => (
