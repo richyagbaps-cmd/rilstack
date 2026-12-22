@@ -6,15 +6,36 @@ import { ROLES, SOURCES, STATUSES, has } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
 import { listOrders, type Filter } from "../../../../lib/workflow.ts";
 
-export default async function Orders({ searchParams }: { searchParams: Promise<Filter> }) {
+export default async function Orders({
+  searchParams,
+}: {
+  searchParams: Promise<Filter>;
+}) {
   const user = await requireUser();
   const filter = Object.fromEntries(
-    Object.entries(await searchParams).filter(([, value]) => typeof value === "string"),
+    Object.entries(await searchParams).filter(
+      ([, value]) => typeof value === "string",
+    ),
   ) as Filter;
   const orders = await listOrders(await db(), user, filter);
-  const people = new Map<string, { name: string; sent: number; returned: number; done: number; cancelled: number }>();
+  const people = new Map<
+    string,
+    {
+      name: string;
+      sent: number;
+      returned: number;
+      done: number;
+      cancelled: number;
+    }
+  >();
   for (const o of orders) {
-    const p = people.get(o.submitted_by) ?? { name: o.submitted_by_name, sent: 0, returned: 0, done: 0, cancelled: 0 };
+    const p = people.get(o.submitted_by) ?? {
+      name: o.submitted_by_name,
+      sent: 0,
+      returned: 0,
+      done: 0,
+      cancelled: 0,
+    };
     p.sent++;
     if (o.status === "returned") p.returned++;
     if (o.status === "completed") p.done++;
@@ -26,49 +47,91 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
       <Top title="Orders">
         <PdfLink what="orders" with={filter} />
         {has(user, "director", "accountant") && filter.from && filter.to && (
-          <PdfLink what="invoices" with={{ from: filter.from, to: filter.to }} label="All invoices signed in these dates" />
+          <PdfLink
+            what="invoices"
+            with={{ from: filter.from, to: filter.to }}
+            label="All invoices signed in these dates"
+          />
         )}
       </Top>
-      <form className="card grid items-end gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        <label className="text-sm font-medium lg:col-span-2">
-          Order number, customer or phone
-          <input className={field} name="q" type="search" defaultValue={filter.q} />
-        </label>
-        <label className="text-sm font-medium">
-          Status
-          <select className={field} name="status" defaultValue={filter.status ?? ""}>
-            <option value="">All</option>
-            {Object.entries(STATUSES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-medium">
-          Came from
-          <select className={field} name="source" defaultValue={filter.source ?? ""}>
-            <option value="">Anyone</option>
-            {Object.entries(SOURCES).map(([value, role]) => (
-              <option key={value} value={value}>
-                {value === "website" ? "Website" : ROLES[role]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-medium">
-          Placed from
-          <input className={field} name="from" type="date" defaultValue={filter.from} />
-        </label>
-        <label className="text-sm font-medium">
-          To
-          <input className={field} name="to" type="date" defaultValue={filter.to} />
-        </label>
-        <button className="btn bg-ink text-white">Search</button>
+      <form className="card space-y-4">
+        <div className="flex items-end gap-3">
+          <label className="min-w-0 flex-1 text-sm font-medium">
+            Order number, customer or phone
+            <input
+              className={field}
+              name="q"
+              type="search"
+              defaultValue={filter.q}
+            />
+          </label>
+          <button className="btn bg-ink text-white">Search</button>
+        </div>
+        <details
+          open={Boolean(
+            filter.status || filter.source || filter.from || filter.to,
+          )}
+        >
+          <summary className="cursor-pointer text-sm font-medium text-accent">
+            More filters
+          </summary>
+          <div className="mt-4 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-sm font-medium">
+              Status
+              <select
+                className={field}
+                name="status"
+                defaultValue={filter.status ?? ""}
+              >
+                <option value="">All</option>
+                {Object.entries(STATUSES).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-medium">
+              Came from
+              <select
+                className={field}
+                name="source"
+                defaultValue={filter.source ?? ""}
+              >
+                <option value="">Anyone</option>
+                {Object.entries(SOURCES).map(([value, role]) => (
+                  <option key={value} value={value}>
+                    {value === "website" ? "Website" : ROLES[role]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-medium">
+              Placed from
+              <input
+                className={field}
+                name="from"
+                type="date"
+                defaultValue={filter.from}
+              />
+            </label>
+            <label className="text-sm font-medium">
+              To
+              <input
+                className={field}
+                name="to"
+                type="date"
+                defaultValue={filter.to}
+              />
+            </label>
+          </div>
+        </details>
       </form>
       <section>
         <p className="text-sm text-ink/75">
-          {orders.length === 500 ? "Showing the first 500. Narrow the search to see others." : `${orders.length} found`}
+          {orders.length === 500
+            ? "Showing the first 500. Narrow the search to see others."
+            : `${orders.length} found`}
         </p>
         <OrderList orders={orders} empty="No orders match." />
       </section>
@@ -80,11 +143,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<F
               <thead>
                 <tr className="border-b border-ink/40 text-left">
                   <th className="py-2 pr-3 font-medium">Name</th>
-                  {["Sent", "Returned now", "Completed", "Cancelled"].map((h) => (
-                    <th key={h} className="py-2 pl-3 text-right font-medium">
-                      {h}
-                    </th>
-                  ))}
+                  {["Sent", "Returned now", "Completed", "Cancelled"].map(
+                    (h) => (
+                      <th key={h} className="py-2 pl-3 text-right font-medium">
+                        {h}
+                      </th>
+                    ),
+                  )}
                 </tr>
               </thead>
               <tbody>

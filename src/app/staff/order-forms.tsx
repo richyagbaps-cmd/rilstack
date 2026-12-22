@@ -471,12 +471,14 @@ function CurrentStep({
     case "invoice_recorded":
       return (
         <ActionForm {...form("load_goods")} submit="Goods are loaded">
+          <GoodsList items={items} />
           <Area label="Note (optional)" name="note" />
         </ActionForm>
       );
     case "goods_loaded":
       return (
         <ActionForm {...form("submit_waybill")} submit={toDirector(user, "Send waybill")}>
+          <GoodsList items={items} />
           <WaybillFields order={order} />
         </ActionForm>
       );
@@ -499,6 +501,23 @@ function CurrentStep({
     default:
       return null;
   }
+}
+
+/** What the warehouse loads, in plain sight before pressing the button. */
+function GoodsList({ items }: { items: RequestedItem[] }) {
+  return (
+    <div className="rounded-lg bg-pale p-4">
+      <p className="text-sm font-semibold">Goods for this order</p>
+      <ul className="mt-2 space-y-1 text-sm">
+        {items.map((item, i) => (
+          <li key={i} className="flex justify-between gap-4">
+            <span>{item.product}</span>
+            <span className="font-semibold tabular-nums">{item.quantity} {item.unit}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 type FormProps = Parameters<typeof CurrentStep>[0]["form"];
