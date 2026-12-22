@@ -59,13 +59,17 @@ export async function saveProduct(database: Database, user: User, input: Input):
 
 /** Products as this person may see them: costs only for those who see finance. */
 export async function listProducts(q: Query, user: User): Promise<Row[]> {
-  const rows = await q("select * from ops.products order by active desc, lower(name)");
+  const rows = await q(
+    `select p.*, exists (select 1 from ops.stock_moves m where m.product_id = p.id and m.order_id is null) as counted
+     from ops.products p order by p.active desc, lower(p.name)`,
+  );
   const cost = has(user, "accountant", "director");
   const inside = cost || has(user, "warehouse", "marketing_manager");
   return rows.map((r) => ({
     ...r,
     cost_kobo: cost ? r.cost_kobo : null,
     internal_quantity: inside ? r.internal_quantity : "",
+    stock: inside && r.counted ? r.stock : null,
     price_kobo: r.public_visible || seesPrices(user) || setsPrices(user) ? r.price_kobo : null,
   }));
 }

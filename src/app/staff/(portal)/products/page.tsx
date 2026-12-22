@@ -35,7 +35,8 @@ export default async function Products() {
                 {[
                   p.price_kobo && `sells at ${naira(Number(p.price_kobo))}`,
                   p.price_kobo && p.unit_kg && p.unit !== "kg" && `${naira(kiloPrice(Number(p.price_kobo), Number(p.unit_kg)))} per kg`,
-                  p.internal_quantity && `${p.internal_quantity} in the store`,
+                  p.stock !== null && `${Number(p.stock).toLocaleString("en-NG", { maximumFractionDigits: 3 })} ${p.unit} in the store`,
+                  p.stock === null && p.internal_quantity && `${p.internal_quantity} in the store`,
                   p.cost_kobo && `costs us ${naira(Number(p.cost_kobo))}`,
                   listing && (p.public_visible ? "on the website" : "not on the website"),
                 ]

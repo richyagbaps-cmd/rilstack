@@ -6,8 +6,8 @@ import { Tabs } from "../../nav.tsx";
 
 const PAGES: [string, string][] = [
   ["/staff/finance", "Overview"], ["/staff/finance/journal", "Journal"], ["/staff/finance/bills", "Bills"],
-  ["/staff/finance/bank", "Bank matching"], ["/staff/finance/accounts", "Accounts and months"],
-  ["/staff/finance/report", "Statements and lists"],
+  ["/staff/finance/bank", "Bank"], ["/staff/finance/accounts", "Accounts"],
+  ["/staff/finance/report", "Statements"],
   ["/staff/finance/plan", "Business plan"], ["/staff/finance/practice", "Demo year"],
 ];
 
@@ -15,7 +15,7 @@ export default async function FinanceLayout({ children }: { children: React.Reac
   if (!canSeeFinance(await requireUser())) redirect("/staff");
   return (
     <>
-      <Tabs pages={isOffline() ? [["/staff/finance/assistant", "Assistant"], ...PAGES] : [...PAGES, ["/staff/finance/assistant", "Assistant"], ["/staff/finance/import", "Bring in old records"]]} label="Finance" />
+      <Tabs pages={isOffline() ? [["/staff/finance/assistant", "Assistant"], ...PAGES] : [...PAGES, ["/staff/finance/assistant", "Assistant"], ["/staff/finance/import", "Old records"]]} label="Finance" />
       {children}
     </>
   );
