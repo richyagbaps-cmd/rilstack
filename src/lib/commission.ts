@@ -156,6 +156,7 @@ async function waitingPayout(q: Query, id = "") {
   );
   if (!row) refuse("That payout was not found.");
   if (row.status !== "approved") refuse("That payout has already been paid or cancelled.");
+  if (row.payment_id) refuse("This commission is paying for an order. Void that payment instead.");
   return row;
 }
 

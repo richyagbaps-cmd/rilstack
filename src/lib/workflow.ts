@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Database, Query, Row } from "./db.ts";
 import { Refused, isDate, optional, refuse, text, type Input } from "./input.ts";
-import { accrue, takeBack } from "./commission.ts";
+import { accrue, commissionOwed, commissionSettings, takeBack } from "./commission.ts";
 import { giveBack, shortages, takeForWaybill } from "./stock.ts";
 import { bankAccount, entryDate, nextNumber, post, reverse, vatWithin } from "./ledger.ts";
 import { checkPassword } from "./passwords.ts";
@@ -448,17 +448,45 @@ const amendDocument = (role: Role, from: Status, kind: DocKind, gate: Status): S
 /** The money for an order enters the ledger when it is confirmed, never before. */
 async function postPayment(c: Context, payment: Row, credit: string) {
   const amount = Number(payment.amount_kobo);
+  // Paid out of a seller's commission: what the business owes them goes down instead of cash coming in.
+  const [payout] = payment.method === "commission"
+    ? await c.q("select p.*, u.name from ops.commission_payouts p join ops.users u on u.id = p.user_id where p.payment_id = $1", [payment.id])
+    : [];
+  const tax = payout ? Number(payout.withheld_kobo) : 0;
+  const date = await entryDate(c.q, payment.paid);
   const entry = await post(c.q, c.user, {
-    date: await entryDate(c.q, payment.paid),
-    memo: `Payment for ${c.order.number}, ${c.order.customer_name}`,
+    date,
+    memo: payout
+      ? `Payment for ${c.order.number}, ${c.order.customer_name}, from ${payout.name}'s commission (${payout.number})`
+      : `Payment for ${c.order.number}, ${c.order.customer_name}`,
     source_type: "payment",
     source_id: c.order.id,
-    lines: [
-      { account: payment.account ?? (payment.method === "cash" ? "1000" : "1010"), debit: amount },
-      { account: credit, credit: amount },
-    ],
+    lines: payout
+      ? [{ account: "2300", debit: amount + tax }, ...(tax ? [{ account: "2310", credit: tax }] : []), { account: credit, credit: amount }]
+      : [{ account: payment.account ?? (payment.method === "cash" ? "1000" : "1010"), debit: amount }, { account: credit, credit: amount }],
   });
   await c.q("update ops.payments set entry_id = $2 where id = $1", [payment.id, entry]);
+  if (payout) {
+    await c.q("update ops.commission_payouts set status = 'paid', paid_on = $2, paid_by = $3, entry_id = $4 where id = $1",
+      [payout.id, date, c.user.id, entry]);
+  }
+}
+
+/** Sets aside commission to pay for this order. Only the director spends someone's commission. */
+async function commissionPayment(c: Context, amount: number) {
+  if (!has(c.user, "director")) refuse("Only the director can take a payment out of commission.");
+  const who = c.input.commission_from || c.order.attributed_to || c.order.submitted_by;
+  await c.q("lock table ops.commission_payouts in exclusive mode");
+  const year = Number(today().slice(0, 4));
+  const [person] = await commissionOwed(c.q, year, who);
+  if (!person) refuse("That person has no commission.");
+  const { withholding } = await commissionSettings(c.q);
+  // Tax is withheld on commission however it is paid, so the payment is what is left after tax.
+  const tax = withholding ? Math.round((amount * withholding) / (100 - withholding) / 100) * 100 : 0;
+  if (amount + tax > person!.owed) {
+    refuse(`${person!.name} has ${naira(Math.max(person!.owed, 0))} of commission${tax ? " before tax" : ""}, which is not enough for this payment.`);
+  }
+  return { person: person!, year, tax };
 }
 
 async function postUnposted(c: Context) {
@@ -596,9 +624,11 @@ const STEPS: Record<string, Step> = {
     run: async (c) => {
       const amount = parseNaira(c.input.amount ?? "") || refuse("Enter a valid amount.");
       const method = c.input.method ?? "";
-      if (!["cash", "transfer", "pos", "cheque"].includes(method)) refuse("Choose a payment method.");
-      const reference =
-        method === "cash"
+      if (!["cash", "transfer", "pos", "cheque", "commission"].includes(method)) refuse("Choose a payment method.");
+      const commission = method === "commission" ? await commissionPayment(c, amount) : null;
+      const reference = commission
+        ? await nextNumber(c.q, "COM")
+        : method === "cash"
           ? optional(c.input, "reference", 100)
           : text(c.input, "reference", "A reference number", 100);
       const paidOn = c.input.paid_on ?? "";
@@ -606,7 +636,7 @@ const STEPS: Record<string, Step> = {
         refuse("Enter the payment date.");
       }
       if (paidOn > today()) refuse("The payment date cannot be in the future.");
-      if (reference) {
+      if (reference && !commission) {
         const used = await c.q(
           `select 1 from ops.payments
            where method = $1 and lower(reference) = lower($2) and voided_at is null`,
@@ -620,14 +650,21 @@ const STEPS: Record<string, Step> = {
         const owed = (await approvedItems(c.q, c.order.id)).total - (await paidSoFar(c.q, c.order.id));
         if (amount > owed) refuse(`Only ${naira(Math.max(owed, 0))} is still owed on this order.`);
       }
-      const account = await bankAccount(c.q, c.input.account || (method === "cash" ? "1000" : "1010"));
+      const account = commission ? "2300" : await bankAccount(c.q, c.input.account || (method === "cash" ? "1000" : "1010"));
       const [payment] = await c.q(
         `insert into ops.payments (order_id, amount_kobo, method, reference, paid_on, recorded_by, account)
          values ($1,$2,$3,$4,$5,$6,$7) returning *, paid_on::text as paid`,
         [c.order.id, amount, method, reference, paidOn, c.user.id, account],
       );
+      if (commission) {
+        await c.q(
+          `insert into ops.commission_payouts (number, year, user_id, amount_kobo, withheld_kobo, approved_by, payment_id)
+           values ($1,$2,$3,$4,$5,$6,$7)`,
+          [reference, commission.year, commission.person.id, amount + commission.tax, commission.tax, c.user.id, payment.id],
+        );
+      }
       if (later) await postPayment(c, payment, c.order.released_at ? "1100" : "2100");
-      const ref = reference ? `, ref ${reference}` : "";
+      const ref = commission ? ` of ${commission.person.name}, ${reference}` : reference ? `, ref ${reference}` : "";
       await log(c.q, c.user, c.order, "payment_recorded", c.order.status,
         `${naira(amount)} by ${method}${ref}, paid ${paidOn}`);
     },
@@ -647,6 +684,8 @@ const STEPS: Record<string, Step> = {
       );
       if (!payment) return refuse("That payment is already confirmed and cannot be voided.");
       if (payment.entry_id) await reverse(c.q, c.user, [payment.entry_id], `Payment voided: ${note}`);
+      // Commission set aside for, or spent on, this payment goes back to the seller.
+      await c.q("update ops.commission_payouts set status = 'cancelled', paid_on = null where payment_id = $1 and status <> 'cancelled'", [payment.id]);
       await log(c.q, c.user, c.order, "payment_voided", c.order.status,
         `${naira(Number(payment.amount_kobo))} by ${payment.method}: ${note}`);
     },

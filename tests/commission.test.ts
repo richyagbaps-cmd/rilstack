@@ -196,3 +196,33 @@ test("statements of account, cheques and the reconciliation add up", async () =>
   const position = await REPORTS["cash-position"].run(database.query, range);
   assert.equal(position.totals![1], (await balance("1000")) + (await balance("1010")));
 });
+
+test("the director can take a payment out of a seller's commission, and a void gives it back", async () => {
+  await books("director", "commission_settings", { rate: "50", base: "invoice_total", withholding: "0", role_field_marketer: "on" });
+  await sell("field_marketer", "990"); // half of 1,000
+  const start = (await owed("field_marketer"))!.owed;
+  assert.ok(start >= 50_000);
+  const order = ORDER("190"); // 200 with the beans
+  const id = await createOrder(database, people.field_marketer, order);
+  await run("marketing_manager", id, "accept_items", order);
+  await run("director", id, "approve", await onScreen(id));
+  const pay = { amount: "200", method: "commission", paid_on: today() };
+  await no(run("accountant", id, "record_payment", pay), /Only the director/);
+  await no(run("director", id, "record_payment", { ...pay, amount: String(start / 100 + 1) }), /not enough/);
+  const [bank, owing] = [await balance("1010"), await balance("2300")];
+  await run("director", id, "record_payment", pay);
+  assert.equal((await owed("field_marketer"))!.owed, start - 20_000, "set aside at once, so it cannot be spent twice");
+  const [payout] = await database.query("select * from ops.commission_payouts where payment_id is not null");
+  assert.equal(payout.status, "approved");
+  await no(books("accountant", "pay_payout", { payout_id: payout.id, account: "1010", method: "transfer", reference: "X1", paid_on: today() }), /Void that payment/);
+  const [payment] = await database.query("select id from ops.payments where method = 'commission'");
+  await run("accountant", id, "void_payment", { payment_id: payment.id, note: "Wrong person" });
+  assert.equal((await owed("field_marketer"))!.owed, start);
+  await run("director", id, "record_payment", pay);
+  await run("accountant", id, "confirm_payment");
+  const [settled] = await database.query("select * from ops.commission_payouts where payment_id is not null and status <> 'cancelled'");
+  assert.equal(settled.status, "paid");
+  assert.equal((await owed("field_marketer"))!.owed, start - 20_000);
+  assert.deepEqual([await balance("1010"), await balance("2300")], [bank, owing - 20_000], "no cash moves; what is owed to the seller goes down");
+  assert.match((await view(id)).events.find((e) => e.action === "payment_recorded" && /commission/.test(e.note))!.note, /Marketer, COM-/);
+});

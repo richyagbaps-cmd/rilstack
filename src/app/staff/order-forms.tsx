@@ -213,7 +213,7 @@ export function OrderActions({
         <details className="card">
           <summary className="row">Record more payment ({naira(owed)} still owed)</summary>
           <div className="mt-4">
-            <PaymentForm {...{ left: owed, banks, form }} />
+            <PaymentForm {...{ left: owed, banks, form, from: director ? { people, seller: order.attributed_to ?? order.submitted_by } : undefined }} />
           </div>
         </details>
       )}
@@ -467,7 +467,7 @@ function CurrentStep({
         </ActionForm>
       );
     case "items_approved":
-      return <Payment {...{ docs, payments, form, banks }} />;
+      return <Payment {...{ docs, payments, form, banks, from: has(user, "director") ? { people, seller: order.attributed_to ?? order.submitted_by } : undefined }} />;
     case "payment_confirmed":
       return (
         <ActionForm {...form("submit_invoice")} submit={toDirector(user, "Generate invoice and send")}>
@@ -610,7 +610,10 @@ function VoidPayment({ p, form }: { p: Row; form: FormProps }) {
   );
 }
 
-function PaymentForm({ left, banks, form }: { left: number; banks: Bank[]; form: FormProps }) {
+/** Whose commission can pay for an order. Only the director gets this. */
+type Earners = { people: Row[]; seller: string };
+
+function PaymentForm({ left, banks, form, from }: { left: number; banks: Bank[]; form: FormProps; from?: Earners }) {
   return (
     <ActionForm key={left} {...form("record_payment")} submit="Record payment">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -622,9 +625,22 @@ function PaymentForm({ left, banks, form }: { left: number; banks: Bank[]; form:
             <option value="pos">POS</option>
             <option value="cash">Cash</option>
             <option value="cheque">Cheque</option>
+            {from && <option value="commission">Commission</option>}
           </select>
         </label>
-        <Text label="Reference number" name="reference" hint="Optional for cash. The cheque number for a cheque." />
+        {from && (
+          <label className="block text-sm font-medium">
+            Whose commission
+            <select className={field} name="commission_from" defaultValue={from.people.some((p) => p.id === from.seller) ? from.seller : ""}>
+              <option value="">The person who brought this sale</option>
+              {from.people.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <span className="mt-1 block font-normal text-ink/75">Only for Commission. It comes off what they are owed.</span>
+          </label>
+        )}
+        <Text label="Reference number" name="reference" hint="Optional for cash and commission. The cheque number for a cheque." />
         <Text label="Date paid" name="paid_on" type="date" value={today()} />
         <BankSelect banks={banks} label="Paid into" empty="Usual account for this method" />
       </div>
@@ -632,7 +648,7 @@ function PaymentForm({ left, banks, form }: { left: number; banks: Bank[]; form:
   );
 }
 
-function Payment({ docs, payments, form, banks }: { docs: Row[]; payments: Row[]; form: FormProps; banks: Bank[] }) {
+function Payment({ docs, payments, form, banks, from }: { docs: Row[]; payments: Row[]; form: FormProps; banks: Bank[]; from?: Earners }) {
   const list = docs.findLast((d) => d.kind === "item_list" && d.status === "approved");
   const total = list ? (JSON.parse(list.content).total as number) : 0;
   const valid = payments.filter((p) => !p.voided_at);
@@ -668,7 +684,7 @@ function Payment({ docs, payments, form, banks }: { docs: Row[]; payments: Row[]
           </div>
         </details>
       )}
-      {left > 0 && <PaymentForm {...{ left, banks, form }} />}
+      {left > 0 && <PaymentForm {...{ left, banks, form, from }} />}
       {valid.map((p) => (
         <VoidPayment key={p.id} {...{ p, form }} />
       ))}

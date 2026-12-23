@@ -806,3 +806,24 @@ alter table ops.commission_entries add constraint commission_entries_check check
 -- Delivery: the state goods go to (empty for pickup). The fee is worked out on the item list from the rate table.
 alter table ops.orders add column if not exists delivery_state text not null default '';
 insert into ops.accounts (code, name, type, is_bank) values ('4100','Delivery income','revenue',false) on conflict (code) do nothing;
+
+-- ---------- paying for an order with commission ----------
+-- A seller can pay for goods out of the commission they have earned. The payout points at the payment;
+-- it is settled when the payment is booked, and cancelled if the payment is voided.
+alter table ops.payments drop constraint if exists payments_method_check;
+alter table ops.payments add constraint payments_method_check check (method in ('cash','transfer','pos','cheque','commission'));
+alter table ops.commission_payouts add column if not exists payment_id uuid unique references ops.payments(id);
+create or replace function ops.guard_payout() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'DELETE' then raise exception 'payouts cannot be deleted'; end if;
+  -- Commission spent on an order goes back to the seller when that payment is voided (its entry is reversed).
+  if old.status = 'paid' and old.payment_id is not null and new.status = 'cancelled' and new.paid_on is null
+     and new.entry_id is not distinct from old.entry_id and new.amount_kobo = old.amount_kobo and new.user_id = old.user_id then
+    return new;
+  end if;
+  if old.status <> 'approved' then raise exception 'a payout that is paid or cancelled cannot be changed'; end if;
+  return new;
+end $$;
+alter table ops.commission_payouts drop constraint if exists commission_payouts_check;
+alter table ops.commission_payouts add constraint commission_payouts_check check (
+  (status = 'paid') = (entry_id is not null and paid_on is not null) or (status = 'cancelled' and payment_id is not null and paid_on is null));
