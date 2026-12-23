@@ -18,7 +18,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </Link>
           <div className="flex items-center gap-3 md:gap-7">
             <Nav />
-            <a href={telephone(site.hotlines[0])} className="btn bg-brand !px-4 !py-1.5 text-[0.8125rem] text-onbrand">Call to order</a>
+            <a href="/#order" className="btn bg-brand !px-4 !py-1.5 text-[0.8125rem] text-onbrand">Order now</a>
           </div>
         </div>
       </header>

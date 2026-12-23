@@ -12,7 +12,7 @@ export default async function Page() {
   const site = await getSite();
   return (
     <>
-      <PageHead title="Contact">To place an order, call, WhatsApp or come to the office.</PageHead>
+      <PageHead title="Contact">Place orders on our order page. For questions or complaints, call, WhatsApp or visit the office.</PageHead>
       <section className="bg-canvas">
         <div className="wrap pb-20 md:pb-28">
           <div className="max-w-3xl">

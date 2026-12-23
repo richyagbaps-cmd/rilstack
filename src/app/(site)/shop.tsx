@@ -20,7 +20,7 @@ export async function Shop() {
           <div className="mb-12">
             <SectionHead
               title={priced.length ? "Today's prices." : "Make your list."}
-              sub={priced.length ? "Add what you want and see the total. Then call or WhatsApp to confirm." : "Pick what you need and send it to us in one go."}
+              sub={priced.length ? "Add what you want, see the total and place your order. Our team calls you to confirm." : "Pick what you need and send it to us in one go."}
             />
           </div>
           {priced.length ? (

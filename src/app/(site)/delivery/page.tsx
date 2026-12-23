@@ -27,7 +27,7 @@ export default async function Delivery() {
   const th = "py-3 pr-4 text-left text-xs font-semibold uppercase tracking-wider text-[color:var(--text-secondary)]";
   return (
     <>
-      <PageHead title="Delivery">Per carton and per bag, anywhere in Lagos and to every state. Your total, with delivery, is confirmed on the call.</PageHead>
+      <PageHead title="Delivery">Per carton and per bag, anywhere in Lagos and to every state. The fee shows on your order, and we confirm it when we call.</PageHead>
 
       <section className="bg-canvas">
         <div className="wrap pb-20 md:pb-28">

@@ -17,8 +17,8 @@ export default async function Home() {
           </h1>
           <p className="section-sub mx-auto mt-5 max-w-2xl">{site.intro}</p>
           <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
-            <a href={telephone(site.hotlines[0])} className="btn bg-brand px-7 py-3 text-onbrand">Call to order</a>
-            <a href="#order" className="btn-ghost text-lg">See prices ›</a>
+            <a href="#order" className="btn bg-brand px-7 py-3 text-onbrand">Order now</a>
+            <a href={telephone(site.hotlines[0])} className="btn-ghost text-lg">Call us ›</a>
           </div>
         </div>
       </section>
@@ -54,7 +54,7 @@ export default async function Home() {
 
       <section className="bg-canvas">
         <div className="wrap grid items-start gap-12 py-20 md:py-28 lg:grid-cols-[1fr_1.6fr]">
-          <SectionHead title="Get in touch." sub="To ask about stock or prices, call, WhatsApp or visit the office." />
+          <SectionHead title="Get in touch." sub="Questions or complaints? Call, WhatsApp or visit the office." />
           <Contact site={site} />
         </div>
       </section>

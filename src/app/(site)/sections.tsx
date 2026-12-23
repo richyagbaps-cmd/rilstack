@@ -64,8 +64,8 @@ export function Services({ site, tile = "bg-canvas" }: { site: Site; tile?: stri
 }
 
 const STEPS = [
-  ["Choose", "Build your list on rilstack.xyz."],
-  ["Call or WhatsApp", "We confirm availability, the total and the delivery fee."],
+  ["Order here", "Build your order on rilstack.xyz and place it. It goes straight to our team."],
+  ["We call you", "We confirm availability, the total and the delivery fee."],
   ["Pay", "Transfer, POS or cash. No card details ever touch this site."],
   ["Signed invoice, signed waybill", "Every order ships with both."],
 ];
@@ -108,7 +108,7 @@ export function Contact({ site }: { site: Site }) {
       {site.whatsapp && (
         <Row label="WhatsApp">
           <a href={whatsapp(site.whatsapp)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-accent hover:underline">
-            <WhatsAppIcon className="h-5 w-5" /> Chat on {site.whatsapp}
+            <WhatsAppIcon className="h-5 w-5" /> {site.whatsapp} <span className="soft text-sm">· questions and complaints</span>
           </a>
         </Row>
       )}
@@ -157,13 +157,10 @@ export function OrderBand({ site, href = "/#order", surface = "bg-deep" }: { sit
   return (
     <section className={surface}>
       <div className="wrap py-20 text-center md:py-28">
-        <SectionHead center title="Ready to order?" sub="Build your list, then call or WhatsApp us. We confirm every order by phone before you pay." />
+        <SectionHead center title="Ready to order?" sub="Place your order here. It goes straight to our team, and we call to confirm before you pay." />
         <div className="mt-9 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
-          <a href={telephone(site.hotlines[0])} className="btn bg-brand px-7 py-3 text-onbrand">Call to order</a>
-          {site.whatsapp && (
-            <a href={whatsapp(site.whatsapp)} target="_blank" rel="noopener noreferrer" className="btn-ghost text-lg">WhatsApp us ›</a>
-          )}
-          <a href={href} className="btn-ghost text-lg">See prices ›</a>
+          <a href={href} className="btn bg-brand px-7 py-3 text-onbrand">Place an order</a>
+          <a href={telephone(site.hotlines[0])} className="btn-ghost text-lg">Call us ›</a>
         </div>
       </div>
     </section>

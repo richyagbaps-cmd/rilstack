@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { placeWebOrder, type Placed } from "./order-action.ts";
 import { kiloPrice, lineTotal, naira, parseQuantity } from "../../lib/rules.ts";
-import { WhatsAppIcon } from "./whatsapp-icon.tsx";
 import { ALL_STATES, QUALIFYING, deliveryFee, loadOf } from "../../lib/delivery.ts";
 
 type Product = {
@@ -25,13 +25,26 @@ function Badge({ out, low }: { out: boolean; low: boolean }) {
   return <span className={`badge ${cls}`}>{label}</span>;
 }
 
+const box = "mt-1.5 block w-full rounded-[10px] border border-white/15 bg-canvas px-3.5 py-2.5 text-base font-normal";
+
 /**
- * The price list and a quote list. Nothing here is saved or sent anywhere: the list lives on this page
- * until the visitor calls or sends it on WhatsApp, and is gone when the page reloads.
+ * The price list and the order form. A placed order goes straight to the staff dashboard, where the team
+ * confirms it by phone. WhatsApp is only for questions and complaints.
  */
 export function OrderBuilder({ products, phone, chat }: { products: Product[]; phone: string; chat: string }) {
   const [basket, setBasket] = useState<Record<string, Choice>>({});
   const [where, setWhere] = useState("Lagos");
+  const [sentTotal, setSentTotal] = useState(0);
+  const [placed, send, sending] = useActionState(async (before: Placed, form: FormData) => {
+    const answer = await placeWebOrder(before, form);
+    if (answer?.number) setBasket({});
+    return answer;
+  }, null);
+  // The form is much taller than the answer that replaces it, so bring the answer into view.
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (placed?.number) card.current?.scrollIntoView({ block: "center" });
+  }, [placed]);
 
   const choice = (p: Product): Choice => basket[p.name] ?? { quantity: "", kilos: false };
   const set = (p: Product, next: Partial<Choice>) =>
@@ -55,12 +68,12 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
   const total = goods + carriage;
   const ready = lines.length > 0 && !unreadable && lines.every((l) => l.whole);
   const plural = (unit: string, q: string) => (unit === "kg" ? "kg" : `${unit}${q === "1" ? "" : "s"}`);
-  const summary = [
-    "Hello Rick Investments, I would like a quote for:",
-    ...lines.map((l) => `- ${l.p.name}: ${l.quantity} ${plural(l.unit, l.quantity)} = ${money(l.total)}`),
-    ...("error" in fee ? [] : [`${fee.label}: ${money(fee.amount)}`]),
-    `Total: ${money(total)}`,
-  ].join("\n");
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSentTotal(total);
+    startTransition(() => send(form));
+  };
 
   return (
     <div>
@@ -135,14 +148,43 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
 
       {lines.length > 0 && (
         <a href="#your-list" className="sticky bottom-4 z-10 mx-auto mt-4 flex max-w-md items-center justify-between rounded-full bg-pale/95 px-6 py-3 text-sm font-semibold backdrop-blur lg:hidden">
-          <span>Your list · {lines.length} item{lines.length === 1 ? "" : "s"}</span>
+          <span>Your order · {lines.length} item{lines.length === 1 ? "" : "s"}</span>
           <span className="tabular-nums">{money(total)} ›</span>
         </a>
       )}
 
-      <div id="your-list" className="mx-auto mt-10 max-w-2xl scroll-mt-20 rounded-[18px] bg-surface p-6 sm:p-8">
+      <div id="your-list" ref={card} className="mx-auto mt-10 max-w-2xl scroll-mt-20 rounded-[18px] bg-surface p-6 sm:p-8">
+        {placed?.number && !lines.length ? (
+          <div role="status" className="text-center">
+            <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-leaf/15 text-leaf">
+              <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            </span>
+            <h3 className="mt-4 text-[1.75rem] font-semibold">We have your order</h3>
+            <p className="soft mt-4 text-sm">Your order number</p>
+            <p className="mt-1 text-[2rem] font-semibold tabular-nums">{placed.number}</p>
+            <p className="mt-2 text-lg">
+              Total <strong className="tabular-nums">{money(sentTotal)}</strong>
+            </p>
+            <p className="mx-auto mt-4 max-w-md text-[1.0625rem]">
+              It has gone to our team. We will call you to confirm it and the delivery fee. Please do not pay anyone before that call.
+            </p>
+            <p className="soft mt-4 text-sm">
+              A question about it? Call <a href={tel(phone)} className="link">{phone}</a>
+              {chat && (
+                <>
+                  {" "}or{" "}
+                  <a href={wa(chat, `Hello Rick Investments, I have a question about order ${placed.number}.`)} target="_blank" rel="noopener noreferrer" className="link">
+                    message us on WhatsApp
+                  </a>
+                </>
+              )}
+              .
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="flex items-baseline justify-between gap-4">
-          <h3 className="text-[1.3125rem] font-semibold">Your list</h3>
+          <h3 className="text-[1.3125rem] font-semibold">Your order</h3>
           {lines.length > 0 && (
             <button type="button" onClick={() => setBasket({})} className="btn-ghost text-sm">Clear</button>
           )}
@@ -191,27 +233,56 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
             <span className="font-semibold tabular-nums">{money(fee.amount)}</span>
           </div>
         )}
-        <p className="soft mt-5 text-sm">This is a quote, not an order. Call or WhatsApp to confirm and pay.</p>
-        <p className="mt-2 flex items-baseline justify-between gap-4 border-t border-white/10 pt-4" aria-live="polite">
+        <p className="mt-5 flex items-baseline justify-between gap-4 border-t border-white/10 pt-4" aria-live="polite">
           <span className="font-semibold">Total</span>
           <span className="text-[1.75rem] font-semibold tabular-nums">{money(total)}</span>
         </p>
-        <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4">
-          <a href={tel(phone)} className="btn bg-brand px-7 py-3 text-onbrand">Call to confirm</a>
-          {chat && (
-            <a
-              href={wa(chat, ready ? summary : "Hello Rick Investments, I would like to ask about an order.")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-ghost inline-flex items-center gap-2 text-lg"
-            >
-              <WhatsAppIcon className="h-5 w-5" /> WhatsApp to confirm ›
-            </a>
-          )}
-        </div>
-        <p className="soft mt-4 text-sm">
-          Delivery fee is confirmed on the call. <a href="/delivery" className="link">Rates and terms ›</a> We never ask for card details on this site.
+        <p className="soft mt-1 text-sm">
+          You pay after we call to confirm: transfer, POS or cash. <a href="/delivery" className="link">Delivery rates ›</a>
         </p>
+        {lines.length > 0 && (
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            <input type="hidden" name="items" value={JSON.stringify(lines.map((l) => ({ product: l.p.name, quantity: l.quantity, unit: l.unit })))} />
+            <input type="hidden" name="total" value={goods} />
+            <input type="hidden" name="fulfilment" value={where === "pickup" ? "pickup" : "delivery"} />
+            <input type="hidden" name="delivery_state" value={where === "pickup" ? "" : where} />
+            <input name="company_fax" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-semibold">
+                Your name
+                <input className={box} name="customer_name" autoComplete="name" maxLength={100} required />
+              </label>
+              <label className="block text-sm font-semibold">
+                Phone number we can call
+                <input className={box} name="customer_phone" type="tel" autoComplete="tel" maxLength={30} required />
+              </label>
+            </div>
+            {where !== "pickup" && (
+              <label className="block text-sm font-semibold">
+                Delivery address
+                <textarea className={box} name="address" rows={2} autoComplete="street-address" maxLength={300} required />
+              </label>
+            )}
+            <label className="block text-sm font-semibold">
+              Anything else? <span className="soft font-normal">(optional)</span>
+              <textarea className={box} name="notes" rows={2} maxLength={500} />
+            </label>
+            {placed?.error && (
+              <p role="alert" className="rounded-[10px] bg-danger/15 px-4 py-3 font-semibold text-danger">
+                {placed.error}
+              </p>
+            )}
+            <button disabled={sending || !ready} className="btn w-full bg-brand py-3 text-lg text-onbrand disabled:opacity-50">
+              {sending ? "Sending…" : "Place order"}
+            </button>
+            <p className="soft text-sm">
+              Your order goes straight to our team and we call you to confirm. We never ask for card details on this site, and we use
+              your details only for this order (<a href="/privacy" className="link">privacy policy</a>).
+            </p>
+          </form>
+        )}
+        </>
+        )}
       </div>
     </div>
   );

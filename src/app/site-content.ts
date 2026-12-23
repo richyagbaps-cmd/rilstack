@@ -48,7 +48,7 @@ export const getProducts = () =>
 export const telephone = (number: string) => `tel:${number.replace(/[^+\d]/g, "")}`;
 
 /** A WhatsApp chat with the number, with a first message already typed. A Nigerian 0... number becomes +234. */
-export function whatsapp(number: string, message = "Hello Rick Investments, I would like to ask about an order.") {
+export function whatsapp(number: string, message = "Hello Rick Investments, I have a question.") {
   let digits = number.replace(/\D/g, "");
   if (digits.startsWith("0")) digits = `234${digits.slice(1)}`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;

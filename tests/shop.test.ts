@@ -56,6 +56,16 @@ test("website orders take prices from the list, never from the customer", async 
   await no(web("Tilapia", "1", "carton", 100000, { customer_phone: "12" }), /phone number/);
 });
 
+test("a website order lands in the staff queue with the customer's delivery state", async () => {
+  const { id } = await web("Tilapia", "1", "carton", 100000, { delivery_state: "Kano" });
+  const { order } = (await getOrder(database, people.marketing_manager, id))!;
+  assert.equal(order.source, "website");
+  assert.equal(order.delivery_state, "Kano");
+  const pickup = await web("Tilapia", "1", "carton", 100000, { fulfilment: "pickup", address: "", delivery_state: "" });
+  assert.equal((await getOrder(database, people.marketing_manager, pickup.id))!.order.delivery_state, "");
+  await no(web("Tilapia", "1", "carton", 100000, { delivery_state: "Atlantis" }), /state/);
+});
+
 test("a website order is confirmed by hand and cannot be returned", async () => {
   const { id } = await web("Tilapia", "1", "carton", 100000);
   await no(act(database, people.marketing_manager, id, "return", { note: "No" }), /./);
