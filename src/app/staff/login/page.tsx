@@ -12,7 +12,7 @@ export default function Login() {
     <main className="flex min-h-screen flex-col bg-canvas">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
         <div className="card !p-7 sm:!p-9">
-          <Image src="/images/rick-investments-logo.png" alt="Rick Investments Limited" width={871} height={900} className="mx-auto h-auto w-28" priority />
+          <Image src="/images/rick-investments-logo.png" alt="Rick Investments Limited" width={871} height={900} className="mx-auto h-auto w-24 rounded-2xl bg-white p-2 shadow-lg shadow-violet-900/40 ring-1 ring-white/10" priority />
           <h1 className="mb-6 mt-5 title text-center">Staff login</h1>
           <ActionForm action={login} submit="Log in" wide>
             {test ? (

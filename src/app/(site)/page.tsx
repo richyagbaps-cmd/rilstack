@@ -63,7 +63,7 @@ export default async function Home() {
         <div>
           <h2 className="headline">Get in touch</h2>
           <p className="soft mt-3 text-lg">To place an order or ask about stock, call us or visit the office.</p>
-          <Image src="/images/rick-investments-logo.png" alt="" width={871} height={900} className="mt-8 hidden h-auto w-40 lg:block" />
+          <Image src="/images/rick-investments-logo.png" alt="" width={871} height={900} className="mt-8 hidden h-auto w-40 rounded-3xl bg-white p-3 shadow-2xl shadow-violet-900/50 ring-1 ring-white/10 lg:block" />
         </div>
         <Contact site={site} />
       </section>

@@ -56,8 +56,8 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
       )}
       {director ? (
         <>
-          {others.length > 0 && <TeamWork orders={others} who={who} gate={gate} />}
           <DirectorTop query={database.query} />
+          {others.length > 0 && <TeamWork orders={others} who={who} gate={gate} />}
         </>
       ) : (
         <section>

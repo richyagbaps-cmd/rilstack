@@ -16,7 +16,7 @@ export default async function Page() {
       <PageHead title="About us" />
       <div className="wrap grid items-start gap-12 py-16 md:grid-cols-[1.6fr_1fr] md:py-20">
         <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed">{site.about}</p>
-        <div className="card mx-auto w-full max-w-xs !p-10">
+        <div className="mx-auto w-full max-w-xs rounded-3xl bg-white p-10 shadow-2xl shadow-violet-900/40 ring-1 ring-white/10">
           <Image
             src="/images/rick-investments-logo.png"
             alt="The company emblem: a man holding up a crest with two ears of grain"
