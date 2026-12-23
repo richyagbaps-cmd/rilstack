@@ -13,8 +13,8 @@ export function Icon({ d, className = "h-6 w-6" }: { d: string; className?: stri
 /** The heading band at the top of every inner page. */
 export function PageHead({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="border-b border-line bg-canvas">
-      <div className="wrap py-12 md:py-16">
+    <div className="hero grid-lines relative overflow-hidden border-b border-line bg-deep">
+      <div className="wrap relative z-10 py-14 md:py-20">
         <h1 className="headline">{title}</h1>
         {children && <div className="soft mt-3 max-w-2xl text-lg">{children}</div>}
       </div>
@@ -37,8 +37,8 @@ export function Services({ site }: { site: Site }) {
       {site.services.map((service) => {
         const kind = KINDS.find((k) => k.words.test(service.title)) ?? KINDS.at(-1)!;
         return (
-          <li key={service.title} className="card !p-6">
-            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-sky text-accent">
+          <li key={service.title} className="card lift !p-6">
+            <span className="icon-tile flex h-12 w-12 items-center justify-center rounded-xl">
               <Icon d={kind.icon} />
             </span>
             <h3 className="mt-4 text-lg font-bold">{service.title}</h3>
@@ -61,9 +61,14 @@ export function Steps() {
   return (
     <ol className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
       {STEPS.map(([title, text], i) => (
-        <li key={title} className="border-t-2 border-accent pt-5">
-          <span className="text-sm font-semibold text-accent">Step {i + 1}</span>
-          <h3 className="mt-1 text-lg font-bold">{title}</h3>
+        <li key={title} className="relative">
+          <div className="flex items-center gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-base font-bold text-white shadow-lg shadow-violet-900/50">
+              {i + 1}
+            </span>
+            {i < STEPS.length - 1 && <span className="hidden h-px flex-1 bg-gradient-to-r from-violet-400/60 to-transparent lg:block" aria-hidden="true" />}
+          </div>
+          <h3 className="mt-5 text-lg font-bold">{title}</h3>
           <p className="soft mt-1.5">{text}</p>
         </li>
       ))}
@@ -74,7 +79,7 @@ export function Steps() {
 export function Contact({ site }: { site: Site }) {
   return (
     <dl className="grid gap-4 md:grid-cols-2">
-      <div className="card !p-6 md:col-span-2">
+      <div className="card lift !p-6 md:col-span-2">
         <dt className="soft text-sm font-semibold">Call us</dt>
         {site.hotlines.map((number) => (
           <dd key={number} className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">

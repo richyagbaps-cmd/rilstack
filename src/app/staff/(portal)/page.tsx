@@ -22,7 +22,10 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="space-y-10">
       <header>
-        <h1 className="title">
+        <p className="text-sm font-semibold text-accent">
+          {greeting()}, {user.name.split(" ")[0]} · {new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" }).format(new Date())}
+        </p>
+        <h1 className="title mt-1">
           {mine.length === 0 ? "Nothing is waiting on you" : mine.length === 1 ? "1 order needs you" : `${mine.length} orders need you`}
         </h1>
         <p className="soft mt-1">
@@ -73,4 +76,9 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
       )}
     </div>
   );
+}
+
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Lagos" }).format(new Date()));
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }

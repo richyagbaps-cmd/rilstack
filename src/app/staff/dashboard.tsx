@@ -19,6 +19,10 @@ const JOBS: [string, string, string][] = [
   ["Bring in old records", "/staff/finance/import", "records"],
   ["Change the website", "/staff/site", "/staff/site"],
 ];
+const MARK: Record<string, string> = {
+  "Cash and bank": "bank", "Customers owe": "/staff/customers", "Sales today": "/staff/reports", "Sales this month": "/staff/reports",
+  "Sales this year": "/staff/reports", "Net profit this month": "/staff/finance", "Commission we owe": "/staff/commission", "Bills due this week": "bill",
+};
 const SHOWN = ["Sales today", "Sales this month", "Sales this year", "Cash and bank", "Customers owe", "Commission we owe", "Net profit this month"];
 
 /** The director's shortcuts and money at a glance. */
@@ -44,11 +48,13 @@ export async function DirectorTop({ query }: { query: Query }) {
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {cards.filter(([label]) => SHOWN.includes(label)).map(([label, value, href]) => (
             <div key={label} className="stat">
+              <span className="icon-tile absolute right-4 top-4 hidden h-8 w-8 items-center justify-center rounded-lg sm:flex" aria-hidden="true"><Icon name={MARK[label] ?? "/staff/reports"} className="h-4 w-4" /></span>
               <dt>{label}</dt>
               <dd><Link className="hover:underline" href={href}>{typeof value === "number" ? naira(value) : value}</Link></dd>
             </div>
           ))}
           <div className="stat">
+            <span className="icon-tile absolute right-4 top-4 hidden h-8 w-8 items-center justify-center rounded-lg sm:flex" aria-hidden="true"><Icon name="bill" className="h-4 w-4" /></span>
             <dt>Bills due this week</dt>
             <dd><Link className="hover:underline" href="/staff/finance/bills">{naira(dueTotal)}</Link></dd>
             {due.length > 0 && <p className="text-sm text-ink/70">{due.length} {due.length === 1 ? "bill" : "bills"}</p>}
@@ -128,7 +134,7 @@ export async function DirectorTop({ query }: { query: Query }) {
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {JOBS.map(([label, href, icon]) => (
             <li key={href}>
-              <Link href={href} className="card flex h-full items-center gap-3 !p-3.5 text-sm font-semibold leading-snug transition-colors hover:border-accent">
+              <Link href={href} className="card lift flex h-full items-center gap-3 !p-3.5 text-sm font-semibold leading-snug">
                 <Icon name={icon} className="h-5 w-5 text-accent" />
                 {label}
               </Link>

@@ -17,7 +17,7 @@ export function StaffNav({ links, waiting }: { links: [string, string][]; waitin
   const crowded = links.length > ON_BAR + 1;
   const hiddenHere = crowded && links.findIndex(([href]) => href === here) >= ON_BAR;
   const item =
-    "group relative flex flex-1 flex-col items-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1.5 text-xs font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white aria-[current]:bg-white/[0.14] aria-[current]:font-semibold aria-[current]:text-white lg:flex-none lg:flex-row lg:gap-3 lg:px-3 lg:py-2.5 lg:text-[0.9375rem]";
+    "side-link group relative flex flex-1 flex-col items-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1.5 text-xs font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white aria-[current]:bg-white/[0.14] aria-[current]:font-semibold aria-[current]:text-white lg:flex-none lg:flex-row lg:gap-3 lg:px-3 lg:py-2.5 lg:text-[0.9375rem]";
   return (
     <>
       {more && (

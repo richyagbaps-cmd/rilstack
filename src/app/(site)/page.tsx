@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { COMPANY } from "../company";
 import { getSite, telephone } from "../site-content.ts";
 import { Contact, Icon, Services, Steps } from "./sections.tsx";
@@ -17,27 +16,39 @@ export default async function Home() {
   const site = await getSite();
   return (
     <>
-      <section className="hero relative overflow-hidden bg-deep text-white">
-        <div className="wrap relative grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[1.25fr_1fr]">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#ffc21a]">Consumables trading, Lagos</p>
-            <h1 className="mt-4 text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-              Food and agricultural supplies you can rely on
+      <section className="hero grid-lines relative overflow-hidden bg-deep text-white">
+        <div className="wrap relative z-10 grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[1.2fr_1fr] lg:py-28">
+          <div className="rise">
+            <p className="pill text-white/85">
+              <span className="live-dot" aria-hidden="true" />
+              Taking orders now · Okota, Lagos
+            </p>
+            <h1 className="mt-6 text-4xl font-bold leading-[1.06] tracking-tight [text-wrap:balance] sm:text-5xl lg:text-[3.6rem]">
+              Food and agricultural supplies <span className="text-gradient">you can rely on</span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">{site.intro}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#order" className="btn bg-brand text-white">See prices and order</a>
-              <a href={telephone(site.hotlines[0])} className="btn border border-white/40 text-white hover:bg-white/10">
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/75">{site.intro}</p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <a href="#order" className="btn bg-brand px-6 py-3 text-white">See prices and order</a>
+              <a href={telephone(site.hotlines[0])} className="btn border border-white/25 bg-white/5 px-6 py-3 text-white backdrop-blur hover:bg-white/10">
                 Call {site.hotlines[0]}
               </a>
             </div>
+            <p className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/60">
+              <span>RC {COMPANY.rc}</span>
+              <span aria-hidden="true">·</span>
+              <span>NAFDAC registered products</span>
+              <span aria-hidden="true">·</span>
+              <span>Signed invoice with every order</span>
+            </p>
           </div>
-          <ul className="grid gap-px overflow-hidden rounded-xl border border-white/15 bg-white/10 sm:grid-cols-2">
+          <ul className="glass rise rise-2 grid gap-px overflow-hidden rounded-2xl sm:grid-cols-2">
             {FACTS.map(([icon, title, text]) => (
-              <li key={title} className="bg-deep/90 p-5 backdrop-blur">
-                <Icon d={icon} className="h-6 w-6 text-[#ffc21a]" />
-                <p className="mt-3 font-semibold">{title}</p>
-                <p className="mt-1 text-sm text-white/70">{text}</p>
+              <li key={title} className="p-6">
+                <span className="icon-tile flex h-11 w-11 items-center justify-center rounded-xl">
+                  <Icon d={icon} className="h-5 w-5" />
+                </span>
+                <p className="mt-4 font-semibold">{title}</p>
+                <p className="mt-1 text-sm leading-relaxed text-white/65">{text}</p>
               </li>
             ))}
           </ul>
@@ -59,11 +70,25 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="wrap grid items-start gap-12 py-16 md:py-24 lg:grid-cols-[1fr_2fr]">
+      <section className="wrap py-16 md:py-24">
+        <div className="cta-band relative overflow-hidden rounded-3xl px-6 py-12 text-white sm:px-12 md:py-16">
+          <div className="grid items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
+            <div>
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Ready to place an order?</h2>
+              <p className="mt-3 max-w-xl text-lg text-white/75">Make your list above and send it, or call us. We confirm every order by phone before you pay.</p>
+            </div>
+            <div className="flex flex-wrap gap-3 lg:justify-end">
+              <a href="#order" className="btn bg-white px-6 py-3 font-semibold text-[#2e1065] hover:bg-white/90">Make your list</a>
+              <a href={telephone(site.hotlines[0])} className="btn border border-white/30 px-6 py-3 text-white hover:bg-white/10">Call {site.hotlines[0]}</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="wrap grid items-start gap-12 pb-16 md:pb-24 lg:grid-cols-[1fr_2fr]">
         <div>
           <h2 className="headline">Get in touch</h2>
-          <p className="soft mt-3 text-lg">To place an order or ask about stock, call us or visit the office.</p>
-          <Image src="/images/rick-investments-logo.png" alt="" width={871} height={900} className="mt-8 hidden h-auto w-40 rounded-3xl bg-white p-3 shadow-2xl shadow-violet-900/50 ring-1 ring-white/10 lg:block" />
+          <p className="soft mt-3 text-lg">To ask about stock or prices, call us or visit the office.</p>
         </div>
         <Contact site={site} />
       </section>

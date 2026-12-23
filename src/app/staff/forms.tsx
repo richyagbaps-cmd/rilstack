@@ -10,7 +10,7 @@ export const field =
 
 const BUTTONS = {
   primary: "bg-brand text-white",
-  plain: "bg-sky text-ink",
+  plain: "border border-line bg-surface text-ink hover:border-accent/60 hover:bg-pale",
   danger: "bg-danger text-white",
 };
 

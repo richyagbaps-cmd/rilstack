@@ -7,7 +7,7 @@ import { Nav } from "./nav.tsx";
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="desk site flex min-h-screen flex-col bg-surface">
-      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+      <header className="site-header sticky top-0 z-30 border-b border-line">
         <div className="wrap flex h-16 items-center justify-between gap-6">
           <Link href="/" className="flex items-center gap-3">
             <Image src="/icons/rick-investments-badge.png" alt="" width={36} height={36} priority className="rounded-full" />
