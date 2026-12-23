@@ -68,7 +68,7 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
             <li key={p.name} className={`flex flex-col rounded-[18px] bg-deep p-6 ${on ? "ring-2 ring-accent" : ""}`}>
               {p.image && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.image} alt="" loading="lazy" className="mx-auto mb-5 aspect-[4/3] w-full object-contain" />
+                <img src={p.image} alt="" loading="lazy" className="mx-auto mb-5 aspect-[4/3] w-full rounded-xl object-cover" />
               )}
               {p.category && <p className="eyebrow">{p.category}</p>}
               <h3 className="mt-1 text-[1.0625rem] font-semibold leading-snug">{p.name}</h3>

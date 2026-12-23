@@ -13,7 +13,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <header className="site-header sticky top-0 z-30">
         <div className="wrap relative flex h-12 items-center justify-between gap-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <Image src="/icons/rick-investments-badge.png" alt="" width={28} height={28} priority className="rounded-full" />
+            <Image src="/images/rick-investments-logo-white.png" alt="" width={35} height={36} priority className="h-9 w-auto" />
             <span className="text-sm font-semibold leading-tight">{COMPANY.name}</span>
           </Link>
           <div className="flex items-center gap-3 md:gap-7">
@@ -28,12 +28,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <footer className="bg-surface text-[0.8125rem] leading-relaxed">
         <div className="wrap grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
-            <p className="flex items-center gap-2.5 font-semibold">
-              <Image src="/icons/rick-investments-badge.png" alt="" width={24} height={24} className="rounded-full" />
+            <p className="flex items-center gap-3 font-semibold">
+              <Image src="/images/rick-investments-logo-white.png" alt="" width={58} height={60} className="h-14 w-auto" />
               {COMPANY.name}
             </p>
             <p className="soft mt-3 max-w-sm">
-              A consumables trading company in Lagos, Nigeria. Registered with the Corporate Affairs Commission, RC {COMPANY.rc}. Every product we sell is registered with NAFDAC.
+              A consumables trading company in Lagos, Nigeria. Registered with the Corporate Affairs Commission, RC {COMPANY.rc}. Every product we sell is registered with NAFDAC; registration can be checked in person at our office.
             </p>
             <p className="soft mt-3 max-w-sm">Prices on this site are a guide. Every order is confirmed by phone before you pay. We never ask for card details online.</p>
           </div>
@@ -64,6 +64,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               <li className="soft">NAFDAC registered products</li>
               <li><Link href="/privacy" className={foot}>Privacy note</Link></li>
               <li><Link href="/terms" className={foot}>Terms</Link></li>
+              <li><Link href="/credits" className={foot}>Photo credits</Link></li>
             </ul>
           </div>
         </div>

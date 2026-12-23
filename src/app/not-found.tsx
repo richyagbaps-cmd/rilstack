@@ -7,7 +7,7 @@ export default function NotFound() {
     <main className="desk hero grid-lines relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-canvas px-6 py-16 text-center">
       <div className="relative">
         <Link href="/" className="mx-auto inline-flex items-center gap-3 font-bold">
-          <Image src="/icons/rick-investments-badge.png" alt="" width={40} height={40} className="rounded-full" />
+          <Image src="/images/rick-investments-logo-white.png" alt="" width={58} height={60} className="h-14 w-auto" />
           {COMPANY.name}
         </Link>
         <p className="mt-12 text-7xl font-bold tracking-tight text-gradient sm:text-8xl">404</p>

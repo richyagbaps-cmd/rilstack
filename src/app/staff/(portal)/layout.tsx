@@ -53,9 +53,7 @@ export default async function PortalLayout({ children }: { children: React.React
     <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[15.5rem_1fr] print:block print:bg-white">
       <header className="border-white/10 bg-black text-white lg:sticky lg:border-r lg:top-0 lg:flex lg:h-screen lg:flex-col lg:gap-7 lg:overflow-y-auto lg:px-3 lg:py-5 print:hidden">
         <Link href="/staff" className="hidden items-center gap-3 px-2 lg:flex">
-          <span className="shrink-0 overflow-hidden rounded-full bg-surface p-1">
-            <Image src="/icons/rick-investments-badge.png" alt="" width={34} height={34} />
-          </span>
+          <Image src="/images/rick-investments-logo-white.png" alt="" width={44} height={46} className="h-11 w-auto shrink-0" />
           <span className="font-semibold leading-tight">Rick Investments</span>
         </Link>
         <StaffNav
@@ -80,7 +78,7 @@ export default async function PortalLayout({ children }: { children: React.React
       <div className="site-header sticky top-0 z-20 print:hidden">
         <div className="mx-auto flex h-11 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
           <Link href="/staff/account" className="flex min-w-0 items-center gap-2.5 text-sm">
-            <Image src="/icons/rick-investments-badge.png" alt="" width={22} height={22} className="rounded-full lg:hidden" />
+            <Image src="/images/rick-investments-logo-white.png" alt="" width={27} height={28} className="h-7 w-auto lg:hidden" />
             <span className="truncate font-semibold">{user.name}</span>
             <span className="hidden rounded-full bg-pale px-2.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-[color:var(--text-secondary)] sm:inline">
               {user.signs ? "Signing for director" : ROLES[user.role]}

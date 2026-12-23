@@ -12,7 +12,7 @@ export default function Login() {
     <main className="flex min-h-screen flex-col bg-black">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
         <div className="rounded-[18px] border border-white/[0.12] bg-surface p-8">
-          <Image src="/icons/rick-investments-badge.png" alt="Rick Investments Limited" width={56} height={56} className="mx-auto rounded-full" priority />
+          <Image src="/images/rick-investments-logo-white.png" alt="Rick Investments Limited" width={116} height={120} className="mx-auto h-28 w-auto" priority />
           <h1 className="mb-7 mt-8 text-center text-[2.125rem] font-semibold leading-tight tracking-tight">Staff</h1>
           <ActionForm action={login} submit="Log in" wide>
             {test ? (

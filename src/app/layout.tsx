@@ -11,7 +11,7 @@ export const viewport = { themeColor: "#000000" };
 export const metadata: Metadata = {
   title: { default: COMPANY.name, template: `%s | ${COMPANY.name}` },
   description: `${COMPANY.name}, a consumables trading company in Lagos, Nigeria. Food, supplements, agricultural products and field contracts.`,
-  icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
+  icons: { icon: [{ url: "/favicon.png", type: "image/png" }, { url: "/favicon.ico" }], apple: "/apple-touch-icon.png" },
 };
 
 export default function RootLayout({

@@ -9,7 +9,7 @@ const DEFAULTS: Site = {
   about: `${COMPANY.name} is a consumables trading company in Lagos, Nigeria, registered with the Corporate Affairs Commission under RC ${COMPANY.rc}.\n\nWe trade frozen fish, stockfish, raw food items, packaged food, supplements and general agricultural products, and we take on field-related contracts.`,
   hotlines: [COMPANY.phone],
   whatsapp: COMPANY.phone,
-  hours: "",
+  hours: "Monday to Sunday, 6am to 6pm",
   address: COMPANY.address,
   email: COMPANY.email,
   services: [
