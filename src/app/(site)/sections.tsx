@@ -80,7 +80,7 @@ export function Steps() {
 export function Contact({ site }: { site: Site }) {
   return (
     <dl className="grid gap-4 md:grid-cols-2">
-      <div className="card lift !p-6 md:col-span-2">
+      <div className="card lift !p-6">
         <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M6 4 H9 L11 9 L8.5 11 C9.5 13 11 14.5 13 15.5 L15 13 L20 15 V18 C20 20 18 20 17 20 C10 19 5 14 4 7 C4 5 5 4 6 4Z" className="h-4 w-4" /></span>Call us</dt>
         {site.hotlines.map((number) => (
           <dd key={number} className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -98,6 +98,15 @@ export function Contact({ site }: { site: Site }) {
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.address)}`} className="link mt-2 block" rel="noopener">
             Find us on the map
           </a>
+        </dd>
+      </div>
+      <div className="card lift !p-6">
+        <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#25D366]/15 text-[#4ade80] ring-1 ring-[#25D366]/30"><WhatsAppIcon className="h-4 w-4" /></span>WhatsApp</dt>
+        <dd className="mt-2">
+          <a href={COMPANY.whatsapp} target="_blank" rel="noopener noreferrer" className="btn mt-1 inline-flex items-center gap-2 bg-[#25D366] text-[#0b2e17] hover:brightness-105">
+            <WhatsAppIcon className="h-5 w-5" /> Chat with us
+          </a>
+          <p className="soft mt-2 text-sm">{COMPANY.phone}</p>
         </dd>
       </div>
       <div className="card lift !p-6">
@@ -153,9 +162,35 @@ export function OrderBand({ site, href = "/#order" }: { site: Site; href?: strin
           <div className="flex flex-wrap gap-3 lg:justify-end">
             <a href={href} className="btn bg-white px-6 py-3 font-semibold text-[#2e1065] hover:bg-white/90">Make your list</a>
             <a href={telephone(site.hotlines[0])} className="btn border border-white/30 px-6 py-3 text-white hover:bg-white/10">Call {site.hotlines[0]}</a>
+            <a href={COMPANY.whatsapp} target="_blank" rel="noopener noreferrer" className="btn inline-flex items-center gap-2 bg-[#25D366] px-6 py-3 font-semibold text-[#0b2e17] hover:brightness-105">
+              <WhatsAppIcon className="h-5 w-5" /> WhatsApp
+            </a>
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+const CHAT = "M12 3 a9 9 0 0 0 -7.8 13.5 L3 21 l4.6 -1.2 A9 9 0 1 0 12 3Z M8.8 7.8 c.3 -.3 .8 -.3 1 .1 l.9 1.8 c.1 .3 0 .6 -.2 .8 l-.6 .6 c.6 1.3 1.6 2.3 2.9 2.9 l.6 -.6 c.2 -.2 .5 -.3 .8 -.2 l1.8 .9 c.4 .2 .4 .7 .1 1 l-.8 .8 c-.6 .6 -1.6 .7 -2.4 .3 c-2.2 -1.1 -3.9 -2.8 -5 -5 c-.4 -.8 -.3 -1.8 .3 -2.4Z";
+
+/** Chat with us on WhatsApp. */
+export function WhatsAppIcon({ className = "h-6 w-6" }: { className?: string }) {
+  return <Icon d={CHAT} className={className} />;
+}
+
+/** A round green button in the corner of every page. */
+export function WhatsAppFloat() {
+  return (
+    <a
+      href={COMPANY.whatsapp}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Chat with us on WhatsApp"
+      className="group fixed bottom-36 right-4 z-40 flex items-center gap-2 rounded-full bg-[#25D366] p-3.5 text-[#0b2e17] shadow-[0_12px_30px_-8px_rgba(37,211,102,0.7)] ring-1 ring-white/20 transition-transform hover:scale-105 md:bottom-6 md:right-6 md:px-5 print:hidden"
+    >
+      <WhatsAppIcon className="h-6 w-6" />
+      <span className="hidden text-sm font-bold md:inline">Chat on WhatsApp</span>
+    </a>
   );
 }

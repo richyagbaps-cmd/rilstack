@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { COMPANY } from "../company";
 import { Nav } from "./nav.tsx";
+import { WhatsAppFloat } from "./sections.tsx";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -41,6 +42,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             <p className="mt-2">
               <a href={COMPANY.phoneHref} className="hover:text-white hover:underline">{COMPANY.phone}</a>
               <br />
+              <a href={COMPANY.whatsapp} target="_blank" rel="noopener noreferrer" className="hover:text-white hover:underline">WhatsApp us</a>
+              <br />
               <a href={`mailto:${COMPANY.email}`} className="break-words hover:text-white hover:underline">{COMPANY.email}</a>
             </p>
           </div>
@@ -62,6 +65,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </div>
         </div>
       </footer>
+      <WhatsAppFloat />
       <Analytics />
     </div>
   );
