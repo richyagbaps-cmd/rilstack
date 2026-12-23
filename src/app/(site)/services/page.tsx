@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getSite } from "../../site-content.ts";
-import { OrderBand, PageHead, Services, Steps } from "../sections.tsx";
+import { OrderBand, PageHead, SectionHead, Services, Steps } from "../sections.tsx";
 
 export const revalidate = 3600;
 export const metadata: Metadata = {
@@ -13,12 +13,20 @@ export default async function Page() {
   return (
     <>
       <PageHead title="What we do">{site.intro}</PageHead>
-      <div className="wrap py-16 md:py-20">
-        <Services site={site} />
-        <h2 className="headline mb-10 mt-20">How to order</h2>
-        <Steps />
-      </div>
-      <OrderBand site={site} />
+      <section className="bg-canvas">
+        <div className="wrap pb-20 md:pb-28">
+          <Services site={site} tile="bg-deep" />
+        </div>
+      </section>
+      <section className="bg-deep">
+        <div className="wrap py-20 md:py-28">
+          <div className="mb-12">
+            <SectionHead title="How ordering works." sub="Four steps, and nothing is paid until we have spoken." />
+          </div>
+          <Steps tile="bg-canvas" />
+        </div>
+      </section>
+      <OrderBand site={site} surface="bg-canvas" />
     </>
   );
 }

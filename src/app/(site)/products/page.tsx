@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getProducts, getSite, telephone } from "../../site-content.ts";
-import { OrderBand, PageHead, Services } from "../sections.tsx";
+import { OrderBand, PageHead, SectionHead, Services } from "../sections.tsx";
 import { Shop } from "../shop.tsx";
 
 export const revalidate = 3600;
@@ -15,18 +15,22 @@ export default async function Page() {
   return (
     <>
       <PageHead title="Our products">
-        {products.length ? "Order below, or call " : "To ask what we have in stock today, call "}
+        {products.length ? "Real prices, updated by our team. Build a list, then call " : "To ask what we have in stock today, call "}
         <a href={telephone(site.hotlines[0])} className="link whitespace-nowrap">
           {site.hotlines[0]}
         </a>
         .
       </PageHead>
       <Shop />
-      <div className="wrap py-16 md:py-24">
-        <h2 className="headline mb-10">What we trade</h2>
-        <Services site={site} />
-      </div>
-      <OrderBand site={site} href="#order" />
+      <section className="bg-deep">
+        <div className="wrap py-20 md:py-28">
+          <div className="mb-12">
+            <SectionHead title="What we trade." />
+          </div>
+          <Services site={site} tile="bg-canvas" />
+        </div>
+      </section>
+      <OrderBand site={site} href="#order" surface="bg-canvas" />
     </>
   );
 }

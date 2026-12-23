@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { Figtree } from "next/font/google";
+import { Inter } from "next/font/google";
 import { COMPANY } from "./company";
 import "../styles/globals.css";
 
-const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
+// One family everywhere: the system face on Apple devices, Inter on the rest.
+const body = Inter({ subsets: ["latin"], variable: "--font-body" });
+
+export const viewport = { themeColor: "#000000" };
 
 export const metadata: Metadata = {
   title: { default: COMPANY.name, template: `%s | ${COMPANY.name}` },

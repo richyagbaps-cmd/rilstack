@@ -40,7 +40,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           To
           <input className={field} type="date" name="to" defaultValue={to} />
         </label>
-        <button className="btn bg-brand text-white">Show</button>
+        <button className="btn bg-brand text-onbrand">Show</button>
         {kind && people.length > 0 && (
           <label className="text-sm font-medium sm:col-span-2">
             {WHO[kind]}

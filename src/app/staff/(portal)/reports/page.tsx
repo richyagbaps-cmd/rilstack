@@ -82,7 +82,7 @@ function Filters({ tab, chosen, dims, all, children }: { tab: string; chosen: Pi
               <input type="checkbox" name="ordered" value="1" defaultChecked={chosen.ordered} /> Use the day of the order, not the day the invoice was signed
             </label>
           )}
-          <button className="btn bg-brand text-white">Show</button>
+          <button className="btn bg-brand text-onbrand">Show</button>
           {Object.keys(chosen.filters).length > 0 && (
             <Link className="text-sm underline" href={`/staff/reports?tab=${tab}&${address({ ...chosen, filters: {} })}`}>
               Clear the filters

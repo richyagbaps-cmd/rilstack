@@ -37,7 +37,8 @@ export default async function SiteContent() {
         />
         <Long label="About the company" name="about" rows={7} value={site.about} />
         <Long label="Phone numbers" name="hotlines" rows={3} value={site.hotlines.join("\n")} hint="One on each line." />
-        <Long label="Opening hours (optional)" name="hours" rows={2} value={site.hours} />
+        <Text label="WhatsApp number" name="whatsapp" value={site.whatsapp} hint="Every WhatsApp button on the website chats with this number." />
+        <Long label="Opening hours (optional)" name="hours" rows={2} value={site.hours} hint="Write it like: Mon-Sat 8:00-18:00. The website then shows Open or Closed." />
         <Text label="Address" name="address" value={site.address} />
         <Text label="Email" name="email" type="email" value={site.email} />
       </ActionForm>

@@ -14,7 +14,7 @@ export default function NotFound() {
         <h1 className="headline mt-4">Page not found</h1>
         <p className="soft mx-auto mt-3 max-w-md text-lg">This page doesn&apos;t exist or has been moved. These will get you back on track.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/" className="btn bg-brand text-white">Go to the home page</Link>
+          <Link href="/" className="btn bg-brand text-onbrand">Go to the home page</Link>
           <Link href="/products" className="btn border border-line bg-surface text-ink">See our products</Link>
           <Link href="/contact" className="btn border border-line bg-surface text-ink">Contact us</Link>
         </div>

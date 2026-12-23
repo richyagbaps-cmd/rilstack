@@ -288,7 +288,7 @@ export function HistoryReview({ id, sheets, choices: given, fields, problems, as
       <section className="card space-y-4">
         <Trouble error={error} />
         {dirty || !ready ? (
-          <button disabled={busy || !dirty} onClick={save} className="btn bg-brand text-white disabled:opacity-50">{busy ? "Checking…" : dirty ? "Save and check again" : "Put right what is listed at the top"}</button>
+          <button disabled={busy || !dirty} onClick={save} className="btn bg-brand text-onbrand disabled:opacity-50">{busy ? "Checking…" : dirty ? "Save and check again" : "Put right what is listed at the top"}</button>
         ) : (
           <ActionForm action={decideHistory} hidden={{ import_id: id, action: "confirm" }} submit="Confirm and put it in the books" wide>
             <p className="text-sm text-ink/75">

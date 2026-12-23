@@ -112,6 +112,8 @@ export type Site = {
   intro: string;
   about: string;
   hotlines: string[];
+  /** The WhatsApp number customers chat on. */
+  whatsapp: string;
   hours: string;
   address: string;
   email: string;
@@ -126,6 +128,7 @@ export async function saveSite(database: Database, user: User, input: Input): Pr
     intro: text(input, "intro", "The introduction", 500),
     about: text(input, "about", "About the company", 5000),
     hotlines: lines(text(input, "hotlines", "At least one phone number", 300)),
+    whatsapp: optional(input, "whatsapp", 40),
     hours: optional(input, "hours", 300),
     address: text(input, "address", "The address"),
     email: text(input, "email", "The email address", 200),
@@ -136,6 +139,7 @@ export async function saveSite(database: Database, user: User, input: Input): Pr
   };
   if (!/^\S+@\S+\.\S+$/.test(site.email)) refuse("Enter a valid email address.");
   if (site.hotlines.some((h) => !/^[+\d][\d\s()-]{6,}$/.test(h))) refuse("Put one phone number on each line.");
+  if (site.whatsapp && !/^[+\d][\d\s()-]{6,}$/.test(site.whatsapp)) refuse("Enter the WhatsApp number in digits, like +234 811 688 3025.");
   await database.query(
     "insert into ops.settings (key, value) values ('site', $1::jsonb) on conflict (key) do update set value = excluded.value",
     [JSON.stringify(site)],

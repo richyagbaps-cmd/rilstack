@@ -8,6 +8,7 @@ const DEFAULTS: Site = {
     "We trade fish, food, supplements and agricultural products, and take on field contracts. Based in Okota, Lagos.",
   about: `${COMPANY.name} is a consumables trading company in Lagos, Nigeria, registered with the Corporate Affairs Commission under RC ${COMPANY.rc}.\n\nWe trade frozen fish, stockfish, raw food items, packaged food, supplements and general agricultural products, and we take on field-related contracts.`,
   hotlines: [COMPANY.phone],
+  whatsapp: COMPANY.phone,
   hours: "",
   address: COMPANY.address,
   email: COMPANY.email,
@@ -45,3 +46,13 @@ export const getProducts = () =>
   fetchRows("select name, description, availability, unit, price_kobo, unit_kg, id, has_image, category from ops.public_products order by lower(name)");
 
 export const telephone = (number: string) => `tel:${number.replace(/[^+\d]/g, "")}`;
+
+/** A WhatsApp chat with the number, with a first message already typed. A Nigerian 0... number becomes +234. */
+export function whatsapp(number: string, message = "Hello Rick Investments, I would like to ask about an order.") {
+  let digits = number.replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = `234${digits.slice(1)}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+/** Directions to the office. */
+export const mapLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;

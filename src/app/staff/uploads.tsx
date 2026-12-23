@@ -11,7 +11,7 @@ export function ProofUpload({ action, paymentId }: { action: (r: Result, f: Form
     <form action={run} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="payment_id" value={paymentId} />
       <input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required className="max-w-56 text-sm" />
-      <button disabled={pending} className="btn bg-brand !px-3 !py-1.5 text-sm text-white">{pending ? "Saving…" : "Attach"}</button>
+      <button disabled={pending} className="btn bg-brand !px-3 !py-1.5 text-sm text-onbrand">{pending ? "Saving…" : "Attach"}</button>
       {result?.error && <span className="w-full text-danger">{result.error}</span>}
       {result?.done && <span className="w-full text-leaf">{result.done}</span>}
     </form>
@@ -26,7 +26,7 @@ export function PictureUpload({ action, productId, has }: { action: (r: Result, 
       <form action={run} className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="product_id" value={productId} />
         <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required className="max-w-60 text-sm" />
-        <button disabled={pending} className="btn bg-brand !px-3 !py-1.5 text-sm text-white">{pending ? "Saving…" : has ? "Replace picture" : "Add picture"}</button>
+        <button disabled={pending} className="btn bg-brand !px-3 !py-1.5 text-sm text-onbrand">{pending ? "Saving…" : has ? "Replace picture" : "Add picture"}</button>
       </form>
       {has && (
         <form action={run}>

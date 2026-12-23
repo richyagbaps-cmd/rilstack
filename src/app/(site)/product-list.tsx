@@ -1,20 +1,18 @@
 import type { Row } from "../../lib/db.ts";
 import { AVAILABILITY, type Availability } from "../../lib/catalog.ts";
 
-const BADGE = { in_stock: "bg-mint", low: "bg-maize", out: "bg-pale" };
+const BADGE = { in_stock: "badge-in", low: "badge-low", out: "badge-out" };
 
 export function ProductList({ products }: { products: Row[] }) {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {products.map((p) => (
-        <li key={p.name} className="card flex flex-col gap-3 overflow-hidden !p-0">
+        <li key={p.name} className="flex flex-col gap-3 overflow-hidden rounded-[18px] bg-deep">
           {p.has_image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/product-image/${p.id}`} alt={p.name} loading="lazy" className="aspect-[4/3] w-full bg-pale object-cover" />
+            <img src={`/product-image/${p.id}`} alt={p.name} loading="lazy" className="aspect-[4/3] w-full object-contain p-6" />
           ) : (
-            <div className="grid aspect-[4/3] w-full place-items-center bg-gradient-to-br from-pale to-surface" aria-hidden>
-              <svg viewBox="0 0 24 24" className="h-10 w-10 text-accent/60" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 7.5 12 3 3 7.5m18 0-9 4.5m9-4.5v9L12 21m0-9L3 7.5m9 4.5v9M3 7.5v9L12 21" /></svg>
-            </div>
+            <div className="pt-6" aria-hidden />
           )}
           <div className="flex flex-col gap-3 px-6 pb-6">
           <div>
@@ -23,8 +21,8 @@ export function ProductList({ products }: { products: Row[] }) {
             </span>
           </div>
           <div>
-            <h3 className="break-words text-lg font-bold">{p.name}</h3>
-            {p.category && <p className="mt-0.5 text-sm text-accent">{p.category}</p>}
+            {p.category && <p className="eyebrow">{p.category}</p>}
+            <h3 className="mt-1 break-words text-[1.0625rem] font-semibold">{p.name}</h3>
             {p.description && <p className="soft mt-1">{p.description}</p>}
           </div>
           </div>

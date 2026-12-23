@@ -45,7 +45,7 @@ export function HistoryUpload() {
       <Reading progress={progress} />
       <Trouble error={error} />
       <div className="flex flex-wrap items-center gap-4">
-        <button disabled={busy} className="btn bg-brand text-white disabled:opacity-60">{busy ? "Reading…" : "Read it"}</button>
+        <button disabled={busy} className="btn bg-brand text-onbrand disabled:opacity-60">{busy ? "Reading…" : "Read it"}</button>
         <PhotoTips />
       </div>
     </form>

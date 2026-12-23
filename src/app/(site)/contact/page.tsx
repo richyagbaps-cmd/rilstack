@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getSite } from "../../site-content.ts";
-import { Contact, PageHead, Promises } from "../sections.tsx";
+import { Contact, PageHead, Promises, SectionHead } from "../sections.tsx";
 
 export const revalidate = 3600;
 export const metadata: Metadata = {
@@ -12,12 +12,20 @@ export default async function Page() {
   const site = await getSite();
   return (
     <>
-      <PageHead title="Contact">To place an order, call us or come to the office.</PageHead>
-      <div className="wrap py-16 md:py-20">
-        <Contact site={site} />
-        <h2 className="headline mb-8 mt-20">Why buy from us</h2>
-        <Promises />
-      </div>
+      <PageHead title="Contact">To place an order, call, WhatsApp or come to the office.</PageHead>
+      <section className="bg-canvas">
+        <div className="wrap max-w-3xl pb-20 md:pb-28">
+          <Contact site={site} />
+        </div>
+      </section>
+      <section className="bg-deep">
+        <div className="wrap py-20 md:py-28">
+          <div className="mb-12">
+            <SectionHead title="Why buy from us." />
+          </div>
+          <Promises tile="bg-canvas" />
+        </div>
+      </section>
     </>
   );
 }

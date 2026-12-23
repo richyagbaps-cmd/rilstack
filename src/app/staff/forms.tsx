@@ -9,7 +9,7 @@ export const field =
   "mt-1 w-full rounded-lg border border-ink/45 bg-surface px-3.5 py-2.5 text-base focus:border-accent";
 
 const BUTTONS = {
-  primary: "bg-brand text-white",
+  primary: "bg-brand text-onbrand",
   plain: "border border-line bg-surface text-ink hover:border-accent/60 hover:bg-pale",
   danger: "bg-danger text-white",
 };

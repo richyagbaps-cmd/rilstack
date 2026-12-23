@@ -141,7 +141,7 @@ export async function OrderExtras({ q, user, order, payments }: { q: Query; user
           {messages.map((m) => {
             const mine = m.user_id === user.id;
             return (
-              <li key={m.id} className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm ${mine ? "ml-auto bg-brand/25" : "bg-pale"}`}>
+              <li key={m.id} className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm ${mine ? "ml-auto bg-accent/25" : "bg-pale"}`}>
                 <p className="text-xs text-ink/70">{m.user_name} ({ROLES[m.role as Role]?.toLowerCase() ?? m.role}), {when(m.created_at)}</p>
                 <p className="mt-0.5 whitespace-pre-line break-words">{m.body}</p>
               </li>

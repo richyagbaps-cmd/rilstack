@@ -23,7 +23,7 @@ export function StaffNav({ links, waiting }: { links: [string, string][]; waitin
       {more && (
         <div className="fixed inset-0 z-30 bg-ink/40 lg:hidden" onClick={() => setMore(false)}>
           <div
-            className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] grid grid-cols-2 gap-1 rounded-xl bg-deep p-2 shadow-xl"
+            className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] grid grid-cols-2 gap-1 rounded-[18px] border border-white/10 bg-surface p-2"
             onClick={(e) => e.stopPropagation()}
           >
             {links.slice(ON_BAR).map(([href, label]) => (
@@ -42,7 +42,7 @@ export function StaffNav({ links, waiting }: { links: [string, string][]; waitin
       )}
       <nav
         aria-label="Staff"
-        className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-white/10 bg-deep px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:static lg:flex-col lg:gap-0.5 lg:border-0 lg:p-0"
+        className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-white/10 bg-black/90 backdrop-blur px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:static lg:flex-col lg:gap-0.5 lg:border-0 lg:p-0"
       >
         {links.map(([href, label], i) => (
           <Link
@@ -51,10 +51,10 @@ export function StaffNav({ links, waiting }: { links: [string, string][]; waitin
             aria-current={href === here ? "page" : undefined}
             className={`${item} ${crowded && i >= ON_BAR ? "hidden lg:flex" : "flex"}`}
           >
-            <Icon name={href} className="h-5 w-5 group-aria-[current]:text-[#ffc21a]" />
+            <Icon name={href} className="h-5 w-5 group-aria-[current]:text-accent" />
             {label}
             {href === "/staff" && waiting > 0 && (
-              <span key={waiting} className="absolute right-3 top-0.5 min-w-5 rounded-md bg-[#ffc21a] px-1.5 py-px text-center text-xs font-bold text-ink lg:static lg:ml-auto">
+              <span key={waiting} className="absolute right-3 top-0.5 min-w-5 rounded-full bg-accent px-1.5 py-px text-center text-xs font-bold text-white lg:static lg:ml-auto">
                 {waiting}
                 <span className="sr-only"> waiting on you</span>
               </span>
@@ -69,7 +69,7 @@ export function StaffNav({ links, waiting }: { links: [string, string][]; waitin
             aria-current={hiddenHere ? "page" : undefined}
             className={`${item} flex lg:hidden`}
           >
-            <svg viewBox="0 0 24 24" className={`h-5 w-5 ${hiddenHere ? "text-[#ffc21a]" : ""}`} fill="currentColor" aria-hidden>
+            <svg viewBox="0 0 24 24" className={`h-5 w-5 ${hiddenHere ? "text-accent" : ""}`} fill="currentColor" aria-hidden>
               <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
             </svg>
             More

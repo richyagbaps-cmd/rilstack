@@ -28,7 +28,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
         {bin && <input type="hidden" name="bin" value="1" />}
         {owing && <input type="hidden" name="owing" value="1" />}
         <input name="q" defaultValue={q} placeholder="Search by name or phone" className="w-full rounded-lg border border-ink/45 bg-surface px-3.5 py-2.5" />
-        <button className="btn bg-brand text-white">Search</button>
+        <button className="btn bg-brand text-onbrand">Search</button>
       </form>
       {money && !bin && (
         <dl className="grid gap-3 sm:grid-cols-3">

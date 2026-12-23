@@ -15,7 +15,7 @@ export function ReceiveForm({ id, k }: { id: string; k: string }) {
         <input name="name" required className="mt-1 w-full rounded-lg border border-ink/45 bg-surface px-3.5 py-2.5" />
       </label>
       {result?.error && <p role="alert" className="text-sm text-danger">{result.error}</p>}
-      <button disabled={pending} className="btn bg-brand text-white">{pending ? "Saving…" : "Confirm I received them"}</button>
+      <button disabled={pending} className="btn bg-brand text-onbrand">{pending ? "Saving…" : "Confirm I received them"}</button>
     </form>
   );
 }

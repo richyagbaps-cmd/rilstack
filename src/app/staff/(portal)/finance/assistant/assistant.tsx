@@ -160,7 +160,7 @@ export function Sorter({ lines: given, accounts, ready }: { lines: Suggestion[];
         <button
           disabled={busy || !ticked.length}
           onClick={save}
-          className="btn w-full bg-brand text-lg text-white ring-4 ring-pale disabled:opacity-50"
+          className="btn w-full bg-brand text-lg text-onbrand ring-4 ring-pale disabled:opacity-50"
         >
           {busy ? "Recording…" : ticked.length ? `Record ${ticked.length === 1 ? "1 line" : `${ticked.length} lines`}` : "Tick the lines that are right"}
         </button>
@@ -205,7 +205,7 @@ export function Chat({ ready }: { ready: boolean }) {
       <div className="mt-4 space-y-3" aria-live="polite">
         {said.map((s, i) =>
           "mine" in s ? (
-            <p key={i} className="ml-auto w-fit max-w-[85%] break-words rounded-xl bg-brand px-5 py-3 text-white">{s.mine}</p>
+            <p key={i} className="ml-auto w-fit max-w-[85%] break-words rounded-xl bg-brand px-5 py-3 text-onbrand">{s.mine}</p>
           ) : "error" in s ? (
             <p key={i} className="w-fit max-w-[85%] rounded-xl bg-peach px-5 py-3">{s.error}</p>
           ) : (
@@ -251,7 +251,7 @@ export function Chat({ ready }: { ready: boolean }) {
           <span className="sr-only">Message</span>
           <input className={`${field} !mt-0`} value={words} maxLength={500} onChange={(e) => setWords(e.target.value)} placeholder="The transfers to Musa are for diesel" />
         </label>
-        <button disabled={busy || !ready} className="btn bg-brand text-white disabled:opacity-60">Send</button>
+        <button disabled={busy || !ready} className="btn bg-brand text-onbrand disabled:opacity-60">Send</button>
       </form>
     </section>
   );

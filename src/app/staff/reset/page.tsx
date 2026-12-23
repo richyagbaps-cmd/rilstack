@@ -11,7 +11,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="flex min-h-screen flex-col bg-canvas">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-        <div className="card !p-7 sm:!p-9">
+        <div className="rounded-[18px] border border-white/[0.12] bg-surface p-8">
           <h1 className="title">Choose a new password</h1>
           <div className="mt-6">
             <ActionForm action={resetPassword} hidden={{ token }} submit="Save the new password" wide>

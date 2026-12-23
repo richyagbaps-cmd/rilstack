@@ -35,7 +35,7 @@ function detect(): Device {
   return "computer";
 }
 
-export function GetApp({ tone = "light", open: startOpen = false }: { tone?: "light" | "dark"; open?: boolean }) {
+export function GetApp({ tone = "light", open: startOpen = false }: { tone?: "light" | "dark" | "link"; open?: boolean }) {
   const [device, setDevice] = useState<Device>("computer");
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [installed, setInstalled] = useState(false);
@@ -78,7 +78,7 @@ export function GetApp({ tone = "light", open: startOpen = false }: { tone?: "li
       <button
         type="button"
         onClick={install}
-        className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold ${tone === "dark" ? "bg-surface text-ink hover:bg-white/90" : "bg-brand text-white hover:bg-ink/90"}`}
+        className={`inline-flex items-center gap-2 text-sm font-semibold ${tone === "link" ? "text-accent hover:underline" : `rounded-full px-4 py-2.5 ${tone === "dark" ? "bg-surface text-ink hover:bg-white/90" : "bg-brand text-onbrand hover:opacity-90"}`}`}
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" />

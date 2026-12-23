@@ -3,29 +3,34 @@
 @tailwind utilities;
 
 :root {
-  /* Dark on screen. Numbers are red, green, blue so Tailwind can fade them. */
-  --c-ink: 237 233 246;
-  --c-surface: 23 18 34;
-  --c-canvas: 12 9 19;
-  --c-deep: 19 11 34;
-  --c-brand: 124 58 237;
-  --c-accent: 179 151 255;
-  --c-pale: 35 28 50;
-  --c-line: 54 44 74;
-  --c-note: 56 44 14;
-  --c-danger: 255 122 122;
-  --c-leaf: 52 211 153;
-  --maize: #ffc21a;
-  --tomato: #ff6b4a;
-  --pink: #2a2140;
-  --sky: #2a2148;
-  --mint: #11352a;
-  --peach: #3d1d1a;
+  /* Black on screen, one blue, white for the main action. Numbers are red, green, blue so Tailwind can fade them. */
+  --c-ink: 245 245 247; /* text */
+  --c-surface: 22 22 24; /* cards and fields: #161618 */
+  --c-canvas: 0 0 0; /* the page: #000000 */
+  --c-deep: 13 13 15; /* the alternate section: #0d0d0f */
+  --c-brand: 255 255 255; /* the main button: a white pill */
+  --c-onbrand: 0 0 0; /* text on that pill */
+  --c-accent: 41 151 255; /* links and focus: #2997ff */
+  --c-pale: 29 29 31; /* raised: #1d1d1f */
+  --c-line: 44 44 46; /* hairline */
+  --c-note: 51 43 0;
+  --c-danger: 255 69 58;
+  --c-leaf: 48 209 88;
+  --maize: #ffd60a;
+  --tomato: #ff453a;
+  --pink: #1d1d1f;
+  --sky: #1d1d1f;
+  --mint: #0f2a17;
+  --peach: #2e1210;
+  --text-secondary: #a1a1a6;
+  --text-tertiary: #6e6e73;
   color-scheme: dark;
 }
 
 /* Invoices, waybills and anything printed stay on white paper. */
 .paper {
+  --c-onbrand: 255 255 255;
+  --text-secondary: #5b5566;
   --c-ink: 43 15 58;
   --c-surface: 255 255 255;
   --c-canvas: 247 246 249;
@@ -48,6 +53,8 @@
 }
 @media print {
   :root {
+    --c-onbrand: 255 255 255;
+    --text-secondary: #5b5566;
     --c-ink: 43 15 58;
     --c-surface: 255 255 255;
     --c-canvas: 255 255 255;
@@ -81,21 +88,18 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid rgb(var(--c-accent));
-  outline-offset: 3px;
+  outline: 2px solid rgb(var(--c-accent));
+  outline-offset: 2px;
 }
 
 @layer components {
   /* ---------- shared ---------- */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-center font-bold leading-tight;
-    transition: transform 180ms cubic-bezier(0.3, 1.8, 0.5, 1), background-color 150ms;
+    transition: background-color 150ms, opacity 150ms;
   }
   .btn:hover:not(:disabled) {
-    transform: scale(1.04) rotate(-1deg);
-  }
-  .btn:active:not(:disabled) {
-    transform: scale(0.93);
+    opacity: 0.88;
   }
 
   /* ---------- website ---------- */
@@ -107,7 +111,7 @@ body {
     text-wrap: balance;
   }
   .link {
-    @apply font-bold underline decoration-2 underline-offset-4;
+    @apply font-semibold text-accent underline-offset-4 hover:underline;
   }
 
   /* ---------- staff ---------- */
@@ -119,16 +123,16 @@ body {
     @apply font-bold text-xl leading-tight;
   }
   .card {
-    @apply rounded-3xl bg-surface p-5 sm:p-6;
+    @apply rounded-[18px] bg-surface p-5 sm:p-6;
   }
   .card-list {
-    @apply divide-y divide-ink/10 rounded-3xl bg-surface px-5 py-1 sm:px-6;
+    @apply divide-y divide-ink/10 rounded-[18px] bg-surface px-5 py-1 sm:px-6;
   }
   .card-list:empty {
     display: none;
   }
   .soft {
-    @apply text-ink/75;
+    color: var(--text-secondary);
   }
   .more {
     @apply inline-flex cursor-pointer items-center rounded-full bg-sky px-4 py-2 text-sm font-bold hover:bg-pale;
@@ -169,7 +173,7 @@ body {
     @apply inline-flex items-center rounded-full bg-surface px-4 py-2 text-sm font-bold hover:bg-sky;
   }
   .chip[aria-current] {
-    @apply bg-brand text-white;
+    @apply bg-brand text-onbrand;
   }
 }
 
@@ -195,8 +199,8 @@ body {
   line-height: 1.55;
 }
 .desk :is(.title, .heading) {
-  font-family: var(--font-body), system-ui, sans-serif;
-  font-weight: 700;
+  font-family: inherit;
+  font-weight: 600;
   letter-spacing: -0.012em;
 }
 .desk .title {
@@ -208,7 +212,7 @@ body {
   line-height: 1.4;
 }
 .desk .btn {
-  border-radius: 0.5rem;
+  border-radius: 980px;
   padding: 0.6rem 1.1rem;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -219,21 +223,21 @@ body {
   filter: brightness(0.94);
 }
 .desk .btn.bg-brand:hover:not(:disabled) {
-  filter: brightness(1.15);
+  filter: brightness(0.9);
 }
 .desk .btn:active:not(:disabled) {
   transform: translateY(1px);
 }
 .desk :is(.card, .card-list, .stat) {
-  border: 1px solid rgb(var(--c-line));
-  border-radius: 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 18px;
 }
 .desk .stat {
   background: rgb(var(--c-surface));
   padding: 1rem 1.25rem;
 }
 .desk .stat dt {
-  color: rgb(var(--c-ink) / 0.72);
+  color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 500;
 }
@@ -248,7 +252,7 @@ body {
 }
 .desk :is(.chip, .more) {
   border: 1px solid rgb(var(--c-line));
-  border-radius: 0.5rem;
+  border-radius: 980px;
   background: rgb(var(--c-surface));
   padding: 0.4rem 0.8rem;
   font-weight: 600;
@@ -262,11 +266,11 @@ body {
 .desk .chip[aria-current] {
   border-color: rgb(var(--c-brand));
   background: rgb(var(--c-brand));
-  color: #fff;
+  color: rgb(var(--c-onbrand));
 }
 .desk .badge {
   display: inline-block;
-  border-radius: 0.375rem;
+  border-radius: 980px;
   padding: 0.15rem 0.55rem;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -340,132 +344,53 @@ input[type="checkbox"] {
   }
 }
 
-/* A glow of colour behind the dark, and buttons that stand out. */
-.desk .btn.bg-brand {
-  background-image: linear-gradient(135deg, rgb(139 92 246), rgb(109 40 217));
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 6px 18px -8px rgb(124 58 237 / 0.7);
-}
-.paper .btn.bg-brand {
-  background-image: none;
-  box-shadow: none;
-}
 .desk :is(input, select, textarea)::placeholder {
-  color: rgb(var(--c-ink) / 0.45);
+  color: var(--text-tertiary);
+}
+.desk :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-radius: 10px;
 }
 ::selection {
-  background: rgb(124 58 237 / 0.45);
+  background: rgb(41 151 255 / 0.4);
   color: #fff;
 }
-.hero::before {
-  content: "";
-  position: absolute;
-  inset: -55% -15% auto auto;
-  width: 60rem;
-  height: 60rem;
-  background:
-    radial-gradient(closest-side, rgb(124 58 237 / 0.45), transparent 70%),
-    radial-gradient(closest-side at 30% 70%, rgb(255 194 26 / 0.12), transparent 70%);
-  pointer-events: none;
-}
-/* The staff menu carries the same glow, faintly. */
-.glow {
-  background-image: radial-gradient(60rem 30rem at 0% 0%, rgb(124 58 237 / 0.22), transparent 70%);
-}
-
-/* ---------- finish: depth, light and movement, kept quiet ---------- */
+/* ---------- the black system: restraint. Surfaces divide the page, not lines or light. ---------- */
+.glow { background-image: none; }
 .site-header {
-  background: rgb(var(--c-surface) / 0.72);
-  backdrop-filter: saturate(160%) blur(14px);
-  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  background: rgb(0 0 0 / 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
 }
-.grid-lines::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 35%, transparent 100%);
-  mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 35%, transparent 100%);
-  pointer-events: none;
-}
-.text-gradient {
-  background: linear-gradient(100deg, #c4b5fd 0%, #e879f9 48%, #fbbf24 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+.grid-lines::after { content: none; }
+.text-gradient { color: rgb(var(--c-ink)); }
 .pill {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.05);
+  border-radius: 980px;
+  background: rgb(var(--c-pale));
   padding: 0.3rem 0.85rem;
   font-size: 0.8125rem;
   font-weight: 600;
+  color: var(--text-secondary);
 }
 .live-dot {
-  position: relative;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 999px;
-  background: #34d399;
-  box-shadow: 0 0 0 0 rgb(52 211 153 / 0.6);
-  animation: ping 2.2s ease-out infinite;
+  background: #30d158;
 }
-@keyframes ping {
-  70% { box-shadow: 0 0 0 7px rgb(52 211 153 / 0); }
-  100% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0); }
-}
-.glass {
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02));
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 40px 90px -40px rgb(124 58 237 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.08);
-}
-.icon-tile {
-  background: linear-gradient(135deg, rgb(139 92 246 / 0.32), rgb(232 121 249 / 0.12));
-  box-shadow: inset 0 0 0 1px rgb(196 181 253 / 0.25);
-  color: #ddd2ff;
-}
-.desk .lift {
-  transition: border-color 200ms, transform 200ms, box-shadow 200ms;
-}
-.desk .lift:hover {
-  border-color: rgb(var(--c-accent) / 0.55);
-  transform: translateY(-3px);
-  box-shadow: 0 22px 44px -24px rgb(124 58 237 / 0.7);
-}
-.cta-band {
-  background:
-    radial-gradient(40rem 20rem at 85% 0%, rgb(232 121 249 / 0.28), transparent 70%),
-    radial-gradient(40rem 22rem at 0% 100%, rgb(255 194 26 / 0.14), transparent 70%),
-    linear-gradient(135deg, rgb(76 29 149), rgb(46 16 101) 60%, rgb(30 12 60));
-  box-shadow: 0 40px 90px -40px rgb(124 58 237 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.1);
-}
-/* Cards and figures catch a little light along the top. */
-.desk :is(.card, .stat) {
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 45%);
-}
-.desk .stat {
-  position: relative;
-  overflow: hidden;
-}
-.desk .stat::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  background: linear-gradient(90deg, #8b5cf6, #e879f9 55%, transparent);
-  opacity: 0.85;
-}
+.glass { background: rgb(var(--c-deep)); border-radius: 18px; }
+.icon-tile { background: rgb(var(--c-pale)); color: rgb(var(--c-accent)); }
+.desk .lift { transition: background-color 200ms; }
+.desk .lift:hover { background-color: rgb(var(--c-pale)); }
+.cta-band { background: rgb(var(--c-surface)); }
+.desk .stat { position: relative; }
 /* The page you are on, in the staff menu. */
 .side-link[aria-current] {
-  background: linear-gradient(90deg, rgb(139 92 246 / 0.3), rgb(139 92 246 / 0.07));
+  background: rgb(var(--c-pale));
+  color: rgb(var(--c-ink));
 }
 @media (min-width: 1024px) {
   .side-link[aria-current]::before {
@@ -476,21 +401,27 @@ input[type="checkbox"] {
     bottom: 22%;
     width: 3px;
     border-radius: 3px;
-    background: linear-gradient(#a78bfa, #e879f9);
+    background: rgb(var(--c-accent));
   }
 }
-@keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
+.rise, .rise-2, .rise-3 { animation: none; }
+/* Section and body type on the public site. */
+.desk.site { font-size: 1.0625rem; line-height: 1.625rem; }
+.site .section-title {
+  font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.005em;
 }
-.rise {
-  animation: rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.rise-2 { animation-delay: 90ms; }
-.rise-3 { animation-delay: 180ms; }
-.paper :is(.card, .stat), .paper .stat::before {
-  background-image: none;
-}
-@media print {
-  .desk .stat::before { display: none; }
-  .desk :is(.card, .stat) { background-image: none; }
+.site .section-sub { font-size: 1.3125rem; line-height: 1.4; color: var(--text-secondary); }
+.btn-ghost { color: rgb(var(--c-accent)); }
+.btn-ghost:hover { text-decoration: underline; }
+/* Status badges are the only coloured things on the page. */
+.badge { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 980px; padding: 0.15rem 0.65rem; font-size: 0.75rem; font-weight: 600; }
+.badge-in { background: rgb(48 209 88 / 0.16); color: #30d158; }
+.badge-low { background: rgb(255 214 10 / 0.16); color: #ffd60a; }
+.badge-out { background: rgb(255 69 58 / 0.16); color: #ff453a; }
+.eyebrow { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

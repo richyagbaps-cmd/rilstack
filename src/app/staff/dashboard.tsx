@@ -70,7 +70,7 @@ export async function DirectorTop({ query }: { query: Query }) {
               <li key={s.status}>
                 <Link href={`/staff/orders?status=${s.status}`} className="group grid grid-cols-[9.5rem_1fr_2rem] items-center gap-3 text-sm">
                   <span className="truncate group-hover:underline">{s.name}</span>
-                  <span className="h-2.5 rounded-full bg-pale"><span className="block h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400" style={{ width: `${(s.n / most) * 100}%` }} /></span>
+                  <span className="h-2.5 rounded-full bg-pale"><span className="block h-full rounded-full bg-accent" style={{ width: `${(s.n / most) * 100}%` }} /></span>
                   <span className="text-right font-semibold tabular-nums">{s.n}</span>
                 </Link>
               </li>
@@ -120,7 +120,7 @@ export async function DirectorTop({ query }: { query: Query }) {
                 <li key={t.id} className="grid grid-cols-[1.5rem_8rem_1fr_auto] items-center gap-3 text-sm">
                   <span className="font-semibold text-ink/60">{i + 1}</span>
                   <span className="truncate font-semibold">{t.name}</span>
-                  <span className="h-2.5 rounded-full bg-pale">{pct !== null && <span className={`block h-full rounded-full ${pct >= 100 ? "bg-leaf" : "bg-gradient-to-r from-violet-500 to-fuchsia-400"}`} style={{ width: `${Math.min(pct, 100)}%` }} />}</span>
+                  <span className="h-2.5 rounded-full bg-pale">{pct !== null && <span className={`block h-full rounded-full ${pct >= 100 ? "bg-leaf" : "bg-accent"}`} style={{ width: `${Math.min(pct, 100)}%` }} />}</span>
                   <span className="tabular-nums">{naira(Number(t.month_kobo))}{pct !== null && <span className="text-ink/60"> of {naira(target)} ({pct}%)</span>}</span>
                 </li>
               );

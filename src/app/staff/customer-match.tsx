@@ -40,7 +40,7 @@ export function CustomerMatch({ name: firstName = "", phone: firstPhone = "" }: 
       </div>
       {exact && exact.notes && <p className="rounded-lg border border-maize/40 bg-note px-4 py-2 text-sm"><b>Note on {exact.name}:</b> {exact.notes}</p>}
       {shown.length > 0 && (
-        <div className="rounded-lg border border-accent/40 bg-brand/10 p-3 text-sm">
+        <div className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
           <p className="font-semibold">{shown.some((m) => m.same) ? "This phone number is already a customer:" : "Is it one of these customers?"}</p>
           <ul className="mt-2 space-y-1.5">
             {shown.map((m) => (

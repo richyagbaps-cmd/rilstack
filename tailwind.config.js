@@ -10,7 +10,8 @@ module.exports = {
         surface: v("surface"), // cards and fields
         canvas: v("canvas"), // the page behind the cards
         deep: v("deep"), // menus, header and footer
-        brand: v("brand"), // buttons and the chosen tab
+        brand: v("brand"), // the main button: a white pill
+        onbrand: v("onbrand"), // text on the main button
         pale: v("pale"),
         line: v("line"),
         note: v("note"),
@@ -25,7 +26,7 @@ module.exports = {
         peach: "var(--peach)",
       },
       fontFamily: {
-        sans: ["var(--font-body)", "system-ui", "sans-serif"],
+        sans: ["-apple-system", "BlinkMacSystemFont", "\"SF Pro Text\"", "var(--font-body)", "system-ui", "sans-serif"],
       },
     },
   },

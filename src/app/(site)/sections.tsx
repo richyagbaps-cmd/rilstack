@@ -1,7 +1,8 @@
-import { telephone } from "../site-content.ts";
+import { mapLink, telephone, whatsapp } from "../site-content.ts";
 import type { Site } from "../../lib/catalog.ts";
 import { COMPANY } from "../company";
 import { CopyNumber } from "./copy-number.tsx";
+import { OpenNow } from "./open-now.tsx";
 import { WhatsAppIcon } from "./whatsapp-icon.tsx";
 export { WhatsAppIcon };
 
@@ -13,13 +14,23 @@ export function Icon({ d, className = "h-6 w-6" }: { d: string; className?: stri
   );
 }
 
-/** The heading band at the top of every inner page. */
+/** A section's heading and its one-line subtitle. */
+export function SectionHead({ title, sub, center }: { title: string; sub?: string; center?: boolean }) {
+  return (
+    <div className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
+      <h2 className="section-title">{title}</h2>
+      {sub && <p className="section-sub mt-3">{sub}</p>}
+    </div>
+  );
+}
+
+/** The heading at the top of every inner page. */
 export function PageHead({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="hero grid-lines relative overflow-hidden border-b border-line bg-deep">
-      <div className="wrap relative z-10 py-14 md:py-20">
-        <h1 className="headline">{title}</h1>
-        {children && <div className="soft mt-3 max-w-2xl text-lg">{children}</div>}
+    <div className="bg-canvas">
+      <div className="wrap pb-12 pt-16 md:pb-16 md:pt-24">
+        <h1 className="text-[2.5rem] font-semibold leading-[1.07] tracking-[-0.015em] md:text-[3.5rem]">{title}</h1>
+        {children && <div className="section-sub mt-4 max-w-2xl">{children}</div>}
       </div>
     </div>
   );
@@ -34,18 +45,17 @@ const KINDS: { words: RegExp; icon: string }[] = [
   { words: /./, icon: "M8 4 H16 L14 8 C18 10 19 14 19 17 C19 20 17 21 12 21 C7 21 5 20 5 17 C5 14 6 10 10 8Z" },
 ];
 
-export function Services({ site }: { site: Site }) {
+/** What we trade, as tiles. Sit them on the opposite surface to the section around them. */
+export function Services({ site, tile = "bg-canvas" }: { site: Site; tile?: string }) {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {site.services.map((service) => {
         const kind = KINDS.find((k) => k.words.test(service.title)) ?? KINDS.at(-1)!;
         return (
-          <li key={service.title} className="card lift !p-6">
-            <span className="icon-tile flex h-12 w-12 items-center justify-center rounded-xl">
-              <Icon d={kind.icon} />
-            </span>
-            <h3 className="mt-4 text-lg font-bold">{service.title}</h3>
-            {service.text && <p className="soft mt-1.5">{service.text}</p>}
+          <li key={service.title} className={`rounded-[18px] p-7 ${tile}`}>
+            <Icon d={kind.icon} className="h-12 w-12 text-accent" />
+            <h3 className="mt-5 text-[1.3125rem] font-semibold leading-snug">{service.title}</h3>
+            {service.text && <p className="soft mt-2 text-[0.9375rem] leading-relaxed">{service.text}</p>}
           </li>
         );
       })}
@@ -54,74 +64,67 @@ export function Services({ site }: { site: Site }) {
 }
 
 const STEPS = [
-  ["Choose", "Pick from the price list here, call us or come to the office."],
-  ["We confirm", "We call you to check the goods, the total and the delivery."],
-  ["You pay", "Pay by transfer, POS or cash. You get a signed invoice."],
-  ["You receive", "We deliver with a signed waybill, or you collect from us."],
+  ["Choose", "Build your list on this page."],
+  ["Call or WhatsApp", "We confirm availability and the total by phone."],
+  ["Pay", "Transfer, POS or cash. No card details ever touch this site."],
+  ["Signed invoice, signed waybill", "Every order ships with both."],
 ];
 
-export function Steps() {
+export function Steps({ tile = "bg-deep" }: { tile?: string }) {
   return (
-    <ol className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+    <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {STEPS.map(([title, text], i) => (
-        <li key={title} className="relative">
-          <div className="flex items-center gap-4">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-base font-bold text-white shadow-lg shadow-violet-900/50">
-              {i + 1}
-            </span>
-            {i < STEPS.length - 1 && <span className="hidden h-px flex-1 bg-gradient-to-r from-violet-400/60 to-transparent lg:block" aria-hidden="true" />}
-          </div>
-          <h3 className="mt-5 text-lg font-bold">{title}</h3>
-          <p className="soft mt-1.5">{text}</p>
+        <li key={title} className={`rounded-[18px] p-7 ${tile}`}>
+          <span className="block text-5xl font-semibold tabular-nums tracking-tight">{i + 1}</span>
+          <h3 className="mt-6 text-lg font-semibold">{title}</h3>
+          <p className="soft mt-1.5 text-[0.9375rem] leading-relaxed">{text}</p>
         </li>
       ))}
     </ol>
   );
 }
 
+function Row({ label, children, aside }: { label: string; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5">
+      <div>
+        <dt className="eyebrow">{label}</dt>
+        <dd className="mt-1 text-[1.3125rem] leading-snug">{children}</dd>
+      </div>
+      {aside}
+    </div>
+  );
+}
+
+/** Phone, WhatsApp, office, email and hours, as large rows a thumb can hit. */
 export function Contact({ site }: { site: Site }) {
   return (
-    <dl className="grid gap-4 md:grid-cols-2">
-      <div className="card lift !p-6">
-        <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M6 4 H9 L11 9 L8.5 11 C9.5 13 11 14.5 13 15.5 L15 13 L20 15 V18 C20 20 18 20 17 20 C10 19 5 14 4 7 C4 5 5 4 6 4Z" className="h-4 w-4" /></span>Call us</dt>
-        {site.hotlines.map((number) => (
-          <dd key={number} className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <a href={telephone(number)} className="whitespace-nowrap text-2xl font-bold tracking-tight hover:underline sm:text-3xl">
-              {number}
-            </a>
-            <CopyNumber number={number} />
-          </dd>
-        ))}
-      </div>
-      <div className="card lift !p-6">
-        <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M12 21 C8 16 5 12.5 5 9 a7 7 0 0 1 14 0 C19 12.5 16 16 12 21Z M12 11.5 a2.5 2.5 0 1 0 0 -5 a2.5 2.5 0 0 0 0 5Z" className="h-4 w-4" /></span>Office</dt>
-        <dd className="mt-2">
+    <dl className="divide-y divide-white/10 rounded-[18px] bg-deep px-6 sm:px-8">
+      {site.hotlines.map((number) => (
+        <Row key={number} label="Call" aside={<CopyNumber number={number} />}>
+          <a href={telephone(number)} className="whitespace-nowrap hover:text-accent">{number}</a>
+        </Row>
+      ))}
+      {site.whatsapp && (
+        <Row label="WhatsApp">
+          <a href={whatsapp(site.whatsapp)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-accent hover:underline">
+            <WhatsAppIcon className="h-5 w-5" /> Chat on {site.whatsapp}
+          </a>
+        </Row>
+      )}
+      <Row label="Office">
+        <a href={mapLink(site.address)} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
           {site.address}
-          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.address)}`} className="link mt-2 block" rel="noopener">
-            Find us on the map
-          </a>
-        </dd>
-      </div>
-      <div className="card lift !p-6">
-        <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#25D366]/15 text-[#4ade80] ring-1 ring-[#25D366]/30"><WhatsAppIcon className="h-4 w-4" /></span>WhatsApp</dt>
-        <dd className="mt-2">
-          <a href={COMPANY.whatsapp} target="_blank" rel="noopener noreferrer" className="btn mt-1 inline-flex items-center gap-2 bg-[#25D366] text-[#0b2e17] hover:brightness-105">
-            <WhatsAppIcon className="h-5 w-5" /> Chat with us
-          </a>
-          <p className="soft mt-2 text-sm">{COMPANY.phone}</p>
-        </dd>
-      </div>
-      <div className="card lift !p-6">
-        <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M3 6 H21 V18 H3Z M3 6 L12 13 L21 6" className="h-4 w-4" /></span>Email</dt>
-        <dd className="mt-2 break-words">
-          <a href={`mailto:${site.email}`} className="link">{site.email}</a>
-        </dd>
-      </div>
+        </a>
+        <a href={mapLink(site.address)} target="_blank" rel="noopener noreferrer" className="link mt-1 block text-base">Get directions ›</a>
+      </Row>
+      <Row label="Email">
+        <a href={`mailto:${site.email}`} className="break-all hover:text-accent">{site.email}</a>
+      </Row>
       {site.hours && (
-        <div className="card !p-6">
-          <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M12 21 a9 9 0 1 0 0 -18 a9 9 0 0 0 0 18Z M12 7 V12 L15 14" className="h-4 w-4" /></span>Opening hours</dt>
-          <dd className="mt-2 whitespace-pre-line">{site.hours}</dd>
-        </div>
+        <Row label="Opening hours" aside={<OpenNow hours={site.hours} />}>
+          <span className="whitespace-pre-line">{site.hours}</span>
+        </Row>
       )}
     </dl>
   );
@@ -134,59 +137,35 @@ export const PROMISES = [
   ["M7 3 H14 L18 7 V21 H7Z M14 3 V7 H18 M10 12 H15 M10 16 H15", "Signed papers", "A signed invoice when you pay and a signed waybill with the goods."],
 ] as const;
 
-/** Why buy from us, as a row of cards. */
-export function Promises() {
+/** Why buy from us, as a row of tiles. */
+export function Promises({ tile = "bg-deep" }: { tile?: string }) {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {PROMISES.map(([icon, title, text]) => (
-        <li key={title} className="card lift !p-6">
-          <span className="icon-tile flex h-11 w-11 items-center justify-center rounded-xl">
-            <Icon d={icon} className="h-5 w-5" />
-          </span>
-          <h3 className="mt-4 font-bold">{title}</h3>
-          <p className="soft mt-1 text-sm leading-relaxed">{text}</p>
+        <li key={title} className={`rounded-[18px] p-7 ${tile}`}>
+          <Icon d={icon} className="h-9 w-9 text-accent" />
+          <h3 className="mt-5 text-lg font-semibold">{title}</h3>
+          <p className="soft mt-1.5 text-[0.9375rem] leading-relaxed">{text}</p>
         </li>
       ))}
     </ul>
   );
 }
 
-/** The closing call to order, on every page. */
-export function OrderBand({ site, href = "/#order" }: { site: Site; href?: string }) {
+/** The closing call to order, on every page. One white pill. */
+export function OrderBand({ site, href = "/#order", surface = "bg-deep" }: { site: Site; href?: string; surface?: string }) {
   return (
-    <section className="wrap py-16 md:py-24">
-      <div className="cta-band relative overflow-hidden rounded-3xl px-6 py-12 text-white sm:px-12 md:py-16">
-        <div className="grid items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
-          <div>
-            <h2 className="text-3xl font-bold tracking-tight [text-wrap:balance] sm:text-4xl">Ready to place an order?</h2>
-            <p className="mt-3 max-w-xl text-lg text-white/75">Make your list and send it, or call us. We confirm every order by phone before you pay.</p>
-          </div>
-          <div className="flex flex-wrap gap-3 lg:justify-end">
-            <a href={href} className="btn bg-white px-6 py-3 font-semibold text-[#2e1065] hover:bg-white/90">Make your list</a>
-            <a href={telephone(site.hotlines[0])} className="btn border border-white/30 px-6 py-3 text-white hover:bg-white/10">Call {site.hotlines[0]}</a>
-            <a href={COMPANY.whatsapp} target="_blank" rel="noopener noreferrer" className="btn inline-flex items-center gap-2 bg-[#25D366] px-6 py-3 font-semibold text-[#0b2e17] hover:brightness-105">
-              <WhatsAppIcon className="h-5 w-5" /> WhatsApp
-            </a>
-          </div>
+    <section className={surface}>
+      <div className="wrap py-20 text-center md:py-28">
+        <SectionHead center title="Ready to order?" sub="Build your list, then call or WhatsApp us. We confirm every order by phone before you pay." />
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+          <a href={telephone(site.hotlines[0])} className="btn bg-brand px-7 py-3 text-onbrand">Call to order</a>
+          {site.whatsapp && (
+            <a href={whatsapp(site.whatsapp)} target="_blank" rel="noopener noreferrer" className="btn-ghost text-lg">WhatsApp us ›</a>
+          )}
+          <a href={href} className="btn-ghost text-lg">See prices ›</a>
         </div>
       </div>
     </section>
-  );
-}
-
-
-/** A round green button in the corner of every page. */
-export function WhatsAppFloat() {
-  return (
-    <a
-      href={COMPANY.whatsapp}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Chat with us on WhatsApp"
-      className="group fixed bottom-36 right-4 z-40 flex items-center gap-2 rounded-full bg-[#25D366] p-3.5 text-[#0b2e17] shadow-[0_12px_30px_-8px_rgba(37,211,102,0.7)] ring-1 ring-white/20 transition-transform hover:scale-105 md:bottom-6 md:right-6 md:px-5 print:hidden"
-    >
-      <WhatsAppIcon className="h-6 w-6" />
-      <span className="hidden text-sm font-bold md:inline">Chat on WhatsApp</span>
-    </a>
   );
 }

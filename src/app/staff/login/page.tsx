@@ -9,11 +9,11 @@ import { Text } from "../order-forms.tsx";
 export default function Login() {
   const test = isTestMode();
   return (
-    <main className="flex min-h-screen flex-col bg-canvas">
+    <main className="flex min-h-screen flex-col bg-black">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-        <div className="card !p-7 sm:!p-9">
-          <Image src="/images/rick-investments-logo.png" alt="Rick Investments Limited" width={871} height={900} className="mx-auto h-auto w-24 rounded-2xl bg-white p-2 shadow-lg shadow-violet-900/40 ring-1 ring-white/10" priority />
-          <h1 className="mb-6 mt-5 title text-center">Staff login</h1>
+        <div className="rounded-[18px] border border-white/[0.12] bg-surface p-8">
+          <Image src="/icons/rick-investments-badge.png" alt="Rick Investments Limited" width={56} height={56} className="mx-auto rounded-full" priority />
+          <h1 className="mb-7 mt-8 text-center text-[2.125rem] font-semibold leading-tight tracking-tight">Staff</h1>
           <ActionForm action={login} submit="Log in" wide>
             {test ? (
               <>
@@ -37,11 +37,13 @@ export default function Login() {
             )}
           </ActionForm>
           {!test && (
-            <p className="soft mt-6 text-center text-sm">Forgotten your password? <a href="/staff/forgot" className="font-semibold text-accent underline">Get a link by email</a>, or ask the director to set a new one.</p>
+            <p className="mt-5 text-center text-sm">
+              <a href="/staff/forgot" className="text-accent hover:underline">Forgot password?</a>
+            </p>
           )}
-        </div>
-        <div className="mt-6 text-center">
-          <GetApp />
+          <div className="mt-6 border-t border-white/10 pt-5 text-center text-sm">
+            <GetApp tone="link" />
+          </div>
         </div>
       </div>
     </main>

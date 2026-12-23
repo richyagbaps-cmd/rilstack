@@ -117,7 +117,7 @@ export function StatementUpload({ banks }: { banks: { code: string; name: string
       <Reading progress={progress} />
       <Trouble error={error} />
       <div className="flex flex-wrap items-center gap-4">
-        <button disabled={busy} className="btn bg-brand text-white disabled:opacity-60">{busy ? "Reading…" : "Read it"}</button>
+        <button disabled={busy} className="btn bg-brand text-onbrand disabled:opacity-60">{busy ? "Reading…" : "Read it"}</button>
         <PhotoTips />
       </div>
       <p className="text-sm text-ink/75">Nothing goes into the books yet. You check every line first. Pictures are read on this device and are not sent anywhere.</p>
@@ -167,7 +167,7 @@ function Mapping({ rows, done, back, busy, error }: { rows: string[][]; done: (m
       </div>
       <Trouble error={error} />
       <div className="flex flex-wrap gap-3">
-        <button disabled={busy} className="btn bg-brand text-white disabled:opacity-60" onClick={() => done({ at, head: rows[at] ?? [], columns: Object.fromEntries(means.flatMap((m, i) => (m ? [[m, i]] : []))) })}>
+        <button disabled={busy} className="btn bg-brand text-onbrand disabled:opacity-60" onClick={() => done({ at, head: rows[at] ?? [], columns: Object.fromEntries(means.flatMap((m, i) => (m ? [[m, i]] : []))) })}>
           {busy ? "Reading…" : "Read it this way"}
         </button>
         <button disabled={busy} className="btn bg-ink/10" onClick={back}>Choose another file</button>

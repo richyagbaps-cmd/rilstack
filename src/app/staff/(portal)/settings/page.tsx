@@ -71,7 +71,7 @@ export default async function Settings() {
           <h2 className="heading">Your data</h2>
           <p className="text-sm text-ink/75">Download every record in one file you own: orders, customers, documents, payments, the books, stock and the audit log. Passwords and phone keys are left out.</p>
           <div className="flex flex-wrap gap-3">
-            <a href="/staff/export?format=json" className="btn bg-brand text-white">Download everything (JSON)</a>
+            <a href="/staff/export?format=json" className="btn bg-brand text-onbrand">Download everything (JSON)</a>
             <a href="/staff/export?format=csv" className="btn bg-sky text-ink">Download as spreadsheets (CSV, zipped)</a>
           </div>
           <p className="text-sm text-ink/75">Records are kept for {c.retention_years} years; the audit log is kept for ever.</p>

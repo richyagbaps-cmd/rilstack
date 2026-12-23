@@ -178,7 +178,7 @@ export function Review({ id, method, banks, draft: given, already, now }: { id: 
         <Trouble error={error} />
         {saved && <p role="status" className="rounded-lg bg-mint px-4 py-3 text-sm font-medium">{saved}</p>}
         <div className="flex flex-wrap gap-3">
-          <button disabled={busy || !!stop || (!agrees && !sure)} onClick={() => decide("confirm_statement")} className="btn bg-brand text-white disabled:opacity-50">
+          <button disabled={busy || !!stop || (!agrees && !sure)} onClick={() => decide("confirm_statement")} className="btn bg-brand text-onbrand disabled:opacity-50">
             {busy ? "Working…" : `Confirm ${used.length === 1 ? "1 line" : `${used.length} lines`}`}
           </button>
           <button disabled={busy} onClick={save} className="btn bg-sky disabled:opacity-60">Save and finish later</button>
