@@ -286,7 +286,7 @@ function Amend({
             The current version stays on record. The order waits until the director decides on the new one.
           </p>
           <Area label="Reason for the change" name="note" />
-          {kind === "item_list" && <ItemsEditor priced choices={choices} initial={editable(content.items)} discount={discountText(content)} delivery={deliveryOf(order)} />}
+          {kind === "item_list" && <ItemsEditor orderId={order.id} priced choices={choices} initial={editable(content.items)} discount={discountText(content)} delivery={deliveryOf(order)} />}
           {kind === "invoice" && <InvoiceFields order={order} content={content} />}
           {kind === "waybill" && <WaybillFields order={order} content={content} />}
         </ActionForm>
@@ -403,7 +403,7 @@ function CurrentStep({
         )}
         <Area label={queried ? "Your answer" : "What you corrected (optional)"} name="note" />
         {gate.kind === "item_list" && (
-          <ItemsEditor priced choices={choices} initial={editable(content.items)} discount={discountText(content)} delivery={deliveryOf(order)} />
+          <ItemsEditor orderId={order.id} priced choices={choices} initial={editable(content.items)} discount={discountText(content)} delivery={deliveryOf(order)} />
         )}
         {gate.kind === "invoice" && <InvoiceFields order={order} content={content} />}
         {gate.kind === "waybill" && <WaybillFields order={order} content={content} />}
@@ -437,7 +437,7 @@ function CurrentStep({
                   hint="Their commission comes from this. Once you accept, only the director can change it."
                 />
               </div>
-              <ItemsEditor priced choices={choices} initial={items} delivery={deliveryOf(order)} />
+              <ItemsEditor orderId={order.id} priced choices={choices} initial={items} delivery={deliveryOf(order)} />
             </div>
           </ActionForm>
           {order.source !== "website" && (
@@ -457,13 +457,13 @@ function CurrentStep({
         <ActionForm {...form("resubmit")} submit="Resubmit order">
           <CustomerFields order={order} />
           <SellerSelect people={people} value={order.attributed_to} locked={!!order.attributed_to && !has(user, "director")} />
-          <ItemsEditor initial={items} choices={choices} />
+          <ItemsEditor orderId={order.id} initial={items} choices={choices} />
         </ActionForm>
       );
     case "accepted":
       return (
         <ActionForm {...form("submit_items")} submit={toDirector(user, "Send")}>
-          <ItemsEditor priced initial={items} choices={choices} delivery={deliveryOf(order)} />
+          <ItemsEditor orderId={order.id} priced initial={items} choices={choices} delivery={deliveryOf(order)} />
         </ActionForm>
       );
     case "items_approved":

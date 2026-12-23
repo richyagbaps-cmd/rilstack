@@ -1,5 +1,6 @@
 import { AVAILABILITY, listProducts, type Availability } from "./catalog.ts";
 import { commissionEntries } from "./commission.ts";
+import { owed, stockList } from "./stock.ts";
 import type { Database, Row } from "./db.ts";
 import { REPORTS, canSeeFinance, chart, journal, overview, whoList, type Report } from "./finance.ts";
 import { isDate } from "./input.ts";
@@ -59,6 +60,11 @@ export const invoiceFor = (docs: Row[]) =>
 
 const docTitle = (doc: Row) => `${DOCS[doc.kind as DocKind]} ${doc.number}`;
 const words = (value: string) => value[0].toUpperCase() + value.slice(1).replaceAll("_", " ");
+
+const FULL_REPORT = [
+  "profit-loss", "balance-sheet", "cash-flow", "cash-position", "trial-balance", "receivables", "payables",
+  "sales-customer", "sales-product", "commission-owed", "commission-paid", "vat", "cheques",
+];
 
 export const PAPERS: Record<string, Make> = {
   doc: async (database, user, { order, id }) => {
@@ -261,6 +267,32 @@ export const PAPERS: Record<string, Make> = {
         totals: ["Total", "", "", "", "", "", rows.reduce((t, b) => t + kobo(b.amount_kobo), 0)],
       })],
     };
+  },
+
+  /** Every money report in one document, for a period: what the director hands to an accountant or a bank. */
+  "full-report": async ({ query }, user, { from, to }) => {
+    if (!canSeeFinance(user)) return null;
+    const range = { from: isDate(from) ? from! : `${today().slice(0, 4)}-01-01`, to: isDate(to) ? to! : today() };
+    const { cards, alerts } = await overview(query);
+    const blocks: Block[] = [
+      table({ columns: ["", "Amount"], rows: cards.map(([label, value]) => [label, value]) }, `Summary on ${today()}`),
+      ...alerts.map((text): Block => ({ kind: "text", text })),
+    ];
+    for (const name of FULL_REPORT) {
+      if (!Object.hasOwn(REPORTS, name)) continue;
+      const { title, ...report } = await REPORTS[name].run(query, range);
+      blocks.push(report.rows.length ? table(report, title) : { kind: "text", strong: true, text: `${title}: nothing in this period.` });
+    }
+    const stock = await stockList(query);
+    const held = await owed(query);
+    blocks.push(table({
+      columns: ["Product", "In the store", "Sold not supplied", "Free to sell"],
+      rows: stock.map((p) => {
+        const out = held.get(p.name.toLowerCase()) ?? 0;
+        return p.counted ? [p.name, `${Number(p.stock)} ${p.unit}`, `${out}`, `${Number(p.stock) - out}`] : [p.name, "Not counted yet", `${out}`, ""];
+      }),
+    }, "Stock balance"));
+    return { file: `financial-report-${range.from}-to-${range.to}`, title: "Financial report", about: [`${range.from} to ${range.to}`], blocks };
   },
 
   finance: async ({ query }, user) => {

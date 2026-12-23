@@ -16,6 +16,7 @@ const JOBS: [string, string, string][] = [
   ["Add a product", "/staff/products#add", "/staff/products"],
   ["Add staff", "/staff/team#add", "/staff/team"],
   ["See sales and reports", "/staff/reports", "/staff/reports"],
+  ["Download financial report", "/staff/finance#report", "/staff/reports"],
   ["Pay commission", "/staff/commission", "/staff/commission"],
   ["Bring in old records", "/staff/finance/import", "records"],
   ["Change the website", "/staff/site", "/staff/site"],

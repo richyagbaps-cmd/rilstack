@@ -4,6 +4,7 @@ import { openLocal, type Database, type Row } from "../src/lib/db.ts";
 import { hashPassword } from "../src/lib/passwords.ts";
 import { ROLES, covers, lineTotal, parseNaira, parseQuantity, type Role, type User } from "../src/lib/rules.ts";
 import { changeStock } from "../src/lib/stock.ts";
+import { freeToSell, productChoices } from "../src/lib/catalog.ts";
 import { Refused, act, createOrder, getOrder, listOrders, type Input } from "../src/lib/workflow.ts";
 
 let database: Database;
@@ -302,6 +303,14 @@ test("a signed waybill takes goods out of stock at once; a new version and a can
   await changeStock(database, people.warehouse, { kind: "received", product_id: rice.id, quantity: "1000" });
   await changeStock(database, people.warehouse, { kind: "received", product_id: beans.id, quantity: "1000" });
   const start = await left();
+  const base = (await freeToSell(database.query)).rice; // earlier tests leave some sold and not supplied
+  const sold = await orderAt("payment_confirmed");
+  assert.equal((await freeToSell(database.query)).rice, base - 2.5, "sold but not supplied is not free to sell");
+  assert.equal((await freeToSell(database.query, sold)).rice, base, "the order being edited is left out");
+  const typing = (await productChoices(database.query)).find((c) => c.name === "Rice")!;
+  assert.equal(typing.free, base - 2.5, "the order form starts from the same number");
+  await run("director", sold, "cancel", { note: "Only a check" });
+  assert.equal((await freeToSell(database.query)).rice, base);
   const id = await orderAt("waybill_review");
   assert.equal(await left(), start, "nothing leaves before the waybill is signed");
   await run("director", id, "sign", await signing(id));

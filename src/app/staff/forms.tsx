@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, startTransition, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useState, startTransition, type ReactNode } from "react";
 import type { Choice } from "../../lib/catalog.ts";
 import { discountOf, lineTotal, naira, parseNaira, parseQuantity } from "../../lib/rules.ts";
 import { deliveryFee, loadOf } from "../../lib/delivery.ts";
@@ -76,7 +76,10 @@ export function ItemsEditor({
   choices = [],
   discount: firstDiscount = "",
   delivery,
+  orderId,
 }: {
+  /** The order being edited, whose own goods are left out of what is free to sell. */
+  orderId?: string;
   discount?: string;
   /** Where the goods go. With it, the list shows the delivery fee and asks about night, weekend and extra stops. */
   delivery?: { pickup: boolean; state: string };
@@ -97,6 +100,35 @@ export function ItemsEditor({
     })),
   );
   const listId = useId();
+  // What is free to sell, kept up to date while the form is open, so two people typing orders see the same stock.
+  const [free, setFree] = useState<Record<string, number>>(() =>
+    Object.fromEntries(choices.filter((c) => c.free != null).map((c) => [c.name.toLowerCase(), c.free!])),
+  );
+  useEffect(() => {
+    if (!choices.length) return;
+    let live = true;
+    const load = () =>
+      fetch(`/staff/stock-now${orderId ? `?except=${orderId}` : ""}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((next) => live && next && setFree(next))
+        .catch(() => {});
+    const timer = setInterval(load, 15_000);
+    const back = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", back);
+    return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", back); };
+  }, [orderId, choices.length]);
+  /** Free to sell after everything already on this form, in the product's own unit, or null when it is not counted. */
+  const leftOf = (product: string) => {
+    const key = product.trim().toLowerCase();
+    const known = choices.find((c) => c.name.toLowerCase() === key);
+    if (!known || !(key in free)) return null;
+    const taken = lines.reduce((sum, l) => {
+      if (l.product.trim().toLowerCase() !== key) return sum;
+      const q = (parseQuantity(l.quantity) ?? 0) / 1000;
+      return sum + (l.unit === "kg" && known.unit !== "kg" ? (known.kg ? q / known.kg : 0) : q);
+    }, 0);
+    return { left: Math.round((free[key] - taken) * 1000) / 1000, unit: known.unit, start: free[key] };
+  };
   const [discount, setDiscount] = useState(firstDiscount);
   const [nightWeekend, setNightWeekend] = useState(false);
   const [stops, setStops] = useState("");
@@ -146,11 +178,21 @@ export function ItemsEditor({
                 value={line.product}
                 onChange={(e) => change(line.key, "product", e.target.value)}
               />
-              {choices.some((c) => c.name === line.product && c.stock !== "In stock") && (
-                <span className="mt-1 block font-medium text-ink">
-                  {choices.find((c) => c.name === line.product)!.stock}
-                </span>
-              )}
+              {(() => {
+                const s = leftOf(line.product);
+                if (s) {
+                  const unit = (n: number) => `${s.unit}${Math.abs(n) === 1 ? "" : "s"}`;
+                  return (
+                    <span aria-live="polite" className={`mt-1 block font-medium tabular-nums ${s.left < 0 ? "text-danger" : s.left === 0 ? "text-maize" : "text-leaf"}`}>
+                      {s.left < 0
+                        ? `${(-s.left).toLocaleString()} ${unit(s.left)} more than is free to sell (${s.start.toLocaleString()})`
+                        : `${s.left.toLocaleString()} ${unit(s.left)} left to sell`}
+                    </span>
+                  );
+                }
+                const known = choices.find((c) => c.name === line.product);
+                return known && known.stock !== "In stock" ? <span className="mt-1 block font-medium text-ink">{known.stock}</span> : null;
+              })()}
             </label>
             <label className="min-w-20 flex-1 basis-20 text-sm">
               Quantity

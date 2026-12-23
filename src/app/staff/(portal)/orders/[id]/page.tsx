@@ -30,7 +30,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { order, docs, events, payments, items, docStatus, refunded } = found;
   if (has(user, "accountant", "director")) await noteRead(user, `Opened order ${order.number}`);
   const banks = await database.query("select code, name from ops.accounts where is_bank and active order by code");
-  const choices = await productChoices(database.query, seesPrices(user));
+  const choices = await productChoices(database.query, seesPrices(user), (await params).id);
   const people = await sellers(database.query);
   // What this order asks for beyond the stock, shown to the director before deciding.
   const status = order.status as Status;

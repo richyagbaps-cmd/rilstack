@@ -1,6 +1,7 @@
 import type { Database, Query, Row } from "./db.ts";
 import { optional, refuse, text, type Input } from "./input.ts";
 import { covers, has, kiloPrice, parseNaira, seesPrices, type User } from "./rules.ts";
+import { owed } from "./stock.ts";
 
 const naira2 = (kobo: number) => (kobo / 100).toFixed(2);
 export const AVAILABILITY = { in_stock: "In stock", low: "Low stock", out: "Out of stock" } as const;
@@ -94,16 +95,30 @@ export async function listProducts(q: Query, user: User): Promise<Row[]> {
 }
 
 /** Prices are in naira, ready to put in a price box. */
-export type Choice = { name: string; unit: string; stock: string; price?: string; kiloPrice?: string; kg?: number | null };
+export type Choice = { name: string; unit: string; stock: string; price?: string; kiloPrice?: string; kg?: number | null; free?: number | null };
 /** For picking products while typing an order. */
-export async function productChoices(q: Query, prices = false): Promise<Choice[]> {
+export async function productChoices(q: Query, prices = false, except?: string): Promise<Choice[]> {
   const rows = await q("select name, unit, availability, price_kobo, unit_kg from ops.products where active and deleted_at is null order by lower(name)");
+  const free = await freeToSell(q, except);
   return rows.map((r) => ({ name: r.name, unit: r.unit, kg: r.unit_kg ? Number(r.unit_kg) : null, stock: AVAILABILITY[r.availability as Availability],
+    free: free[r.name.toLowerCase()] ?? null,
     ...(prices && r.price_kobo && {
       price: naira2(Number(r.price_kobo)),
       ...(r.unit_kg && { kiloPrice: naira2(kiloPrice(Number(r.price_kobo), Number(r.unit_kg))) }),
     }),
   }));
+}
+
+/**
+ * What can still be sold of each counted product: what is in the store less what is sold and not yet supplied.
+ * Leaves out the order being edited, so its own goods are not counted twice. Uncounted products are missing.
+ */
+export async function freeToSell(q: Query, except?: string): Promise<Record<string, number>> {
+  const held = await owed(q, except);
+  const rows = await q(
+    "select p.name, p.stock from ops.products p where p.active and p.deleted_at is null and exists (select 1 from ops.stock_moves m where m.product_id = p.id and m.order_id is null)",
+  );
+  return Object.fromEntries(rows.map((r) => [r.name.toLowerCase(), Number(r.stock) - (held.get(r.name.trim().toLowerCase()) ?? 0)]));
 }
 
 // ---------- the public website ----------
