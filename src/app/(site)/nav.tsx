@@ -8,6 +8,7 @@ const LINKS = [
   ["/", "Home"],
   ["/services", "What we do"],
   ["/products", "Products"],
+  ["/delivery", "Delivery"],
   ["/about", "About"],
   ["/contact", "Contact"],
 ];

@@ -5,6 +5,7 @@ import { accrue, takeBack } from "./commission.ts";
 import { giveBack, shortages, takeForWaybill } from "./stock.ts";
 import { bankAccount, entryDate, nextNumber, post, reverse, vatWithin } from "./ledger.ts";
 import { checkPassword } from "./passwords.ts";
+import { deliveryFee, loadOf, rateFor } from "./delivery.ts";
 import { seller } from "./people.ts";
 import {
   DOCS,
@@ -83,7 +84,9 @@ function pricedItems(input: Input): { items: PricedItem[]; total: number; subtot
 
 function details(input: Input) {
   const fulfilment = input.fulfilment === "pickup" ? "pickup" : "delivery";
+  const state = fulfilment === "pickup" ? "" : (rateFor(input.delivery_state || "Lagos")?.state ?? refuse("Choose the state for delivery."));
   return {
+    delivery_state: state,
     customer_name: text(input, "customer_name", "Customer name"),
     customer_phone: text(input, "customer_phone", "Customer phone", 40),
     fulfilment,
@@ -188,17 +191,21 @@ async function newVersion(
 async function approvedItems(q: Query, orderId: string) {
   const list = await latest(q, orderId, "item_list");
   if (list?.status !== "approved") return refuse("The item list has not been approved.");
-  const content = JSON.parse(list.content) as { items: PricedItem[]; total: number; subtotal?: number; discount?: { label: string; amount: number } };
+  const content = JSON.parse(list.content) as {
+    items: PricedItem[]; total: number; subtotal?: number; discount?: { label: string; amount: number }; delivery?: { label: string; amount: number };
+  };
   return { ...content, source: `${list.number} v${list.version}` };
 }
 
 /** The part of a total that carries VAT: goods marked "VAT applies", less their share of any discount. */
-async function vatable(q: Query, list: { items: PricedItem[]; total: number; subtotal?: number }) {
+async function vatable(q: Query, list: { items: PricedItem[]; total: number; subtotal?: number; delivery?: { amount: number } }) {
+  // Delivery is a charge on top of the goods; VAT is worked out on the goods.
+  const net = list.total - (list.delivery?.amount ?? 0);
   const exempt = new Set((await q("select lower(name) as name from ops.products where not vat")).map((r) => r.name as string));
-  if (!exempt.size) return list.total;
+  if (!exempt.size) return net;
   const goods = list.items.reduce((t, i) => t + i.line_total, 0);
   const taxed = list.items.filter((i) => !exempt.has(i.product.toLowerCase())).reduce((t, i) => t + i.line_total, 0);
-  return goods ? Math.round((list.total * taxed) / goods) : 0;
+  return goods ? Math.round((net * taxed) / goods) : 0;
 }
 
 // The lines and total always come from the approved list, never from the form.
@@ -212,6 +219,7 @@ async function invoiceContent(q: Query, order: Row, input: Input) {
     notes: optional(input, "notes"),
     items: approved.items,
     ...(approved.discount && { subtotal: approved.subtotal, discount: approved.discount }),
+    ...(approved.delivery && { delivery: approved.delivery }),
     total: approved.total,
     ...(await vatWithin(q, await vatable(q, approved))),
   };
@@ -239,8 +247,25 @@ async function waybillContent(q: Query, order: Row, input: Input) {
   };
 }
 
+/** The priced list plus delivery, worked out from the order's state and the cartons and bags on the list. */
+async function itemListContent(c: Context) {
+  const list = pricedItems(c.input);
+  const units = new Map(
+    (await c.q("select lower(name) as name, unit, unit_kg from ops.products where deleted_at is null")).map((r) => [
+      r.name as string, { unit: r.unit as string, kg: r.unit_kg ? Number(r.unit_kg) : null },
+    ]),
+  );
+  const quote = deliveryFee(
+    { pickup: c.order.fulfilment === "pickup", state: c.order.delivery_state || "Lagos" },
+    loadOf(list.items, units),
+    { nightWeekend: c.input.night_weekend === "1", stops: Number(c.input.extra_stops) || 0 },
+  );
+  if ("error" in quote) return refuse(quote.error);
+  return { ...list, delivery: { label: quote.label, amount: quote.amount }, total: list.total + quote.amount };
+}
+
 async function contentFor(kind: DocKind, c: Context): Promise<object> {
-  if (kind === "item_list") return pricedItems(c.input);
+  if (kind === "item_list") return itemListContent(c);
   if (kind === "invoice") return invoiceContent(c.q, c.order, c.input);
   return waybillContent(c.q, c.order, c.input);
 }
@@ -269,11 +294,11 @@ export async function createOrder(
     const owner = input.attributed_to && input.attributed_to !== user.id ? await seller(q, input.attributed_to) : user;
     const [order] = await q(
       `insert into ops.orders (number, source, submitted_by, customer_name, customer_phone,
-         fulfilment, address, notes, requested_items, status, attributed_to)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted',$10) returning id`,
+         fulfilment, address, notes, requested_items, status, attributed_to, delivery_state)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted',$10,$11) returning id`,
       [
         await nextNumber(q, "ORD"), source, user.id, d.customer_name, d.customer_phone,
-        d.fulfilment, d.address, d.notes, JSON.stringify(items), owner.id,
+        d.fulfilment, d.address, d.notes, JSON.stringify(items), owner.id, d.delivery_state,
       ],
     );
     await log(q, { ...user, role: SOURCES[source] }, { id: order.id, status: null }, "submitted", "submitted",
@@ -319,9 +344,9 @@ export async function createWebOrder(database: Database, input: Input) {
     const number = await nextNumber(q, "ORD");
     const [order] = await q(
       `insert into ops.orders (number, source, submitted_by, customer_name, customer_phone,
-         fulfilment, address, notes, requested_items, status)
-       values ($1,'website',$2,$3,$4,$5,$6,$7,$8,'submitted') returning id`,
-      [number, site.id, d.customer_name, d.customer_phone, d.fulfilment, d.address, d.notes, JSON.stringify(items)],
+         fulfilment, address, notes, requested_items, status, delivery_state)
+       values ($1,'website',$2,$3,$4,$5,$6,$7,$8,'submitted',$9) returning id`,
+      [number, site.id, d.customer_name, d.customer_phone, d.fulfilment, d.address, d.notes, JSON.stringify(items), d.delivery_state],
     );
     await log(q, site as User, { id: order.id, status: null }, "submitted", "submitted");
     return { id: order.id as string, number, total };
@@ -340,8 +365,8 @@ async function updateDetails({ q, order, input }: Context) {
   if (changed.length) {
     await q(
       `update ops.orders set customer_name = $2, customer_phone = $3, fulfilment = $4,
-         address = $5, notes = $6 where id = $1`,
-      [order.id, next.customer_name, next.customer_phone, next.fulfilment, next.address, next.notes],
+         address = $5, notes = $6, delivery_state = $7 where id = $1`,
+      [order.id, next.customer_name, next.customer_phone, next.fulfilment, next.address, next.notes, next.delivery_state],
     );
   }
   return changed
@@ -652,7 +677,8 @@ const STEPS: Record<string, Step> = {
     from: ["invoice_signed"],
     run: async (c) => {
       const invoice = (await latest(c.q, c.order.id, "invoice"))!;
-      const { total, tax = 0 } = JSON.parse(invoice.content) as { total: number; tax?: number };
+      const { total, tax = 0, delivery } = JSON.parse(invoice.content) as { total: number; tax?: number; delivery?: { amount: number } };
+      const carriage = delivery?.amount ?? 0;
       // The sale happened on the day the invoice was signed.
       const [signed] = await c.q(
         "select (signed_at at time zone 'Africa/Lagos')::date::text as day from ops.signatures where document_id = $1", [invoice.id],
@@ -665,7 +691,8 @@ const STEPS: Record<string, Step> = {
         source_type: "invoice",
         lines: [
           { account: "1100", debit: total },
-          { account: "4000", credit: total - tax },
+          { account: "4000", credit: total - tax - carriage },
+          ...(carriage ? [{ account: "4100", credit: carriage }] : []),
           { account: "2200", credit: tax },
         ],
       });

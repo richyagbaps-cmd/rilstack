@@ -3,6 +3,7 @@
 import { useActionState, useId, useState, startTransition, type ReactNode } from "react";
 import type { Choice } from "../../lib/catalog.ts";
 import { discountOf, lineTotal, naira, parseNaira, parseQuantity } from "../../lib/rules.ts";
+import { deliveryFee, loadOf } from "../../lib/delivery.ts";
 import type { Result } from "./actions.ts";
 
 export const field =
@@ -74,8 +75,11 @@ export function ItemsEditor({
   priced = false,
   choices = [],
   discount: firstDiscount = "",
+  delivery,
 }: {
   discount?: string;
+  /** Where the goods go. With it, the list shows the delivery fee and asks about night, weekend and extra stops. */
+  delivery?: { pickup: boolean; state: string };
   choices?: Choice[];
   initial: { product: string; quantity: string; unit: string; price?: string }[];
   priced?: boolean;
@@ -94,6 +98,8 @@ export function ItemsEditor({
   );
   const listId = useId();
   const [discount, setDiscount] = useState(firstDiscount);
+  const [nightWeekend, setNightWeekend] = useState(false);
+  const [stops, setStops] = useState("");
   const change = (key: number, name: keyof Line, value: string) => {
     // Picking a known product fills in its unit.
     const known = name === "product" && choices.find((c) => c.name === value);
@@ -208,10 +214,14 @@ export function ItemsEditor({
           const subtotal = totals.reduce((a, b) => a + b, 0);
           const off = discountOf(discount, subtotal);
           const amount = off && !("error" in off) ? off.amount : 0;
+          const units = new Map(choices.map((c) => [c.name.trim().toLowerCase(), { unit: c.unit, kg: c.kg ?? null }]));
+          const fee = delivery ? deliveryFee(delivery, loadOf(lines, units), { nightWeekend, stops: Number(stops) || 0 }) : null;
+          const carriage = fee && !("error" in fee) ? fee.amount : 0;
           return (
             <p className="text-right font-semibold tabular-nums">
               {amount > 0 && <span className="block text-sm font-normal text-ink/75">Before discount {naira(subtotal)}, less {naira(amount)}</span>}
-              Total {naira(subtotal - amount)}
+              {fee && !("error" in fee) && <span className="block text-sm font-normal text-ink/75">{fee.label}: {naira(fee.amount)}</span>}
+              Total {naira(subtotal - amount + carriage)}
             </p>
           );
         })()}
@@ -222,6 +232,21 @@ export function ItemsEditor({
           <input name="discount" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="10000 or 5%" className={field} />
           <span className="mt-1 block font-normal text-ink/75">The director sees it when approving the list.</span>
         </label>
+      )}
+      {priced && delivery && !delivery.pickup && (
+        <div className="mt-4 flex flex-wrap items-end gap-6 text-sm">
+          <label className="flex items-center gap-2 font-medium">
+            <input type="checkbox" name="night_weekend" value="1" checked={nightWeekend} onChange={(e) => setNightWeekend(e.target.checked)} />
+            Night or weekend delivery (+25%)
+          </label>
+          <label className="block max-w-[10rem] font-medium">
+            Extra stops (₦4,000 each)
+            <input name="extra_stops" inputMode="numeric" value={stops} onChange={(e) => setStops(e.target.value.replace(/\D/g, ""))} placeholder="0" className={field} />
+          </label>
+          <p className="basis-full text-ink/75">
+            Delivery to {delivery.state} is added from the cartons and bags on this list. Under 30 cartons or 20 bags, the rate doubles.
+          </p>
+        </div>
       )}
     </fieldset>
   );

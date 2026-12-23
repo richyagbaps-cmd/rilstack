@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { openLocal, type Database } from "../src/lib/db.ts";
+import { openLocal, type Database, type Row } from "../src/lib/db.ts";
 import { hashPassword } from "../src/lib/passwords.ts";
 import { ROLES, covers, lineTotal, parseNaira, parseQuantity, type Role, type User } from "../src/lib/rules.ts";
 import { changeStock } from "../src/lib/stock.ts";
@@ -28,12 +28,17 @@ const items = (price = "1,000.50") =>
     { product: "Rice", quantity: "2.5", unit: "bags", price },
     { product: "Beans", quantity: "1", unit: "bag", price: "500" },
   ]);
-const TOTAL = 300125; // 2.5 x 1000.50 = 2501.25, plus 500
+// Goods: 2.5 x 1000.50 = 2501.25, plus 500. Delivery to Lagos: 3.5 bags count as 4, under 20 bags so double: 4 x 5,000 x 2.
+const FEE = 4_000_000;
+const TOTAL = 300125 + FEE;
 const DELIVERY = { customer_name: "Ada", customer_phone: "0800", fulfilment: "delivery", address: "Lagos", items: items() };
 const WAYBILL = { person: "Musa", person_phone: "0801", vehicle: "LAG-1" };
 let ref = 0;
-const pay = (amount = "3001.25") => ({ amount, method: "transfer", reference: `T${++ref}`, paid_on: "2026-01-05" });
+const pay = (amount = "43001.25") => ({ amount, method: "transfer", reference: `T${++ref}`, paid_on: "2026-01-05" });
 
+/** What the approved item list asks to be paid, in naira, as typed on the payment form. */
+const approvedTotal = (o: { docs: Row[] }) =>
+  (JSON.parse(o.docs.filter((d) => d.kind === "item_list").at(-1)!.content).total / 100).toFixed(2);
 const run = (role: Role, id: string, action: string, input: Input = {}) =>
   act(database, people[role], id, action, input);
 const view = async (id: string) => (await getOrder(database, people.director, id))!;
@@ -51,7 +56,7 @@ const PATH: Stage[] = [
   { from: "submitted", role: "marketing_manager", action: "accept", to: "accepted" },
   { from: "accepted", role: "marketing_manager", action: "submit_items", data: () => ({ items: items() }), to: "item_list_review" },
   { from: "item_list_review", role: "director", action: "approve", data: (id) => review(id), to: "items_approved" },
-  { from: "items_approved", role: "accountant", action: "record_payment", data: () => pay(), to: "items_approved" },
+  { from: "items_approved", role: "accountant", action: "record_payment", data: async (id) => pay(approvedTotal(await view(id))), to: "items_approved" },
   { from: "items_approved", role: "accountant", action: "confirm_payment", to: "payment_confirmed" },
   { from: "payment_confirmed", role: "accountant", action: "submit_invoice", data: () => ({ bill_to: "Ada" }), to: "invoice_review" },
   { from: "invoice_review", role: "director", action: "sign", data: signing, to: "invoice_signed" },
@@ -93,7 +98,23 @@ test("an order goes all the way through, with every step in its history", async 
   for (const e of signed) {
     assert.ok(docs.some((d) => d.hash === e.doc_hash && d.version === e.doc_version && d.signed_at));
   }
-  assert.equal(JSON.parse(docs.find((d) => d.kind === "invoice")!.content).total, TOTAL);
+  const invoice = JSON.parse(docs.find((d) => d.kind === "invoice")!.content);
+  assert.equal(invoice.total, TOTAL);
+  assert.equal(invoice.delivery.amount, FEE, "the invoice carries the delivery fee");
+  const [earned] = await database.query("select base_kobo from ops.commission_entries where order_id = $1", [id]);
+  if (earned) assert.equal(Number(earned.base_kobo), TOTAL - FEE, "commission leaves delivery out");
+  const [carried] = await database.query(
+    "select coalesce(sum(l.credit), 0)::bigint as fee from ops.journal_lines l join ops.journal_entries e on e.id = l.entry_id where e.source_id = $1 and l.account = '4100'",
+    [id],
+  );
+  assert.equal(Number(carried.fee), FEE, "delivery is booked as delivery income");
+});
+
+test("pickup is free and shown as Pickup", async () => {
+  const id = await orderAt("items_approved", { ...DELIVERY, fulfilment: "pickup", address: "" });
+  const list = JSON.parse((await view(id)).docs.filter((d) => d.kind === "item_list").at(-1)!.content);
+  assert.deepEqual(list.delivery, { label: "Pickup", amount: 0 });
+  assert.equal(list.total, 300125);
 });
 
 test("the director can do every step alone, recorded as the director", async () => {
@@ -113,7 +134,7 @@ test("the director can do every step alone, recorded as the director", async () 
 
   const refund = await orderAt("payment_confirmed");
   await run("director", refund, "cancel", { note: "Changed mind" });
-  await run("director", refund, "pay_refund", { amount: "3001.25", account: "1010" });
+  await run("director", refund, "pay_refund", { amount: "43001.25", account: "1010" });
   assert.equal((await view(refund)).order.refund_due, false);
 });
 
@@ -243,7 +264,7 @@ test("the warehouse and submitters never receive financial data", async () => {
   assert.ok(!(await listOrders(database, people.warehouse)).some((o) => o.id === hidden));
   for (const role of ["warehouse", "field_marketer"] as Role[]) {
     const seen = JSON.stringify(await getOrder(database, people[role], id));
-    assert.doesNotMatch(seen, /unit_price|line_total|amount_kobo|₦|300125|3,001/, role);
+    assert.doesNotMatch(seen, /unit_price|line_total|amount_kobo|₦|300125|3,001|43,001/, role);
   }
   assert.equal(await getOrder(database, people.marketing_officer, id), null);
 });

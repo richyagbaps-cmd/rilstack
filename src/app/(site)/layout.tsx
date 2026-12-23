@@ -42,6 +42,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             <ul className="mt-3 space-y-2">
               <li><Link href="/products" className={foot}>Products and prices</Link></li>
               <li><Link href="/services" className={foot}>What we do</Link></li>
+              <li><Link href="/delivery" className={foot}>Delivery rates</Link></li>
               <li><Link href="/#order" className={foot}>Build your list</Link></li>
               <li><Link href="/about" className={foot}>About us</Link></li>
             </ul>

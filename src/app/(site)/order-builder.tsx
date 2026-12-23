@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { kiloPrice, lineTotal, naira, parseQuantity } from "../../lib/rules.ts";
 import { WhatsAppIcon } from "./whatsapp-icon.tsx";
+import { ALL_STATES, QUALIFYING, deliveryFee, loadOf } from "../../lib/delivery.ts";
 
 type Product = {
   name: string; description: string; unit: string; price: number; kg: number | null; out: boolean; low: boolean;
@@ -30,6 +31,7 @@ function Badge({ out, low }: { out: boolean; low: boolean }) {
  */
 export function OrderBuilder({ products, phone, chat }: { products: Product[]; phone: string; chat: string }) {
   const [basket, setBasket] = useState<Record<string, Choice>>({});
+  const [where, setWhere] = useState("Lagos");
 
   const choice = (p: Product): Choice => basket[p.name] ?? { quantity: "", kilos: false };
   const set = (p: Product, next: Partial<Choice>) =>
@@ -43,12 +45,20 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
     return [{ p, unit: c.kilos ? "kg" : p.unit, quantity: String(milli / 1000), whole, total: lineTotal(milli, each(p, c.kilos)) }];
   });
   const unreadable = products.some((p) => choice(p).quantity.trim() && !parseQuantity(choice(p).quantity) && choice(p).quantity.trim() !== "0");
-  const total = lines.reduce((sum, l) => sum + l.total, 0);
+  const goods = lines.reduce((sum, l) => sum + l.total, 0);
+  const units = new Map(products.map((p) => [p.name.toLowerCase(), { unit: p.unit, kg: p.kg }]));
+  const fee = deliveryFee(
+    { pickup: where === "pickup", state: where },
+    loadOf(lines.map((l) => ({ product: l.p.name, quantity: l.quantity, unit: l.unit })), units),
+  );
+  const carriage = "error" in fee ? 0 : fee.amount;
+  const total = goods + carriage;
   const ready = lines.length > 0 && !unreadable && lines.every((l) => l.whole);
   const plural = (unit: string, q: string) => (unit === "kg" ? "kg" : `${unit}${q === "1" ? "" : "s"}`);
   const summary = [
     "Hello Rick Investments, I would like a quote for:",
     ...lines.map((l) => `- ${l.p.name}: ${l.quantity} ${plural(l.unit, l.quantity)} = ${money(l.total)}`),
+    ...("error" in fee ? [] : [`${fee.label}: ${money(fee.amount)}`]),
     `Total: ${money(total)}`,
   ].join("\n");
 
@@ -157,6 +167,30 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
           </ul>
         )}
         {unreadable && <p className="mt-3 font-semibold text-danger">Use numbers only for how many you want.</p>}
+        <label className="mt-5 block text-sm font-semibold">
+          Delivery
+          <select
+            value={where}
+            onChange={(e) => setWhere(e.target.value)}
+            className="mt-1.5 block w-full rounded-[10px] border border-white/15 bg-canvas px-3.5 py-2.5 text-base font-normal"
+          >
+            <option value="pickup">Pickup from our office (free)</option>
+            {ALL_STATES.map((s) => (
+              <option key={s.state} value={s.state}>
+                {s.state === "Lagos" ? "Anywhere in Lagos" : `${s.state} (${s.capital})`}
+              </option>
+            ))}
+          </select>
+        </label>
+        {lines.length > 0 && !("error" in fee) && (
+          <div className="mt-3 flex justify-between gap-4 text-sm">
+            <span className="soft">
+              {fee.label}
+              {fee.doubled && <span className="block text-xs">Rates are for {QUALIFYING.carton}+ cartons or {QUALIFYING.bag}+ bags; smaller loads pay double.</span>}
+            </span>
+            <span className="font-semibold tabular-nums">{money(fee.amount)}</span>
+          </div>
+        )}
         <p className="soft mt-5 text-sm">This is a quote, not an order. Call or WhatsApp to confirm and pay.</p>
         <p className="mt-2 flex items-baseline justify-between gap-4 border-t border-white/10 pt-4" aria-live="polite">
           <span className="font-semibold">Total</span>
@@ -175,7 +209,9 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
             </a>
           )}
         </div>
-        <p className="soft mt-4 text-sm">Delivery, if you need it, is agreed on the call. We never ask for card details on this site.</p>
+        <p className="soft mt-4 text-sm">
+          Delivery fee is confirmed on the call. <a href="/delivery" className="link">Rates and terms ›</a> We never ask for card details on this site.
+        </p>
       </div>
     </div>
   );

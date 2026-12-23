@@ -64,8 +64,8 @@ export function Services({ site, tile = "bg-canvas" }: { site: Site; tile?: stri
 }
 
 const STEPS = [
-  ["Choose", "Build your list on this page."],
-  ["Call or WhatsApp", "We confirm availability and the total by phone."],
+  ["Choose", "Build your list on rilstack.xyz."],
+  ["Call or WhatsApp", "We confirm availability, the total and the delivery fee."],
   ["Pay", "Transfer, POS or cash. No card details ever touch this site."],
   ["Signed invoice, signed waybill", "Every order ships with both."],
 ];

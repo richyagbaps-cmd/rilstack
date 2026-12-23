@@ -11,9 +11,10 @@ export async function commissionSettings(q: Query): Promise<CommissionSettings> 
 }
 
 /** What one sale earns, to the nearest whole naira, or null when this person's role earns nothing. */
-export function commissionOn(s: CommissionSettings, invoice: { total: number; tax?: number }, person: User) {
+export function commissionOn(s: CommissionSettings, invoice: { total: number; tax?: number; delivery?: { amount: number } }, person: User) {
   if (!rolesOf(person).some((r) => s.roles.includes(r))) return null;
-  const base = invoice.total - (s.base === "net_of_tax" ? (invoice.tax ?? 0) : 0);
+  // Commission is on the goods sold: the delivery fee is not part of the sale.
+  const base = invoice.total - (invoice.delivery?.amount ?? 0) - (s.base === "net_of_tax" ? (invoice.tax ?? 0) : 0);
   return { base, rate: s.rate / 100, amount: Math.round((base * s.rate) / 10_000) * 100 };
 }
 

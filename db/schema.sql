@@ -198,9 +198,8 @@ create table if not exists ops.settings (key text primary key, value jsonb not n
 alter table ops.products add column if not exists price_kobo bigint check (price_kobo > 0);
 alter table ops.products add column if not exists unit_kg numeric(8,3) check (unit_kg > 0);
 
--- All that the public website ever reads.
-create or replace view ops.public_products as
-  select name, description, availability, unit, price_kobo, unit_kg from ops.products where public_visible and active;
+-- All that the public website ever reads. (ops.public_products is defined further down, once products have
+-- their picture, category and recycle bin.)
 create or replace view ops.public_site as
   select value from ops.settings where key = 'site';
 
@@ -803,3 +802,7 @@ alter table ops.commission_entries drop constraint if exists commission_entries_
 alter table ops.commission_entries add constraint commission_entries_check check (
   (reversal_of is null and partial_of is null and amount_kobo >= 0)
   or ((reversal_of is not null or partial_of is not null) and amount_kobo <= 0));
+
+-- Delivery: the state goods go to (empty for pickup). The fee is worked out on the item list from the rate table.
+alter table ops.orders add column if not exists delivery_state text not null default '';
+insert into ops.accounts (code, name, type, is_bank) values ('4100','Delivery income','revenue',false) on conflict (code) do nothing;

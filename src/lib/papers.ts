@@ -37,7 +37,11 @@ export function documentBlocks(doc: Row): Block[] {
     { kind: "facts", rows: [...rows, ["Date", when(doc.created_at)]] },
     table({
       columns: ["Product", "Quantity", ...(priced ? ["Unit price", "Total"] : [])],
-      rows: items.map((i) => [i.product, `${i.quantity} ${i.unit}`, ...(priced ? [i.unit_price, i.line_total] : [])]),
+      rows: [
+        ...items.map((i) => [i.product, `${i.quantity} ${i.unit}`, ...(priced ? [i.unit_price, i.line_total] : [])]),
+        ...(priced && c.discount ? [[`${c.discount.label} (goods ${naira(c.subtotal)})`, "", "", -c.discount.amount]] : []),
+        ...(priced && c.delivery ? [[c.delivery.label, "", "", c.delivery.amount]] : []),
+      ],
       ...(priced && { totals: ["Total", "", "", c.total as number] }),
     }),
     ...(c.tax > 0 ? [{ kind: "text", text: `The total includes VAT at ${c.vat_percent}%: ${naira(c.tax)}.` } as Block] : []),

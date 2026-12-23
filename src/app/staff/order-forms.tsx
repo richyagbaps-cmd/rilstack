@@ -22,7 +22,10 @@ import { isMine, nextFor } from "../../lib/workflow.ts";
 import { orderAction } from "./actions.ts";
 import { Changes } from "./document.tsx";
 import { ActionForm, ItemsEditor, field } from "./forms.tsx";
+import { ALL_STATES } from "../../lib/delivery.ts";
 import { SellerSelect } from "./pieces.tsx";
+
+const deliveryOf = (order: Row) => ({ pickup: order.fulfilment === "pickup", state: order.delivery_state || "Lagos" });
 
 /** The director still approves what he prepares, as a step of its own. */
 const toDirector = (user: User, label: string) =>
@@ -71,6 +74,17 @@ export function CustomerFields({ order }: { order?: Row }) {
           <option value="delivery">Delivery</option>
           <option value="pickup">Customer pickup</option>
         </select>
+      </label>
+      <label className="block text-sm font-medium">
+        Delivery state
+        <select className={field} name="delivery_state" defaultValue={order?.delivery_state || "Lagos"}>
+          {ALL_STATES.map((s) => (
+            <option key={s.state} value={s.state}>
+              {s.state === "Lagos" ? "Lagos (flat rate)" : `${s.state} (${s.capital})`}
+            </option>
+          ))}
+        </select>
+        <span className="mt-1 block font-normal text-ink/75">Sets the delivery fee on the item list. Ignored for pickup.</span>
       </label>
       <Area label="Delivery address (leave empty for pickup)" name="address" value={order?.address} />
       <Area label="Notes (optional)" name="notes" value={order?.notes} />
@@ -272,7 +286,7 @@ function Amend({
             The current version stays on record. The order waits until the director decides on the new one.
           </p>
           <Area label="Reason for the change" name="note" />
-          {kind === "item_list" && <ItemsEditor priced choices={choices} initial={editable(content.items)} discount={discountText(content)} />}
+          {kind === "item_list" && <ItemsEditor priced choices={choices} initial={editable(content.items)} discount={discountText(content)} delivery={deliveryOf(order)} />}
           {kind === "invoice" && <InvoiceFields order={order} content={content} />}
           {kind === "waybill" && <WaybillFields order={order} content={content} />}
         </ActionForm>
@@ -389,7 +403,7 @@ function CurrentStep({
         )}
         <Area label={queried ? "Your answer" : "What you corrected (optional)"} name="note" />
         {gate.kind === "item_list" && (
-          <ItemsEditor priced choices={choices} initial={editable(content.items)} discount={discountText(content)} />
+          <ItemsEditor priced choices={choices} initial={editable(content.items)} discount={discountText(content)} delivery={deliveryOf(order)} />
         )}
         {gate.kind === "invoice" && <InvoiceFields order={order} content={content} />}
         {gate.kind === "waybill" && <WaybillFields order={order} content={content} />}
@@ -423,7 +437,7 @@ function CurrentStep({
                   hint="Their commission comes from this. Once you accept, only the director can change it."
                 />
               </div>
-              <ItemsEditor priced choices={choices} initial={items} />
+              <ItemsEditor priced choices={choices} initial={items} delivery={deliveryOf(order)} />
             </div>
           </ActionForm>
           {order.source !== "website" && (
@@ -449,7 +463,7 @@ function CurrentStep({
     case "accepted":
       return (
         <ActionForm {...form("submit_items")} submit={toDirector(user, "Send")}>
-          <ItemsEditor priced initial={items} choices={choices} />
+          <ItemsEditor priced initial={items} choices={choices} delivery={deliveryOf(order)} />
         </ActionForm>
       );
     case "items_approved":

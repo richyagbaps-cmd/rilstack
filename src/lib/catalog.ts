@@ -94,11 +94,11 @@ export async function listProducts(q: Query, user: User): Promise<Row[]> {
 }
 
 /** Prices are in naira, ready to put in a price box. */
-export type Choice = { name: string; unit: string; stock: string; price?: string; kiloPrice?: string };
+export type Choice = { name: string; unit: string; stock: string; price?: string; kiloPrice?: string; kg?: number | null };
 /** For picking products while typing an order. */
 export async function productChoices(q: Query, prices = false): Promise<Choice[]> {
   const rows = await q("select name, unit, availability, price_kobo, unit_kg from ops.products where active and deleted_at is null order by lower(name)");
-  return rows.map((r) => ({ name: r.name, unit: r.unit, stock: AVAILABILITY[r.availability as Availability],
+  return rows.map((r) => ({ name: r.name, unit: r.unit, kg: r.unit_kg ? Number(r.unit_kg) : null, stock: AVAILABILITY[r.availability as Availability],
     ...(prices && r.price_kobo && {
       price: naira2(Number(r.price_kobo)),
       ...(r.unit_kg && { kiloPrice: naira2(kiloPrice(Number(r.price_kobo), Number(r.unit_kg))) }),

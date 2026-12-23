@@ -80,6 +80,12 @@ export function DocumentView({ doc }: { doc: Row }) {
                   <td className="py-2 text-right tabular-nums">-{naira(content.discount.amount)}</td>
                 </tr>
               )}
+              {content.delivery && (
+                <tr>
+                  <td className="py-2" colSpan={3}>{content.delivery.label}</td>
+                  <td className="py-2 text-right tabular-nums">{naira(content.delivery.amount)}</td>
+                </tr>
+              )}
               <tr className="font-semibold">
                 <td className="py-2" colSpan={3}>
                   Total

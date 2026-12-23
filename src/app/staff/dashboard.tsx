@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { owed, stockList } from "../../lib/stock.ts";
 import type { Query, Row } from "../../lib/db.ts";
 import { overview } from "../../lib/finance.ts";
 import { ROLES, STATUSES, naira, type Role, type Status } from "../../lib/rules.ts";
@@ -28,10 +29,11 @@ const SHOWN = ["Sales today", "Sales this month", "Sales this year", "Cash and b
 /** The director's shortcuts and money at a glance. */
 export async function DirectorTop({ query }: { query: Query }) {
   const { cards, alerts } = await overview(query);
-  const [late, low, due, stages, targets, [check], [unmatched]] = await Promise.all([
+  const [late, low, due, stages, targets, [check], [unmatched], stock, promised] = await Promise.all([
     lateOrders(query), lowStock(query), billsDue(query), byStage(query), targetProgress(query),
     query("select value from ops.settings where key = 'backup_check'"),
     query("select count(*)::int as n from ops.statement_lines where journal_line_id is null"),
+    stockList(query), owed(query),
   ]);
   const most = Math.max(1, ...stages.map((s) => s.n));
   const dueTotal = due.reduce((t, b) => t + Number(b.amount_kobo), 0);
@@ -60,6 +62,53 @@ export async function DirectorTop({ query }: { query: Query }) {
             {due.length > 0 && <p className="text-sm text-ink/70">{due.length} {due.length === 1 ? "bill" : "bills"}</p>}
           </div>
         </dl>
+      </section>
+
+      <section className="card !p-0">
+        <div className="flex items-baseline justify-between gap-4 px-5 pt-5 sm:px-6">
+          <h2 className="heading">Stock balance</h2>
+          <Link href="/staff/stock" className="link text-sm">Open stock ›</Link>
+        </div>
+        {!stock.length ? (
+          <p className="soft px-5 pb-5 pt-2 text-sm sm:px-6">No products yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="mt-3 w-full min-w-[30rem] text-sm">
+              <thead className="border-b border-line text-left text-xs uppercase tracking-wider text-[color:var(--text-secondary)]">
+                <tr>
+                  <th className="px-5 py-2.5 sm:px-6">Product</th>
+                  <th className="px-3 py-2.5 text-right">In the store</th>
+                  <th className="px-3 py-2.5 text-right">Sold, not supplied</th>
+                  <th className="px-5 py-2.5 text-right sm:px-6">Free to sell</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stock.map((p) => {
+                  const inStore = Number(p.stock);
+                  const sold = promised.get(String(p.name).toLowerCase()) ?? 0;
+                  const free = inStore - sold;
+                  const count = (n: number) => n.toLocaleString("en-NG", { maximumFractionDigits: 3 });
+                  return (
+                    <tr key={p.id} className="border-b border-line last:border-0">
+                      <td className="px-5 py-2.5 font-medium sm:px-6">
+                        <Link href={`/staff/stock?product=${p.id}`} className="hover:underline">{p.name}</Link>
+                      </td>
+                      {p.counted ? (
+                        <>
+                          <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${inStore < 0 ? "text-danger" : ""}`}>{count(inStore)} {p.unit}</td>
+                          <td className="px-3 py-2.5 text-right tabular-nums">{count(sold)}</td>
+                          <td className={`px-5 py-2.5 text-right font-semibold tabular-nums sm:px-6 ${free < 0 ? "text-danger" : ""}`}>{count(free)}</td>
+                        </>
+                      ) : (
+                        <td colSpan={3} className="soft px-5 py-2.5 text-right sm:px-6">Not counted yet</td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
