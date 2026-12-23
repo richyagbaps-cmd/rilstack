@@ -11,6 +11,7 @@ import { bookAction } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Area, BankSelect, Text, type Bank } from "../../order-forms.tsx";
 import { HowPaid, PdfLink, Top } from "../../pieces.tsx";
+import { Empty } from "../../empty.tsx";
 
 export const metadata: Metadata = { title: "Commission" };
 const STATE = { approved: "Approved, waiting to be paid", paid: "Paid", cancelled: "Cancelled" } as Record<string, string>;
@@ -69,7 +70,7 @@ export default async function Commission({ searchParams }: { searchParams: Promi
       {!who && (
         <section>
           <h2 className="heading">Everyone, {year}</h2>
-          {!owed.length ? <p className="soft mt-3">No commission yet.</p> : (
+          {!owed.length ? <Empty className="mt-3">No commission yet.</Empty> : (
             <div className="card mt-3 overflow-x-auto">
               <table className="w-full text-sm tabular-nums">
                 <thead>

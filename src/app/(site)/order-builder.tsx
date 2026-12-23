@@ -3,6 +3,8 @@
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { kiloPrice, lineTotal, naira, parseQuantity } from "../../lib/rules.ts";
 import { placeWebOrder, type Placed } from "./order-action.ts";
+import { COMPANY } from "../company.ts";
+import { WhatsAppIcon } from "./whatsapp-icon.tsx";
 
 type Product = {
   name: string; description: string; unit: string; price: number; kg: number | null; out: boolean; low: boolean;
@@ -139,11 +141,25 @@ export function OrderBuilder({ products, phone }: { products: Product[]; phone: 
       <div id="your-order" ref={card} className="card scroll-mt-20 !p-6 lg:sticky lg:top-20">
         {placed?.number && !lines.length ? (
           <div role="status" className="text-center">
-            <h3 className="text-2xl font-bold">We have your order</h3>
+            <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-leaf/15 text-leaf ring-1 ring-leaf/40">
+              <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            </span>
+            <h3 className="mt-4 text-2xl font-bold">We have your order</h3>
+            <p className="soft mt-4 text-sm font-semibold uppercase tracking-wide">Your order number</p>
+            <p className="mt-1 text-3xl font-bold tabular-nums text-gradient">{placed.number}</p>
             <p className="mt-3 text-lg">
-              Your order number is <strong>{placed.number}</strong>. The total is <strong>{money(placed.total!)}</strong>.
+              Total <strong className="tabular-nums">{money(placed.total!)}</strong>
             </p>
-            <p className="mt-3 text-lg">We will call you to confirm it. Please do not pay anyone before that call. To reach us first, call {phone}.</p>
+            <p className="mt-4 text-lg">We will call you to confirm it. Please do not pay anyone before that call.</p>
+            <a
+              href={`${COMPANY.whatsapp.split("?")[0]}?text=${encodeURIComponent(`Hello Rick Investments, I just placed order ${placed.number} on your website.`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn mt-5 !inline-flex items-center gap-2 bg-[#25D366] text-[#0b2e17] hover:brightness-105"
+            >
+              <WhatsAppIcon className="h-5 w-5" /> Send us your order number
+            </a>
+            <p className="soft mt-3 text-sm">Or call {phone}.</p>
           </div>
         ) : (
           <>

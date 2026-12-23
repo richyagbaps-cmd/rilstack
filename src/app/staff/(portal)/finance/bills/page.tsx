@@ -9,6 +9,7 @@ import { bookAction } from "../../../actions.ts";
 import { ActionForm, field } from "../../../forms.tsx";
 import { Area, BankSelect, Text } from "../../../order-forms.tsx";
 import { HowPaid, PdfLink, Top } from "../../../pieces.tsx";
+import { Empty } from "../../../empty.tsx";
 
 export default async function Bills({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
   const adding = !!(await searchParams).add;
@@ -108,7 +109,7 @@ export default async function Bills({ searchParams }: { searchParams: Promise<{ 
           </div>
         </details>
       )}
-      {!bills.length && <p className="text-ink/75">No bills yet.</p>}
+      {!bills.length && <Empty>No bills yet.</Empty>}
       <ul className="card-list text-sm">
         {bills.map((b) => {
           const late = !b.paid && !b.voided_at && b.due && b.due < today();

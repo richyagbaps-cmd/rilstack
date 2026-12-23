@@ -5,6 +5,7 @@ import { when } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
 import { quickAction } from "../../more-actions.ts";
 import { Top } from "../../pieces.tsx";
+import { Empty } from "../../empty.tsx";
 
 export default async function Alerts() {
   const user = await requireUser();
@@ -32,7 +33,7 @@ export default async function Alerts() {
           </li>
         ))}
       </ul>
-      {!alerts.length && <p className="text-ink/60">Nothing yet. Messages, late orders, low stock and approvals will show here.</p>}
+      {!alerts.length && <Empty>Nothing yet. Messages, late orders, low stock and approvals will show here.</Empty>}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { ROLES, has, when, type Role } from "../../../../lib/rules.ts";
 import { requireUser } from "../../../../lib/session.ts";
 import { field } from "../../forms.tsx";
 import { PdfLink, Top } from "../../pieces.tsx";
+import { Empty } from "../../empty.tsx";
 
 export default async function Audit({ searchParams }: { searchParams: Promise<{ kind?: string; before?: string; person?: string }> }) {
   if (!has(await requireUser(), "director")) redirect("/staff");
@@ -65,7 +66,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
           </li>
         ))}
       </ol>
-      {!rows.length && <p className="text-ink/75">Nothing recorded here.</p>}
+      {!rows.length && <Empty>Nothing recorded here.</Empty>}
       {rows.length === 100 && (
         <Link className="underline" href={link({ before: new Date(rows.at(-1)!.created_at).toISOString() })}>
           Older

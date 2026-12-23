@@ -7,7 +7,7 @@ export default function Privacy() {
   return (
     <article className="mx-auto max-w-2xl px-6 pb-20 pt-16 leading-relaxed text-ink/85 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_p]:mt-3">
       <h1 className="headline text-ink">Privacy policy</h1>
-      <p>Last updated: December 17, 2026</p>
+      <p>Last updated: December 23, 2026</p>
 
       <h2>Who we are</h2>
       <p>
@@ -17,9 +17,10 @@ export default function Privacy() {
 
       <h2>What we collect</h2>
       <p>
-        Customers cannot open accounts on this website. If you email or call us,
-        we receive your contact details and whatever you choose to tell us. We
-        use them to reply to you.
+        Customers cannot open accounts on this website. If you email, call or
+        WhatsApp us, we receive your contact details and whatever you choose to
+        tell us. We use them to reply to you. WhatsApp messages also pass
+        through WhatsApp, which is run by Meta under its own privacy policy.
       </p>
       <p>
         When you place an order on this website or with our staff, we record your name, phone

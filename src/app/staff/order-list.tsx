@@ -4,11 +4,12 @@ import { DOCS, ROLES, STATUSES, age, naira, sourceName, type DocKind, type Statu
 import { nextFor } from "../../lib/workflow.ts";
 import { Initials } from "./drawings.tsx";
 import { Progress } from "./progress.tsx";
+import { Empty } from "./empty.tsx";
 
 const OLD = 24 * 3_600_000;
 
 export function OrderList({ orders, empty, mine, team }: { orders: Row[]; empty: string; mine?: boolean; team?: boolean }) {
-  if (!orders.length) return <p className="soft mt-3">{empty}</p>;
+  if (!orders.length) return <Empty className="mt-3">{empty}</Empty>;
   return (
     <ul className="mt-4 grid gap-4 md:grid-cols-2">
       {orders.map((o) => {

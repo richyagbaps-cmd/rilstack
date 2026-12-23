@@ -8,6 +8,7 @@ import { productAction } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
 import { Text } from "../../order-forms.tsx";
 import { PdfLink, Top } from "../../pieces.tsx";
+import { Empty } from "../../empty.tsx";
 
 export default async function Products() {
   const user = await requireUser();
@@ -23,7 +24,7 @@ export default async function Products() {
     <div className="max-w-3xl space-y-10">
       <section>
         <Top title="Products"><PdfLink what="products" /></Top>
-        {!products.length && <p className="mt-3 text-ink/75">No products yet.</p>}
+        {!products.length && <Empty className="mt-3">No products yet.</Empty>}
         <ul className={products.length ? "card-list mt-4" : ""}>
           {products.map((p, index) => (
             <li key={p.id} className="flex gap-4 py-4">
