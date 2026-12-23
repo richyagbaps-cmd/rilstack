@@ -1,5 +1,6 @@
 import { telephone } from "../site-content.ts";
 import type { Site } from "../../lib/catalog.ts";
+import { COMPANY } from "../company";
 import { CopyNumber } from "./copy-number.tsx";
 
 export function Icon({ d, className = "h-6 w-6" }: { d: string; className?: string }) {
@@ -80,7 +81,7 @@ export function Contact({ site }: { site: Site }) {
   return (
     <dl className="grid gap-4 md:grid-cols-2">
       <div className="card lift !p-6 md:col-span-2">
-        <dt className="soft text-sm font-semibold">Call us</dt>
+        <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M6 4 H9 L11 9 L8.5 11 C9.5 13 11 14.5 13 15.5 L15 13 L20 15 V18 C20 20 18 20 17 20 C10 19 5 14 4 7 C4 5 5 4 6 4Z" className="h-4 w-4" /></span>Call us</dt>
         {site.hotlines.map((number) => (
           <dd key={number} className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
             <a href={telephone(number)} className="whitespace-nowrap text-2xl font-bold tracking-tight hover:underline sm:text-3xl">
@@ -90,8 +91,8 @@ export function Contact({ site }: { site: Site }) {
           </dd>
         ))}
       </div>
-      <div className="card !p-6">
-        <dt className="soft text-sm font-semibold">Office</dt>
+      <div className="card lift !p-6">
+        <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M12 21 C8 16 5 12.5 5 9 a7 7 0 0 1 14 0 C19 12.5 16 16 12 21Z M12 11.5 a2.5 2.5 0 1 0 0 -5 a2.5 2.5 0 0 0 0 5Z" className="h-4 w-4" /></span>Office</dt>
         <dd className="mt-2">
           {site.address}
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.address)}`} className="link mt-2 block" rel="noopener">
@@ -99,18 +100,62 @@ export function Contact({ site }: { site: Site }) {
           </a>
         </dd>
       </div>
-      <div className="card !p-6">
-        <dt className="soft text-sm font-semibold">Email</dt>
+      <div className="card lift !p-6">
+        <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M3 6 H21 V18 H3Z M3 6 L12 13 L21 6" className="h-4 w-4" /></span>Email</dt>
         <dd className="mt-2 break-words">
           <a href={`mailto:${site.email}`} className="link">{site.email}</a>
         </dd>
       </div>
       {site.hours && (
         <div className="card !p-6">
-          <dt className="soft text-sm font-semibold">Opening hours</dt>
+          <dt className="soft flex items-center gap-2.5 text-sm font-semibold"><span className="icon-tile flex h-8 w-8 items-center justify-center rounded-lg"><Icon d="M12 21 a9 9 0 1 0 0 -18 a9 9 0 0 0 0 18Z M12 7 V12 L15 14" className="h-4 w-4" /></span>Opening hours</dt>
           <dd className="mt-2 whitespace-pre-line">{site.hours}</dd>
         </div>
       )}
     </dl>
+  );
+}
+
+export const PROMISES = [
+  ["M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6Z M8.5 12 L11 14.5 L15.5 10", "Registered company", `With the Corporate Affairs Commission, RC ${COMPANY.rc}.`],
+  ["M9 3 H15 V6 L17 9 V21 H7 V9 L9 6Z M9.5 14 L11.3 15.8 L14.5 12.5", "NAFDAC registered", "Every product we sell is registered with NAFDAC."],
+  ["M6 4 H9 L11 9 L8.5 11 C9.5 13 11 14.5 13 15.5 L15 13 L20 15 V18 C20 20 18 20 17 20 C10 19 5 14 4 7 C4 5 5 4 6 4Z", "Confirmed by phone", "We call you about every order before you pay anything."],
+  ["M7 3 H14 L18 7 V21 H7Z M14 3 V7 H18 M10 12 H15 M10 16 H15", "Signed papers", "A signed invoice when you pay and a signed waybill with the goods."],
+] as const;
+
+/** Why buy from us, as a row of cards. */
+export function Promises() {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {PROMISES.map(([icon, title, text]) => (
+        <li key={title} className="card lift !p-6">
+          <span className="icon-tile flex h-11 w-11 items-center justify-center rounded-xl">
+            <Icon d={icon} className="h-5 w-5" />
+          </span>
+          <h3 className="mt-4 font-bold">{title}</h3>
+          <p className="soft mt-1 text-sm leading-relaxed">{text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The closing call to order, on every page. */
+export function OrderBand({ site, href = "/#order" }: { site: Site; href?: string }) {
+  return (
+    <section className="wrap py-16 md:py-24">
+      <div className="cta-band relative overflow-hidden rounded-3xl px-6 py-12 text-white sm:px-12 md:py-16">
+        <div className="grid items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight [text-wrap:balance] sm:text-4xl">Ready to place an order?</h2>
+            <p className="mt-3 max-w-xl text-lg text-white/75">Make your list and send it, or call us. We confirm every order by phone before you pay.</p>
+          </div>
+          <div className="flex flex-wrap gap-3 lg:justify-end">
+            <a href={href} className="btn bg-white px-6 py-3 font-semibold text-[#2e1065] hover:bg-white/90">Make your list</a>
+            <a href={telephone(site.hotlines[0])} className="btn border border-white/30 px-6 py-3 text-white hover:bg-white/10">Call {site.hotlines[0]}</a>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

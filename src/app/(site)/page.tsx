@@ -1,6 +1,6 @@
 import { COMPANY } from "../company";
 import { getSite, telephone } from "../site-content.ts";
-import { Contact, Icon, Services, Steps } from "./sections.tsx";
+import { Contact, Icon, OrderBand, Services, Steps } from "./sections.tsx";
 import { Shop } from "./shop.tsx";
 
 export const revalidate = 3600;
@@ -70,20 +70,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="wrap py-16 md:py-24">
-        <div className="cta-band relative overflow-hidden rounded-3xl px-6 py-12 text-white sm:px-12 md:py-16">
-          <div className="grid items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
-            <div>
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Ready to place an order?</h2>
-              <p className="mt-3 max-w-xl text-lg text-white/75">Make your list above and send it, or call us. We confirm every order by phone before you pay.</p>
-            </div>
-            <div className="flex flex-wrap gap-3 lg:justify-end">
-              <a href="#order" className="btn bg-white px-6 py-3 font-semibold text-[#2e1065] hover:bg-white/90">Make your list</a>
-              <a href={telephone(site.hotlines[0])} className="btn border border-white/30 px-6 py-3 text-white hover:bg-white/10">Call {site.hotlines[0]}</a>
-            </div>
-          </div>
-        </div>
-      </section>
+      <OrderBand site={site} href="#order" />
 
       <section className="wrap grid items-start gap-12 pb-16 md:pb-24 lg:grid-cols-[1fr_2fr]">
         <div>

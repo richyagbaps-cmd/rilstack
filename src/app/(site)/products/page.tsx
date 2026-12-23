@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getProducts, getSite, telephone } from "../../site-content.ts";
-import { PageHead, Services } from "../sections.tsx";
+import { OrderBand, PageHead, Services } from "../sections.tsx";
 import { Shop } from "../shop.tsx";
 
 export const revalidate = 3600;
@@ -26,6 +26,7 @@ export default async function Page() {
         <h2 className="headline mb-10">What we trade</h2>
         <Services site={site} />
       </div>
+      <OrderBand site={site} href="#order" />
     </>
   );
 }
