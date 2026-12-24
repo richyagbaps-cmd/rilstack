@@ -25,7 +25,7 @@ import { ActionForm, ItemsEditor, field } from "./forms.tsx";
 import { ALL_STATES } from "../../lib/delivery.ts";
 import { SellerSelect } from "./pieces.tsx";
 
-const deliveryOf = (order: Row) => ({ pickup: order.fulfilment === "pickup", state: order.delivery_state || "Lagos" });
+const deliveryOf = (order: Row) => ({ pickup: order.fulfilment === "pickup", state: order.delivery_state || "Lagos", salesRep: order.attributed_role === "marketing_officer" });
 
 /** The director still approves what he prepares, as a step of its own. */
 const toDirector = (user: User, label: string) =>

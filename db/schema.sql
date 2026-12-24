@@ -827,3 +827,11 @@ end $$;
 alter table ops.commission_payouts drop constraint if exists commission_payouts_check;
 alter table ops.commission_payouts add constraint commission_payouts_check check (
   (status = 'paid') = (entry_id is not null and paid_on is not null) or (status = 'cancelled' and payment_id is not null and paid_on is null));
+
+-- ================= commission by role (December 2026) =================
+-- People outside the company who bring a customer. They are kept as sellers with no login, found again by phone.
+alter table ops.users add column if not exists referrer boolean not null default false;
+alter table ops.users add column if not exists referrer_phone text not null default '';
+create unique index if not exists users_referrer_phone on ops.users (referrer_phone) where referrer;
+-- Commission paid straight away is tied to the order it came from, so undoing the sale cancels it if still unpaid.
+alter table ops.commission_payouts add column if not exists order_id uuid references ops.orders(id);

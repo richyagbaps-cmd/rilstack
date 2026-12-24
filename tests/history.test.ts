@@ -84,7 +84,7 @@ test("a whole year goes in at once: sales, payments, commission, signatures and 
   await saveHistory(database, importId, { edits: [], off: {}, kinds: {}, columns: {}, choices: choices() });
   const logged: string[] = [];
   await confirmHistory(database, people.accountant, importId, async (_q, event) => logged.push(event));
-  assert.match(logged[0], /3 sales worth ₦621,000\.00, 2 payments of ₦200,000\.00, commission ₦12,420\.00/);
+  assert.match(logged[0], /3 sales worth ₦621,000\.00, 2 payments of ₦200,000\.00, commission ₦6,210\.00/);
 
   const now = await balances();
   const moved = (code: string) => now[code] - start[code];
@@ -92,7 +92,7 @@ test("a whole year goes in at once: sales, payments, commission, signatures and 
   assert.equal(moved("1100"), 0);
   assert.equal(moved("1000"), 39000000);
   assert.equal(moved("1010"), 50000000 + 23100000 - 20000000);
-  assert.equal(moved("2300"), 1242000);
+  assert.equal(moved("2300"), 621000, "marketers earn 1%");
   assert.equal(moved("5000"), 15000000, "three bags of stockfish at their cost");
   const trial = await REPORTS["trial-balance"].run(database.query, { from: "2024-01-01", to: "2024-12-31" });
   assert.equal(trial.totals![1], trial.totals![2]);
@@ -100,7 +100,7 @@ test("a whole year goes in at once: sales, payments, commission, signatures and 
   assert.equal(profit.rows.find((r) => r[0] === "Total income")![1], 59000000, "sales are dated when they happened");
 
   const owed = await commissionOwed(database.query, 2024);
-  assert.deepEqual(owed.map((p) => [p.name, p.owed, p.historical]), [["Marketer", 780000, false], ["Tunde Bello", 462000, true]]);
+  assert.deepEqual(owed.map((p) => [p.name, p.owed, p.historical]), [["Marketer", 390000, false], ["Tunde Bello", 231000, true]]);
 
   const orders = (await listOrders(database, people.director)).filter((o) => o.status === "completed");
   assert.equal(orders.length, 3);

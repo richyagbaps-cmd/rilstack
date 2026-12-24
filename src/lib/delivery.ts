@@ -24,6 +24,10 @@ export const rateFor = (state: string) => ALL_STATES.find((s) => s.state.toLower
 export const QUALIFYING = { carton: 30, bag: 20 } as const;
 export const EXTRAS = { waitingFreeHours: 1, waitingPerHour: 4500, failedShare: 0.5, nightWeekend: 0.25, extraStop: 4000 } as const;
 
+/** Orders brought by a sales rep are delivered free in these states. */
+export const FREE_FOR_SALES_REPS = ["Lagos", "Ogun"];
+export const freeForSalesRep = (state: string) => FREE_FOR_SALES_REPS.includes(rateFor(state)?.state ?? "");
+
 export type Load = { cartons: number; bags: number };
 export type DeliveryQuote = { label: string; amount: number; doubled: boolean };
 
@@ -34,11 +38,12 @@ export type DeliveryQuote = { label: string; amount: number; doubled: boolean };
 export function deliveryFee(
   where: { pickup: boolean; state: string },
   load: Load,
-  extra: { nightWeekend?: boolean; stops?: number } = {},
+  extra: { nightWeekend?: boolean; stops?: number; salesRep?: boolean } = {},
 ): DeliveryQuote | { error: string } {
   if (where.pickup) return { label: "Pickup", amount: 0, doubled: false };
   const rate = rateFor(where.state);
   if (!rate) return { error: "Choose the state for delivery." };
+  if (extra.salesRep && freeForSalesRep(rate.state)) return { label: `Delivery to ${rate.state}, free on a sales rep's order`, amount: 0, doubled: false };
   const cartons = Math.ceil(load.cartons), bags = Math.ceil(load.bags);
   if (!cartons && !bags) return { label: `Delivery to ${rate.state}`, amount: 0, doubled: false };
   const doubled = cartons < QUALIFYING.carton && bags < QUALIFYING.bag;

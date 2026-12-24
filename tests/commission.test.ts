@@ -21,6 +21,8 @@ before(async () => {
     people[role] = user as User;
   }
   await database.query("insert into ops.products (name, unit, price_kobo, public_visible, category, stock) values ('Rice','bag',100000,true,'Grains',100000)");
+  // Most of these tests use one flat 2% for every seller; the real rates by role have a test of their own below.
+  await database.query(`insert into ops.settings (key, value) values ('commission', '{"rates": {"field_marketer": 2, "marketing_officer": 2, "marketing_manager": 2, "director": 2, "other": 0}}')`);
 });
 const YEAR = Number(today().slice(0, 4));
 const no = (promise: Promise<unknown>, pattern: RegExp) => assert.rejects(promise, (e: Error) => e instanceof Refused && pattern.test(e.message));
@@ -70,7 +72,7 @@ test("no order is accepted without somebody attached, and only the director move
   });
   const form = ORDER("1000");
   await no(run("marketing_manager", web.id, "accept_items", form), /who brought this sale/);
-  await no(run("marketing_manager", web.id, "accept_items", { ...form, attributed_to: people.warehouse.id }), /who brought this sale/);
+  await no(run("marketing_manager", web.id, "accept_items", { ...form, attributed_to: "outside" }), /name of the person who brought/);
   await run("marketing_manager", web.id, "accept_items", { ...form, attributed_to: people.marketing_officer.id });
   await no(run("marketing_manager", web.id, "reattribute", { attributed_to: people.field_marketer.id, note: "x" }), /Only the director/);
   await no(run("director", web.id, "reattribute", { attributed_to: people.field_marketer.id }), /reason/);
@@ -120,7 +122,7 @@ test("a payout is approved by the director, paid once by the accountant, and can
 });
 
 test("a new rate leaves earlier sales alone, and roles can be left out", async () => {
-  await books("director", "commission_settings", { rate: "5", base: "invoice_total", withholding: "10", role_field_marketer: "on" });
+  await books("director", "commission_settings", { rate_field_marketer: "5", rate_marketing_officer: "0", rate_marketing_manager: "0", rate_director: "0", rate_other: "0", base: "invoice_total", withholding: "10" });
   await no(books("accountant", "commission_settings", { rate: "5" }), /role cannot/);
   const before = (await owed("field_marketer"))!.accrued;
   await sell("field_marketer", "990");
@@ -198,7 +200,7 @@ test("statements of account, cheques and the reconciliation add up", async () =>
 });
 
 test("the director can take a payment out of a seller's commission, and a void gives it back", async () => {
-  await books("director", "commission_settings", { rate: "50", base: "invoice_total", withholding: "0", role_field_marketer: "on" });
+  await books("director", "commission_settings", { rate_field_marketer: "50", rate_marketing_officer: "0", rate_marketing_manager: "0", rate_director: "0", rate_other: "0", base: "invoice_total", withholding: "0" });
   await sell("field_marketer", "990"); // half of 1,000
   const start = (await owed("field_marketer"))!.owed;
   assert.ok(start >= 50_000);
@@ -225,4 +227,32 @@ test("the director can take a payment out of a seller's commission, and a void g
   assert.equal((await owed("field_marketer"))!.owed, start - 20_000);
   assert.deepEqual([await balance("1010"), await balance("2300")], [bank, owing - 20_000], "no cash moves; what is owed to the seller goes down");
   assert.match((await view(id)).events.find((e) => e.action === "payment_recorded" && /commission/.test(e.note))!.note, /Marketer, COM-/);
+});
+
+test("each role earns its own rate; other staff and outside people are paid straight away", async () => {
+  await books("director", "commission_settings", { rate_field_marketer: "1", rate_marketing_officer: "0.5", rate_marketing_manager: "1", rate_director: "5", rate_other: "0.5", base: "invoice_total", withholding: "0" });
+  const earned = async (id: string) => (await database.query("select u.name, c.amount_kobo::int as amount from ops.commission_entries c join ops.users u on u.id = c.user_id where c.order_id = $1", [id]))[0];
+  // Each sale is 1,000 with the beans.
+  assert.equal((await earned(await sell("field_marketer", "990"))).amount, 1000_00 * 0.01);
+  assert.equal((await earned(await sell("marketing_officer", "990"))).amount, 1000_00 * 0.005);
+  assert.equal((await earned(await sell("marketing_manager", "990"))).amount, 1000_00 * 0.01);
+  assert.equal((await earned(await sell("director", "990"))).amount, 1000_00 * 0.05);
+  // The warehouse brought a customer: half a percent, waiting for the accountant to pay at once.
+  const store = await sell("field_marketer", "990", { attributed_to: people.warehouse.id });
+  assert.equal((await earned(store)).amount, 500);
+  const [now] = await database.query("select * from ops.commission_payouts where order_id = $1", [store]);
+  assert.deepEqual([now.status, Number(now.amount_kobo)], ["approved", 500]);
+  await books("accountant", "pay_payout", { payout_id: now.id, account: "1000", method: "cash", paid_on: today() });
+  // Someone outside the company, kept by phone so the next sale finds them again.
+  await no(sell("field_marketer", "990", { attributed_to: "outside", referrer_name: "Uche" }), /phone/);
+  const first = await sell("field_marketer", "990", { attributed_to: "outside", referrer_name: "Uche", referrer_phone: "0803 111 2222" });
+  const again = await sell("field_marketer", "990", { attributed_to: "outside", referrer_name: "Uche O.", referrer_phone: "08031112222" });
+  assert.deepEqual([(await earned(first)).name, (await earned(again)).name], ["Uche", "Uche"]);
+  const outside = await database.query("select * from ops.commission_payouts p join ops.users u on u.id = p.user_id where u.referrer and p.status = 'approved'");
+  assert.equal(outside.length, 2);
+  // Undo the sale before paying it and the payout is not made.
+  await run("director", again, "cancel", { note: "Customer changed their mind" });
+  assert.equal((await database.query("select status from ops.commission_payouts where order_id = $1", [again]))[0].status, "cancelled");
+  const [uche] = await database.query("select active, password_hash from ops.users where referrer");
+  assert.deepEqual([uche.active, uche.password_hash], [false, "-"], "outside people can never log in");
 });

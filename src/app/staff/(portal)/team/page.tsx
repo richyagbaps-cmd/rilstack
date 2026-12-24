@@ -26,7 +26,7 @@ export default async function Team() {
     `select id, name, email, role, extra_roles, active, historical,
             case when signer_until > now() then
               ((signer_until at time zone 'Africa/Lagos')::date - 1)::text end as signs_until, totp_secret is not null as enrolled
-     from ops.users where email not like '%@system.invalid' order by historical, active desc, name`,
+     from ops.users where email not like '%@system.invalid' and not referrer order by historical, active desc, name`,
   );
   const log = await database.query(
     `select l.id, l.event, l.ip, l.created_at, u.name from ops.security_log l

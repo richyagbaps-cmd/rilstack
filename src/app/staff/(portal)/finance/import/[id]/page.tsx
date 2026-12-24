@@ -43,7 +43,7 @@ export default async function OldRecordsImport({ params }: { params: Promise<{ i
           id={row.id} sheets={sheets} choices={choices}
           fields={Object.fromEntries(Object.entries(FIELDS).map(([kind, all]) => [kind, Object.entries(all).map(([name, f]) => [name, f.name, !!f.must] as [string, string, boolean])]))}
           problems={found.problems} ask={found.ask} notes={found.notes} ready={found.ready} totals={found.totals}
-          rate={choices.commission ? (await commissionSettings(query)).rate : 0}
+          rate={choices.commission ? (await commissionSettings(query)).rates.field_marketer : 0}
           openingDay={found.first && dayBefore(found.first)}
           names={{
             sellers: pairs(names.sellers, resolve.seller), products: pairs(names.products, resolve.product), categories: pairs(names.categories, resolve.category),

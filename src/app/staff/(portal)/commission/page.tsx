@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { commissionEntries, commissionOwed, commissionSettings, payoutList } from "../../../../lib/commission.ts";
+import { RATE_KEYS, commissionEntries, commissionOwed, commissionSettings, paidAtOnce, payoutList, rateKey } from "../../../../lib/commission.ts";
 import { db } from "../../../../lib/db.ts";
 import { chart } from "../../../../lib/finance.ts";
-import { isSeller } from "../../../../lib/people.ts";
-import { ROLES, SELLERS, covers, has, naira, today, when } from "../../../../lib/rules.ts";
+import { covers, has, naira, today, when } from "../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../lib/session.ts";
 import { bookAction } from "../../actions.ts";
 import { ActionForm, field } from "../../forms.tsx";
@@ -19,7 +17,6 @@ const STATE = { approved: "Approved, waiting to be paid", paid: "Paid", cancelle
 export default async function Commission({ searchParams }: { searchParams: Promise<{ year?: string; who?: string }> }) {
   const user = await requireUser();
   const office = has(user, "accountant", "director");
-  if (!office && !isSeller(user)) redirect("/staff");
   const search = await searchParams;
   const now = Number(today().slice(0, 4));
   const year = Number(search.year) >= 2000 && Number(search.year) <= now ? Number(search.year) : now;
@@ -48,9 +45,23 @@ export default async function Commission({ searchParams }: { searchParams: Promi
         )}
       </Top>
       {office && who && <Link className="underline" href={`/staff/commission?year=${year}`}>Back to everyone</Link>}
-      <p className="max-w-2xl">
-        {settings.rate}% of each sale, {settings.base === "net_of_tax" ? "before VAT" : "on the invoice total"}. It is earned when the signed invoice goes into the books, and paid at the end of the year when the director says so.
-      </p>
+      {office ? (
+        <div className="max-w-2xl space-y-2">
+          <p>
+            Commission is worked out on {settings.base === "net_of_tax" ? "the invoice before VAT" : "the invoice total"}, not counting delivery, and earned when the signed invoice goes into the books.
+          </p>
+          <ul className="soft text-sm">
+            {RATE_KEYS.map(([key, label]) => (
+              <li key={key}>{label}: {settings.rates[key]}%{paidAtOnce(key) ? ", paid straight away by transfer, cash or cheque" : ", paid at the end of the year when the director approves it"}</li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="max-w-2xl">
+          You earn {settings.rates[rateKey(settings, user)]}% of each sale you bring in, {settings.base === "net_of_tax" ? "before VAT" : "on the invoice total"}, not counting delivery. It is earned when the signed invoice goes into the books
+          {paidAtOnce(rateKey(settings, user)) ? " and paid to you straight away." : ", and paid at the end of the year when the director approves it."}
+        </p>
+      )}
       <nav className="flex flex-wrap gap-2" aria-label="Year">
         {list.map((y) => (
           <Link key={y} href={`/staff/commission?year=${y}${office && who ? `&who=${who}` : ""}`} aria-current={y === year ? "page" : undefined} className="chip">
@@ -196,7 +207,9 @@ export default async function Commission({ searchParams }: { searchParams: Promi
             <ActionForm key={JSON.stringify(settings)} action={bookAction} hidden={{ action: "commission_settings" }} submit="Save">
               <p className="text-sm text-ink/75">This is for new sales. Every sale already made keeps the rate it was made at.</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Text label="Percent of each sale" name="rate" value={String(settings.rate)} />
+                {RATE_KEYS.map(([key, label]) => (
+                  <Text key={key} label={`${label} (%)`} name={`rate_${key}`} value={String(settings.rates[key])} />
+                ))}
                 <Text label="Tax to keep back when paying (%)" name="withholding" value={String(settings.withholding)} hint="0 keeps nothing back. Ask your tax adviser." />
               </div>
               <label className="block text-sm font-medium">
@@ -206,16 +219,6 @@ export default async function Commission({ searchParams }: { searchParams: Promi
                   <option value="net_of_tax">The invoice before VAT</option>
                 </select>
               </label>
-              <fieldset className="text-sm">
-                <legend className="font-medium">Who earns it</legend>
-                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-                  {SELLERS.map((r) => (
-                    <label key={r} className="flex items-center gap-2">
-                      <input type="checkbox" name={`role_${r}`} defaultChecked={settings.roles.includes(r)} /> {ROLES[r]}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
             </ActionForm>
           </div>
         </details>

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { db } from "../../../lib/db.ts";
 import { seesStock } from "../../../lib/stock.ts";
 import { isOffline, offlineStatus } from "../../../lib/offline.ts";
-import { isSeller } from "../../../lib/people.ts";
 import { reach } from "../../../lib/pivot.ts";
 import { ROLES, STATUSES, has, rolesOf, when, type Status } from "../../../lib/rules.ts";
 import { requireUser } from "../../../lib/session.ts";
@@ -29,7 +28,7 @@ export default async function PortalLayout({ children }: { children: React.React
     ["/staff/orders/new", "New order", has(user, "field_marketer", "marketing_officer", "marketing_manager", "director")],
     ["/staff/orders", rolesOf(user).every((r) => r === "field_marketer" || r === "marketing_officer") ? "My orders" : "All orders", true],
     ["/staff/reports", "Reports", !!reach(user, "sales")],
-    ["/staff/commission", "Commission", isSeller(user) || has(user, "accountant", "director")],
+    ["/staff/commission", "Commission", true],
     ["/staff/finance", "Finance", has(user, "accountant", "director")],
     ["/staff/customers", "Customers", seesCustomers(user)],
     ["/staff/stock", "Stock", seesStock(user)],

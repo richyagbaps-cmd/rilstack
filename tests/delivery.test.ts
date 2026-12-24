@@ -24,3 +24,15 @@ test("kilos count as part of a carton, rounded up", () => {
   const units = new Map([["hake", { unit: "carton", kg: 10 }], ["stockfish", { unit: "bag", kg: 25 }]]);
   assert.deepEqual(loadOf([{ product: "Hake", quantity: "25", unit: "kg" }, { product: "Stockfish", quantity: "2", unit: "bag" }], units), { cartons: 3, bags: 2 });
 });
+
+test("a sales rep's orders go free to Lagos and Ogun, and nowhere else", () => {
+  const load = { cartons: 10, bags: 0 };
+  for (const state of ["Lagos", "Ogun"]) {
+    const fee = deliveryFee({ pickup: false, state }, load, { salesRep: true });
+    assert.ok(!("error" in fee) && fee.amount === 0 && /free on a sales rep's order/.test(fee.label));
+  }
+  const oyo = deliveryFee({ pickup: false, state: "Oyo" }, load, { salesRep: true });
+  assert.ok(!("error" in oyo) && oyo.amount === 10 * 1200 * 2 * 100);
+  const others = deliveryFee({ pickup: false, state: "Lagos" }, load);
+  assert.ok(!("error" in others) && others.amount === 10 * 2000 * 2 * 100);
+});

@@ -255,10 +255,11 @@ async function itemListContent(c: Context) {
       r.name as string, { unit: r.unit as string, kg: r.unit_kg ? Number(r.unit_kg) : null },
     ]),
   );
+  const [brought] = await c.q("select role from ops.users where id = $1", [c.order.attributed_to]);
   const quote = deliveryFee(
     { pickup: c.order.fulfilment === "pickup", state: c.order.delivery_state || "Lagos" },
     loadOf(list.items, units),
-    { nightWeekend: c.input.night_weekend === "1", stops: Number(c.input.extra_stops) || 0 },
+    { nightWeekend: c.input.night_weekend === "1", stops: Number(c.input.extra_stops) || 0, salesRep: brought?.role === "marketing_officer" },
   );
   if ("error" in quote) return refuse(quote.error);
   return { ...list, delivery: { label: quote.label, amount: quote.amount }, total: list.total + quote.amount };
@@ -291,7 +292,7 @@ export async function createOrder(
   const items = requestedItems(input);
   return database.tx(async (q) => {
     // Every order belongs to whoever brought it, who is usually the person typing it.
-    const owner = input.attributed_to && input.attributed_to !== user.id ? await seller(q, input.attributed_to) : user;
+    const owner = input.attributed_to && input.attributed_to !== user.id ? await seller(q, input.attributed_to, input) : user;
     const [order] = await q(
       `insert into ops.orders (number, source, submitted_by, customer_name, customer_phone,
          fulfilment, address, notes, requested_items, status, attributed_to, delivery_state)
@@ -380,7 +381,7 @@ async function settleSeller({ q, order, input, user }: Context) {
   if (order.attributed_to && input.attributed_to && input.attributed_to !== order.attributed_to && !has(user, "director")) {
     refuse("Only the director can change who brought this sale.");
   }
-  const owner = await seller(q, input.attributed_to || order.attributed_to || "");
+  const owner = await seller(q, input.attributed_to || order.attributed_to || "", input);
   await q("update ops.orders set attributed_to = $2, attribution_locked_at = now() where id = $1", [order.id, owner.id]);
   return owner.id === order.attributed_to ? "" : `sale brought by ${owner.name}`;
 }
@@ -835,7 +836,7 @@ async function resubmit(c: Context) {
   const changes = [await updateDetails(c)];
   if (c.input.attributed_to && c.input.attributed_to !== c.order.attributed_to) {
     if (c.order.attributed_to && !has(c.user, "director")) refuse("Only the director can change who brought this sale.");
-    const owner = await seller(c.q, c.input.attributed_to);
+    const owner = await seller(c.q, c.input.attributed_to, c.input);
     await c.q("update ops.orders set attributed_to = $2 where id = $1", [c.order.id, owner.id]);
     changes.push(`sale brought by ${owner.name}`);
   }
@@ -850,7 +851,7 @@ async function resubmit(c: Context) {
 async function reattribute(c: Context) {
   if (!has(c.user, "director")) refuse("Only the director can change who brought a sale.");
   if (!c.order.attribution_locked_at || c.order.status === "cancelled") refuse("This can be changed only on an accepted order.");
-  const owner = await seller(c.q, c.input.attributed_to ?? "");
+  const owner = await seller(c.q, c.input.attributed_to ?? "", c.input);
   if (owner.id === c.order.attributed_to) refuse("The sale already belongs to that person.");
   const reason = text(c.input, "note", "A reason", 2000);
   const [before] = await c.q("select name from ops.users where id = $1", [c.order.attributed_to]);
@@ -1064,7 +1065,7 @@ export async function listOrders(database: Database, user: User, filter: Filter 
   if (isDate(filter.to)) where.push(`${placed} <= ${param(filter.to)}::date`);
   const orders = await database.query(
     `select o.id, o.number, o.source, o.customer_name, o.fulfilment, o.status, o.waiting_since,
-            o.submitted_by, o.created_at, u.name as submitted_by_name, o.attributed_to, w.name as attributed_to_name, o.refund_due, o.refund_request,
+            o.submitted_by, o.created_at, u.name as submitted_by_name, o.attributed_to, w.name as attributed_to_name, w.role as attributed_role, o.refund_due, o.refund_request,
             o.requested_items, d.status as doc_status, d.kind as doc_kind, d.version as doc_version,
             d.created_by as doc_author, a.name as doc_author_name, l.content as list_content
      from ops.orders o join ops.users u on u.id = o.submitted_by
@@ -1099,7 +1100,7 @@ export async function listOrders(database: Database, user: User, filter: Filter 
 
 export async function getOrder(database: Database, user: User, id: string) {
   const [order] = await database.query(
-    `select o.*, u.name as submitted_by_name, w.name as attributed_to_name, o.sold_on::text as sale_day from ops.orders o
+    `select o.*, u.name as submitted_by_name, w.name as attributed_to_name, w.role as attributed_role, o.sold_on::text as sale_day from ops.orders o
      join ops.users u on u.id = o.submitted_by left join ops.users w on w.id = o.attributed_to where o.id::text = $1`,
     [id],
   );

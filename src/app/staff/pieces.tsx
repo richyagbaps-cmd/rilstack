@@ -25,7 +25,9 @@ export function Top({ title, children }: { title: string; children?: React.React
   );
 }
 
-/** Every sale belongs to someone. */
+const kind = (p: Row) => (p.referrer ? "outside the company" : ROLES[p.role as Role].toLowerCase());
+
+/** Every sale belongs to someone: any member of staff, or a person outside the company who brought the customer. */
 export function SellerSelect({ people, value = "", label = "Who brought this sale?", hint, locked }: { people: Row[]; value?: string | null; label?: string; hint?: string; locked?: boolean }) {
   const known = people.some((p) => p.id === value);
   if (locked) {
@@ -33,26 +35,56 @@ export function SellerSelect({ people, value = "", label = "Who brought this sal
     return (
       <div className="text-sm">
         <p className="font-medium">{label}</p>
-        <p className="mt-1">{person ? `${person.name} (${ROLES[person.role as Role].toLowerCase()})` : "The person who placed the order"}</p>
+        <p className="mt-1">{person ? `${person.name} (${kind(person)})` : "The person who placed the order"}</p>
         <p className="mt-1 text-ink/75">Set when the order was placed. Only the director can change it.</p>
       </div>
     );
   }
+  const staff = people.filter((p) => !p.referrer);
+  const outside = people.filter((p) => p.referrer);
   return (
-    <label className="block text-sm font-medium">
-      {label}
-      <select className={field} name="attributed_to" defaultValue={known ? value! : ""} required>
-        <option value="" disabled>
-          Choose a person
-        </option>
-        {people.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name} ({ROLES[p.role as Role].toLowerCase()})
+    <div className="space-y-3">
+      <label className="block text-sm font-medium">
+        {label}
+        <select className={field} name="attributed_to" defaultValue={known ? value! : ""} required>
+          <option value="" disabled>
+            Choose a person
           </option>
-        ))}
-      </select>
-      {hint && <span className="mt-1 block font-normal text-ink/75">{hint}</span>}
-    </label>
+          <optgroup label="Staff">
+            {staff.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({kind(p)})
+              </option>
+            ))}
+          </optgroup>
+          {outside.length > 0 && (
+            <optgroup label="People outside the company">
+              {outside.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}, {p.referrer_phone}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <option value="outside">Someone new outside the company (fill in below)</option>
+        </select>
+        {hint && <span className="mt-1 block font-normal text-ink/75">{hint}</span>}
+      </label>
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium">Brought by someone new outside the company?</summary>
+        <p className="mt-2 text-ink/75">Choose &quot;Someone new outside the company&quot; above, then give their name and phone. They earn the commission for other people, paid straight away.</p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <label className="block font-medium">
+            Their name
+            <input name="referrer_name" className={field} maxLength={120} autoComplete="off" />
+          </label>
+          <label className="block font-medium">
+            Their phone
+            <input name="referrer_phone" className={field} inputMode="tel" maxLength={40} autoComplete="off" />
+          </label>
+        </div>
+      </details>
+    </div>
   );
 }
 

@@ -82,7 +82,7 @@ export function ItemsEditor({
   orderId?: string;
   discount?: string;
   /** Where the goods go. With it, the list shows the delivery fee and asks about night, weekend and extra stops. */
-  delivery?: { pickup: boolean; state: string };
+  delivery?: { pickup: boolean; state: string; salesRep?: boolean };
   choices?: Choice[];
   initial: { product: string; quantity: string; unit: string; price?: string }[];
   priced?: boolean;
@@ -257,7 +257,7 @@ export function ItemsEditor({
           const off = discountOf(discount, subtotal);
           const amount = off && !("error" in off) ? off.amount : 0;
           const units = new Map(choices.map((c) => [c.name.trim().toLowerCase(), { unit: c.unit, kg: c.kg ?? null }]));
-          const fee = delivery ? deliveryFee(delivery, loadOf(lines, units), { nightWeekend, stops: Number(stops) || 0 }) : null;
+          const fee = delivery ? deliveryFee(delivery, loadOf(lines, units), { nightWeekend, stops: Number(stops) || 0, salesRep: delivery.salesRep }) : null;
           const carriage = fee && !("error" in fee) ? fee.amount : 0;
           return (
             <p className="text-right font-semibold tabular-nums">

@@ -1,28 +1,53 @@
 import type { Query, Row } from "./db.ts";
 import { date, refuse, text, type Input } from "./input.ts";
 import { bankAccount, entryDate, nextNumber, paidBy, post, reverse } from "./ledger.ts";
+import { notify } from "./notify.ts";
 import { SELLERS, naira, parseNaira, rolesOf, today, type Role, type User } from "./rules.ts";
 
-export type CommissionSettings = { rate: number; base: "invoice_total" | "net_of_tax"; roles: Role[]; withholding: number };
+/** Who earns what. Anyone who is not a marketer, sales rep, marketing manager or director earns the "other" rate. */
+export const RATE_KEYS = [
+  ["field_marketer", "Marketers (authorised resellers)"],
+  ["marketing_officer", "Sales reps"],
+  ["marketing_manager", "Marketing manager"],
+  ["director", "Each director"],
+  ["other", "Other staff and people outside the company"],
+] as const;
+export type RateKey = (typeof RATE_KEYS)[number][0];
+export const DEFAULT_RATES: Record<RateKey, number> = { field_marketer: 1, marketing_officer: 0.5, marketing_manager: 1, director: 5, other: 0.5 };
+
+export type CommissionSettings = { rates: Record<RateKey, number>; base: "invoice_total" | "net_of_tax"; withholding: number };
 /** Rates are in percent. Each sale keeps the rate it was made at. */
 export async function commissionSettings(q: Query): Promise<CommissionSettings> {
   const [row] = await q("select value from ops.settings where key = 'commission'");
-  return { rate: 2, base: "invoice_total", roles: SELLERS, withholding: 0, ...(row?.value as object) };
+  const saved = (row?.value ?? {}) as Partial<CommissionSettings>;
+  return { base: saved.base ?? "invoice_total", withholding: saved.withholding ?? 0, rates: { ...DEFAULT_RATES, ...saved.rates } };
 }
 
-/** What one sale earns, to the nearest whole naira, or null when this person's role earns nothing. */
-export function commissionOn(s: CommissionSettings, invoice: { total: number; tax?: number; delivery?: { amount: number } }, person: User) {
-  if (!rolesOf(person).some((r) => s.roles.includes(r))) return null;
+/** Which rate a person earns: their best-paid selling role, or "other" for everyone else and for outside people. */
+export function rateKey(s: CommissionSettings, person: User & { referrer?: boolean }): RateKey {
+  if (person.referrer) return "other";
+  const held = rolesOf(person).filter((r): r is Exclude<RateKey, "other"> => (SELLERS as Role[]).includes(r));
+  return held.length ? held.reduce((best, r) => (s.rates[r] > s.rates[best] ? r : best)) : "other";
+}
+/** "Other" commission is not kept for the year end: it is paid as soon as the sale is in the books. */
+export const paidAtOnce = (key: RateKey) => key === "other";
+
+/** What one sale earns, to the nearest whole naira, or null when this person's rate is nothing. */
+export function commissionOn(s: CommissionSettings, invoice: { total: number; tax?: number; delivery?: { amount: number } }, person: User & { referrer?: boolean }) {
+  const key = rateKey(s, person);
+  const rate = s.rates[key];
+  if (!rate) return null;
   // Commission is on the goods sold: the delivery fee is not part of the sale.
   const base = invoice.total - (invoice.delivery?.amount ?? 0) - (s.base === "net_of_tax" ? (invoice.tax ?? 0) : 0);
-  return { base, rate: s.rate / 100, amount: Math.round((base * s.rate) / 10_000) * 100 };
+  return { key, base, rate: rate / 100, amount: Math.round((base * rate) / 10_000) * 100 };
 }
 
 /** Called in the same transaction that puts the invoice in the books, so one never happens without the other. */
 export async function accrue(q: Query, user: User, sale: { order: Row; invoice: Row; soldOn: string }) {
   const [person] = await q("select * from ops.users where id = $1", [sale.order.attributed_to]);
   if (!person) return refuse("This order has nobody attached to it. The director has to choose who brought the sale.");
-  const earned = commissionOn(await commissionSettings(q), JSON.parse(sale.invoice.content), person as User);
+  const settings = await commissionSettings(q);
+  const earned = commissionOn(settings, JSON.parse(sale.invoice.content), person as User);
   if (!earned) return;
   await q(
     `insert into ops.commission_entries (order_id, invoice_id, user_id, sold_on, year, base_kobo, rate, amount_kobo)
@@ -36,10 +61,23 @@ export async function accrue(q: Query, user: User, sale: { order: Row; invoice: 
     source_id: sale.order.id,
     lines: [{ account: "6060", debit: earned.amount }, { account: "2300", credit: earned.amount }],
   });
+  // Other staff and outside people are paid now, by transfer, cash or cheque: it goes straight to the accountant to pay.
+  if (paidAtOnce(earned.key) && earned.amount > 0) {
+    const number = await nextNumber(q, "COM");
+    await q(
+      `insert into ops.commission_payouts (number, year, user_id, amount_kobo, withheld_kobo, approved_by, order_id)
+       values ($1,$2,$3,$4,$5,$6,$7)`,
+      [number, Number(sale.soldOn.slice(0, 4)), person.id, earned.amount, Math.round((earned.amount * settings.withholding) / 10_000) * 100, user.id, sale.order.id],
+    );
+    await notify(q, { roles: ["accountant", "director"] }, "money",
+      `Pay ${person.name} ${naira(earned.amount)} commission now for ${sale.invoice.number} (${number})`, "/staff/commission");
+  }
 }
 
 /** Takes back the commission on a sale that is undone. If it was already paid, it comes off the next payout. */
 export async function takeBack(q: Query, user: User, order: Row, reason: string) {
+  // Commission waiting to be paid at once for this sale is simply not paid.
+  await q("update ops.commission_payouts set status = 'cancelled' where order_id = $1 and status = 'approved' and payment_id is null", [order.id]);
   const open = await q(
     `select c.*, coalesce((select sum(p.amount_kobo) from ops.commission_entries p where p.partial_of = c.id), 0) as taken,
             coalesce((select sum(p.base_kobo) from ops.commission_entries p where p.partial_of = c.id), 0) as taken_base
@@ -169,17 +207,16 @@ export const COMMISSION_ACTIONS: Record<string, Action> = {
         return input[key]?.trim() && n >= 0 && n <= max ? n : refuse(`Enter ${label} between 0 and ${max}.`);
       };
       const value: CommissionSettings = {
-        rate: percent("rate", "a rate", 50),
+        rates: Object.fromEntries(RATE_KEYS.map(([key, label]) => [key, percent(`rate_${key}`, `a rate for ${label.toLowerCase()}`, 50)])) as Record<RateKey, number>,
         base: input.base === "net_of_tax" ? "net_of_tax" : "invoice_total",
-        roles: SELLERS.filter((r) => input[`role_${r}`] === "on"),
         withholding: percent("withholding", "a tax rate", 50),
       };
       await q(
         "insert into ops.settings (key, value) values ('commission', $1::jsonb) on conflict (key) do update set value = excluded.value",
         [JSON.stringify(value)],
       );
-      return `Changed commission to ${value.rate}% of the ${value.base === "net_of_tax" ? "invoice before VAT" : "invoice total"}, for ${
-        value.roles.map((r) => r.replaceAll("_", " ")).join(", ") || "nobody"}, tax withheld ${value.withholding}%. Earlier sales keep their rate`;
+      return `Changed commission on the ${value.base === "net_of_tax" ? "invoice before VAT" : "invoice total"} to ${
+        RATE_KEYS.map(([key, label]) => `${label.toLowerCase()} ${value.rates[key]}%`).join(", ")}, tax withheld ${value.withholding}%. Earlier sales keep their rate`;
     },
   },
   approve_payouts: {

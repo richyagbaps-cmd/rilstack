@@ -323,7 +323,7 @@ export const PAPERS: Record<string, Make> = {
 
   team: async ({ query }, user) => {
     if (!has(user, "director")) return null;
-    const rows = await query("select name, email, role, extra_roles, active, historical from ops.users where email not like '%@system.invalid' order by historical, active desc, name");
+    const rows = await query("select name, email, role, extra_roles, active, historical from ops.users where email not like '%@system.invalid' and not referrer order by historical, active desc, name");
     return {
       file: "staff", title: "Staff",
       blocks: [table({
