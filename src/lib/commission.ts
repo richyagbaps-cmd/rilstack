@@ -29,6 +29,8 @@ export function rateKey(s: CommissionSettings, person: User & { referrer?: boole
   const held = rolesOf(person).filter((r): r is Exclude<RateKey, "other"> => (SELLERS as Role[]).includes(r));
   return held.length ? held.reduce((best, r) => (s.rates[r] > s.rates[best] ? r : best)) : "other";
 }
+/** The day of the year, month and day, from which a year's commission can be paid out in cash. */
+export const PAYOUT_FROM = "12-23";
 /** "Other" commission is not kept for the year end: it is paid as soon as the sale is in the books. */
 export const paidAtOnce = (key: RateKey) => key === "other";
 
@@ -224,6 +226,8 @@ export const COMMISSION_ACTIONS: Record<string, Action> = {
     run: async ({ q, user, input }) => {
       const year = Number(input.year);
       if (!Number.isInteger(year) || year < 2000 || year > Number(today().slice(0, 4))) refuse("Choose a year.");
+      // During the year commission buys goods; it is paid out in cash from 23 December.
+      if (today() < `${year}-${PAYOUT_FROM}`) refuse(`Commission for ${year} is paid out from 23 December ${year}. Until then it can be used to pay for orders.`);
       // Two approvals at the same moment must not both see the same balance.
       await q("lock table ops.commission_payouts in exclusive mode");
       const { withholding } = await commissionSettings(q);

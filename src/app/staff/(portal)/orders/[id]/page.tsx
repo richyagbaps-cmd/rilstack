@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { productChoices } from "../../../../../lib/catalog.ts";
 import { db, type Row } from "../../../../../lib/db.ts";
 import { sellers } from "../../../../../lib/people.ts";
-import { ROLES, STATUSES, age, has, naira, seesPrices, sourceName, when, type Role, type Status } from "../../../../../lib/rules.ts";
+import { ROLES, STATUSES, age, has, naira, seesPrices, sourceName, today, when, type Role, type Status } from "../../../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { getOrder, nextFor } from "../../../../../lib/workflow.ts";
+import { commissionOwed } from "../../../../../lib/commission.ts";
 import { Initials } from "../../../drawings.tsx";
 import { DocumentView } from "../../../document.tsx";
 import { Progress } from "../../../progress.tsx";
@@ -44,6 +45,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const showNote = lastNote && (docStatus === "queried" || docStatus === "rejected" || status === "returned");
   const latest = [...docs].reverse();
   const late = await lateness(database.query, order);
+  // Anyone may spend their own commission on an order they placed or brought in, while something is still owed on it.
+  const payable = ["items_approved", "payment_confirmed", "invoice_review", "invoice_signed", "invoice_recorded", "goods_loaded",
+    "waybill_review", "waybill_signed", "dispatched", "picked_up", "completed"].includes(status) && !order.refund_request;
+  let spend: { balance: number } | undefined;
+  if (payable && !has(user, "director", "accountant") && (order.submitted_by === user.id || order.attributed_to === user.id)) {
+    const [list] = await database.query(
+      "select content from ops.documents where order_id = $1 and kind = 'item_list' and status = 'approved' order by version desc limit 1", [order.id]);
+    const [paid] = await database.query("select coalesce(sum(amount_kobo), 0) as n from ops.payments where order_id = $1 and voided_at is null", [order.id]);
+    const balance = (await commissionOwed(database.query, Number(today().slice(0, 4)), user.id))[0]?.owed ?? 0;
+    if (list && JSON.parse(list.content).total > Number(paid.n) && balance > 0) spend = { balance };
+  }
 
   return (
     <div className="space-y-8">
@@ -81,7 +93,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
       <OrderActions
         key={`${status}-${docStatus}-${docs.at(-1)?.id}-${!!order.refund_request}`}
-        {...{ user, order, items, docs, payments, docStatus, refunded, choices, people, short }}
+        {...{ user, order, items, docs, payments, docStatus, refunded, choices, people, short, spend }}
         banks={banks as { code: string; name: string }[]}
       />
 

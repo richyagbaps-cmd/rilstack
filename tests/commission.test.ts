@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { before, test } from "node:test";
+import { before, mock, test } from "node:test";
 import { commissionEntries, commissionOwed } from "../src/lib/commission.ts";
 import { openLocal, type Database } from "../src/lib/db.ts";
 import { REPORTS, chart, finance } from "../src/lib/finance.ts";
@@ -28,6 +28,12 @@ const YEAR = Number(today().slice(0, 4));
 const no = (promise: Promise<unknown>, pattern: RegExp) => assert.rejects(promise, (e: Error) => e instanceof Refused && pattern.test(e.message));
 const run = (role: Role, id: string, action: string, input: Input = {}) => act(database, people[role], id, action, input);
 const books = (role: Role, action: string, input: Input) => finance(database, people[role], action, input, async () => {});
+/** Runs as if it were the given day of this year (Lagos time), for the year-end payout rule. */
+async function on<T>(day: string, f: () => Promise<T>): Promise<T> {
+  mock.timers.enable({ apis: ["Date"], now: Date.parse(`${YEAR}-${day}T12:00:00+01:00`) });
+  try { return await f(); } finally { mock.timers.reset(); }
+}
+const approvePayouts = (role: Role, input: Input) => on("12-24", () => books(role, "approve_payouts", input));
 const view = async (id: string) => (await getOrder(database, people.director, id))!;
 const balance = async (code: string) => (await chart(database.query)).find((a) => a.code === code)!.balance;
 const owed = async (role: Role) => (await commissionOwed(database.query, YEAR)).find((p) => p.id === people[role].id);
@@ -102,9 +108,10 @@ test("a payout is approved by the director, paid once by the accountant, and can
   const me = people.field_marketer.id;
   const start = (await owed("field_marketer"))!.owed;
   const form = { year: String(YEAR), [`pay_${me}`]: "on", [`amount_${me}`]: "10" };
-  await no(books("accountant", "approve_payouts", form), /role cannot/);
-  await no(books("director", "approve_payouts", { ...form, [`amount_${me}`]: "9,999" }), /no more than that/);
-  await books("director", "approve_payouts", form);
+  await no(approvePayouts("accountant", form), /role cannot/);
+  await no(on("12-22", () => books("director", "approve_payouts", form)), /paid out from 23 December/);
+  await no(approvePayouts("director", { ...form, [`amount_${me}`]: "9,999" }), /no more than that/);
+  await approvePayouts("director", form);
   assert.equal((await owed("field_marketer"))!.owed, start - 1000);
   const [payout] = await database.query("select * from ops.commission_payouts");
   const pay = { payout_id: payout.id, account: "1010", method: "transfer", reference: "NIP1", paid_on: today() };
@@ -114,7 +121,7 @@ test("a payout is approved by the director, paid once by the accountant, and can
   assert.equal(await balance("1010"), bank - 1000);
   assert.equal(await balance("2300"), start - 1000, "the books and the commission list agree");
   // Everything left, so every sale now shows as paid.
-  await books("director", "approve_payouts", { ...form, [`amount_${me}`]: String((start - 1000) / 100) });
+  await approvePayouts("director", { ...form, [`amount_${me}`]: String((start - 1000) / 100) });
   const [second] = await database.query("select * from ops.commission_payouts where status = 'approved'");
   await books("accountant", "pay_payout", { ...pay, payout_id: second.id, reference: "NIP2" });
   assert.deepEqual([...new Set((await commissionEntries(database.query, me)).map((e) => e.state))].sort(), ["Paid", "Sale undone", "Taken back"]);
@@ -131,7 +138,7 @@ test("a new rate leaves earlier sales alone, and roles can be left out", async (
   await sell("marketing_officer", "990");
   assert.equal((await owed("marketing_officer"))!.accrued, officer);
   const me = people.field_marketer.id;
-  await books("director", "approve_payouts", { year: String(YEAR), [`pay_${me}`]: "on", [`amount_${me}`]: "50" });
+  await approvePayouts("director", { year: String(YEAR), [`pay_${me}`]: "on", [`amount_${me}`]: "50" });
   const [payout] = await database.query("select * from ops.commission_payouts where status = 'approved'");
   const bank = await balance("1010");
   await books("accountant", "pay_payout", { payout_id: payout.id, account: "1010", method: "cheque", reference: "000777", paid_on: today() });
@@ -209,7 +216,7 @@ test("the director can take a payment out of a seller's commission, and a void g
   await run("marketing_manager", id, "accept_items", order);
   await run("director", id, "approve", await onScreen(id));
   const pay = { amount: "200", method: "commission", paid_on: today() };
-  await no(run("accountant", id, "record_payment", pay), /Only the director/);
+  await no(run("warehouse", id, "pay_with_commission"), /not found/);
   await no(run("director", id, "record_payment", { ...pay, amount: String(start / 100 + 1) }), /not enough/);
   const [bank, owing] = [await balance("1010"), await balance("2300")];
   await run("director", id, "record_payment", pay);
@@ -255,4 +262,25 @@ test("each role earns its own rate; other staff and outside people are paid stra
   assert.equal((await database.query("select status from ops.commission_payouts where order_id = $1", [again]))[0].status, "cancelled");
   const [uche] = await database.query("select active, password_hash from ops.users where referrer");
   assert.deepEqual([uche.active, uche.password_hash], [false, "-"], "outside people can never log in");
+});
+
+test("a seller can spend their own commission on their order, all of it, without seeing the price", async () => {
+  await books("director", "commission_settings", { rate_field_marketer: "50", rate_marketing_officer: "0", rate_marketing_manager: "0", rate_director: "0", rate_other: "0", base: "invoice_total", withholding: "0" });
+  await sell("field_marketer", "9990"); // half of 10,000
+  const start = (await owed("field_marketer"))!.owed;
+  const order = ORDER("190"); // 200 with the beans
+  const id = await createOrder(database, people.field_marketer, order);
+  await no(run("field_marketer", id, "pay_with_commission"), /cannot be paid for now/);
+  await run("marketing_manager", id, "accept_items", order);
+  await run("director", id, "approve", await onScreen(id));
+  await no(run("marketing_officer", id, "pay_with_commission"), /not found/);
+  await run("field_marketer", id, "pay_with_commission");
+  assert.equal((await owed("field_marketer"))!.owed, start - 20_000);
+  await no(run("field_marketer", id, "pay_with_commission"), /already paid/);
+  // The accountant may also spend a seller's commission now.
+  const other = await createOrder(database, people.field_marketer, order);
+  await run("marketing_manager", other, "accept_items", order);
+  await run("director", other, "approve", await onScreen(other));
+  await run("accountant", other, "record_payment", { amount: "200", method: "commission", paid_on: today() });
+  assert.equal((await owed("field_marketer"))!.owed, start - 40_000);
 });

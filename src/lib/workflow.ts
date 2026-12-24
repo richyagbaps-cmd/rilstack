@@ -473,10 +473,16 @@ async function postPayment(c: Context, payment: Row, credit: string) {
   }
 }
 
-/** Sets aside commission to pay for this order. Only the director spends someone's commission. */
+/**
+ * Sets aside commission to pay for this order. Commission can buy goods all year; it is paid out in cash only at the
+ * year end. The director and the accountant can spend anyone's; everyone else only their own, on an order of theirs.
+ */
 async function commissionPayment(c: Context, amount: number) {
-  if (!has(c.user, "director")) refuse("Only the director can take a payment out of commission.");
-  const who = c.input.commission_from || c.order.attributed_to || c.order.submitted_by;
+  const office = has(c.user, "director", "accountant");
+  if (!office && c.order.submitted_by !== c.user.id && c.order.attributed_to !== c.user.id) {
+    refuse("You can only use your commission on an order you placed or brought in.");
+  }
+  const who = office ? c.input.commission_from || c.order.attributed_to || c.order.submitted_by : c.user.id;
   await c.q("lock table ops.commission_payouts in exclusive mode");
   const year = Number(today().slice(0, 4));
   const [person] = await commissionOwed(c.q, year, who);
@@ -488,6 +494,17 @@ async function commissionPayment(c: Context, amount: number) {
     refuse(`${person!.name} has ${naira(Math.max(person!.owed, 0))} of commission${tax ? " before tax" : ""}, which is not enough for this payment.`);
   }
   return { person: person!, year, tax };
+}
+
+/** Pays everything still owed on an order out of the user's own commission, without showing them the price. */
+async function payWithCommission(c: Context) {
+  if (!PAYABLE.includes(c.order.status) || c.order.refund_request) refuse("This order cannot be paid for now.");
+  const owed = (await approvedItems(c.q, c.order.id)).total - (await paidSoFar(c.q, c.order.id));
+  if (owed <= 0) refuse("This order is already paid for.");
+  const own = { ...c, input: { amount: (owed / 100).toFixed(2), method: "commission", commission_from: c.user.id, paid_on: today() } };
+  const [person] = await commissionOwed(c.q, Number(today().slice(0, 4)), c.user.id);
+  if (!person || person.owed < owed) refuse("Your commission is not enough to pay for all of this order.");
+  return STEPS.record_payment.run(own);
 }
 
 async function postUnposted(c: Context) {
@@ -948,6 +965,7 @@ export async function act(
     if (action === "resubmit") return resubmit(c);
     if (action === "cancel") return cancel(c);
     if (action === "reattribute") return reattribute(c);
+    if (action === "pay_with_commission") return payWithCommission(c);
 
     const step = Object.hasOwn(STEPS, action) ? STEPS[action] : null;
     if (!step) return refuse("Unknown action.");

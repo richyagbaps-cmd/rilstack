@@ -136,8 +136,11 @@ export function OrderActions({
   choices,
   people,
   short = [],
+  spend,
 }: {
   short?: string[];
+  /** The user's own commission, when they may use it on this order. */
+  spend?: { balance: number };
   people: Row[];
   refunded: number;
   banks: Bank[];
@@ -197,6 +200,17 @@ export function OrderActions({
         </section>
       )}
       <Amend {...{ user, order, items, docs, status, form, choices }} />
+      {spend && (
+        <section className="card">
+          <h2 className="heading">Pay with your commission</h2>
+          <p className="mt-2 text-sm text-ink/75">
+            You have {naira(spend.balance)} of commission. You can use it to pay for this order now; whatever is left is paid to you at the end of the year.
+          </p>
+          <div className="mt-4">
+            <ActionForm {...form("pay_with_commission")} submit="Pay for this order with my commission" tone="plain" />
+          </div>
+        </section>
+      )}
       {director && !!order.attribution_locked_at && status !== "cancelled" && (
         <details className="card">
           <summary className="row">Change who brought this sale</summary>
@@ -213,7 +227,7 @@ export function OrderActions({
         <details className="card">
           <summary className="row">Record more payment ({naira(owed)} still owed)</summary>
           <div className="mt-4">
-            <PaymentForm {...{ left: owed, banks, form, from: director ? { people, seller: order.attributed_to ?? order.submitted_by } : undefined }} />
+            <PaymentForm {...{ left: owed, banks, form, from: { people, seller: order.attributed_to ?? order.submitted_by } }} />
           </div>
         </details>
       )}
@@ -467,7 +481,7 @@ function CurrentStep({
         </ActionForm>
       );
     case "items_approved":
-      return <Payment {...{ docs, payments, form, banks, from: has(user, "director") ? { people, seller: order.attributed_to ?? order.submitted_by } : undefined }} />;
+      return <Payment {...{ docs, payments, form, banks, from: has(user, "director", "accountant") ? { people, seller: order.attributed_to ?? order.submitted_by } : undefined }} />;
     case "payment_confirmed":
       return (
         <ActionForm {...form("submit_invoice")} submit={toDirector(user, "Generate invoice and send")}>
@@ -610,7 +624,7 @@ function VoidPayment({ p, form }: { p: Row; form: FormProps }) {
   );
 }
 
-/** Whose commission can pay for an order. Only the director gets this. */
+/** Whose commission can pay for an order. The director and the accountant get this. */
 type Earners = { people: Row[]; seller: string };
 
 function PaymentForm({ left, banks, form, from }: { left: number; banks: Bank[]; form: FormProps; from?: Earners }) {

@@ -52,14 +52,16 @@ export default async function Commission({ searchParams }: { searchParams: Promi
           </p>
           <ul className="soft text-sm">
             {RATE_KEYS.map(([key, label]) => (
-              <li key={key}>{label}: {settings.rates[key]}%{paidAtOnce(key) ? ", paid straight away by transfer, cash or cheque" : ", paid at the end of the year when the director approves it"}</li>
+              <li key={key}>{label}: {settings.rates[key]}%{paidAtOnce(key) ? ", paid straight away by transfer, cash or cheque" : ", can pay for orders during the year, and what is left is paid out from 23 December"}</li>
             ))}
           </ul>
         </div>
       ) : (
         <p className="max-w-2xl">
           You earn {settings.rates[rateKey(settings, user)]}% of each sale you bring in, {settings.base === "net_of_tax" ? "before VAT" : "on the invoice total"}, not counting delivery. It is earned when the signed invoice goes into the books
-          {paidAtOnce(rateKey(settings, user)) ? " and paid to you straight away." : ", and paid at the end of the year when the director approves it."}
+          {paidAtOnce(rateKey(settings, user))
+            ? " and paid to you straight away."
+            : ". During the year you can use it to pay for your orders: open the order and choose Pay with your commission. What is left is paid out to you from 23 December."}
         </p>
       )}
       <nav className="flex flex-wrap gap-2" aria-label="Year">
@@ -109,7 +111,10 @@ export default async function Commission({ searchParams }: { searchParams: Promi
         </section>
       )}
 
-      {director && !who && payable.length > 0 && (
+      {director && !who && payable.length > 0 && today() < `${year}-12-23` && (
+        <p className="card soft text-sm">Commission for {year} can be paid out from 23 December {year}. Until then people can use it to pay for their orders.</p>
+      )}
+      {director && !who && payable.length > 0 && today() >= `${year}-12-23` && (
         <section className="card">
           <h2 className="heading">Approve payment for {year}</h2>
           <p className="soft mt-1 text-sm">Tick who should be paid, change an amount if you want to pay part of it, then approve. The accountant then pays it and records how. Nothing is paid by itself.</p>
