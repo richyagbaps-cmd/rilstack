@@ -3,6 +3,7 @@ import type { Role } from "./rules.ts";
 
 /** Kinds of alert a person can turn off. The director always gets security and late-order alerts. */
 export const ALERTS = {
+  order: "New orders",
   message: "Messages on orders",
   late: "Orders waiting too long",
   stock: "Low stock",
@@ -27,6 +28,22 @@ export async function notify(q: Query, to: To, kind: Alert, body: string, link =
      on conflict (user_id, dedupe) where dedupe is not null do nothing`,
     [to.users ?? [], to.roles ?? [], kind, body.slice(0, 500), link, dedupe ?? null, to.except ?? null, DIRECTOR_MUST],
   );
+  pushSoon();
+}
+
+/**
+ * Sends the new alerts to phones and computers once the request has finished, so nothing is sent for work that was
+ * undone. Outside a web request (tests, scripts) there is nothing to send and this does nothing.
+ */
+function pushSoon() {
+  import("next/server")
+    .then(({ after }) =>
+      after(async () => {
+        const [{ db }, { flushPush }] = await Promise.all([import("./db.ts"), import("./push.ts")]);
+        await flushPush((await db()).query);
+      }),
+    )
+    .catch(() => {});
 }
 
 export const myAlerts = (q: Query, userId: string) =>

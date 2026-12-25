@@ -6,6 +6,7 @@ import { giveBack, shortages, takeForWaybill } from "./stock.ts";
 import { bankAccount, entryDate, nextNumber, post, reverse, vatWithin } from "./ledger.ts";
 import { checkPassword } from "./passwords.ts";
 import { deliveryFee, loadOf, rateFor } from "./delivery.ts";
+import { notify } from "./notify.ts";
 import { seller } from "./people.ts";
 import {
   DOCS,
@@ -293,17 +294,20 @@ export async function createOrder(
   return database.tx(async (q) => {
     // Every order belongs to whoever brought it, who is usually the person typing it.
     const owner = input.attributed_to && input.attributed_to !== user.id ? await seller(q, input.attributed_to, input) : user;
+    const number = await nextNumber(q, "ORD");
     const [order] = await q(
       `insert into ops.orders (number, source, submitted_by, customer_name, customer_phone,
          fulfilment, address, notes, requested_items, status, attributed_to, delivery_state)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted',$10,$11) returning id`,
       [
-        await nextNumber(q, "ORD"), source, user.id, d.customer_name, d.customer_phone,
+        number, source, user.id, d.customer_name, d.customer_phone,
         d.fulfilment, d.address, d.notes, JSON.stringify(items), owner.id, d.delivery_state,
       ],
     );
     await log(q, { ...user, role: SOURCES[source] }, { id: order.id, status: null }, "submitted", "submitted",
       owner.id === user.id ? "" : `Sale brought by ${owner.name}`);
+    await notify(q, { roles: ["director", "marketing_manager"], except: user.id }, "order",
+      `New order ${number} from ${d.customer_name}, placed by ${user.name}`, `/staff/orders/${order.id}`);
     return order.id as string;
   });
 }
@@ -350,6 +354,7 @@ export async function createWebOrder(database: Database, input: Input) {
       [number, site.id, d.customer_name, d.customer_phone, d.fulfilment, d.address, d.notes, JSON.stringify(items), d.delivery_state],
     );
     await log(q, site as User, { id: order.id, status: null }, "submitted", "submitted");
+    await notify(q, { roles: ["director", "marketing_manager"] }, "order", `New website order ${number} from ${d.customer_name}`, `/staff/orders/${order.id}`);
     return { id: order.id as string, number, total };
   });
 }

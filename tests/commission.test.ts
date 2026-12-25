@@ -284,3 +284,14 @@ test("a seller can spend their own commission on their order, all of it, without
   await run("accountant", other, "record_payment", { amount: "200", method: "commission", paid_on: today() });
   assert.equal((await owed("field_marketer"))!.owed, start - 40_000);
 });
+
+test("a new order alerts the director and the marketing manager, but not whoever placed it", async () => {
+  const alerts = async (role: Role) => (await database.query("select body from ops.notifications where user_id = $1 and kind = 'order' order by id desc limit 1", [people[role].id]))[0]?.body;
+  await createOrder(database, people.marketing_manager, ORDER("100"));
+  const web = await createWebOrder(database, { customer_name: "Kemi", customer_phone: "08011112222", fulfilment: "pickup", items: JSON.stringify([{ product: "Rice", quantity: "1", unit: "bag" }]), total: "100000" });
+  assert.match(await alerts("director"), new RegExp(`New website order ${web.number} from Kemi`));
+  assert.match(await alerts("marketing_manager"), /New website order/);
+  const placed = await database.query("select count(*)::int n from ops.notifications where kind = 'order' and body like '%placed by Marketing manager' and user_id = $1", [people.marketing_manager.id]);
+  assert.equal(placed[0].n, 0, "nobody is told about their own order");
+  assert.equal(await alerts("warehouse"), undefined);
+});

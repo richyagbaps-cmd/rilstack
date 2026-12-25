@@ -6,6 +6,8 @@ import { requireUser } from "../../../../lib/session.ts";
 import { quickAction } from "../../more-actions.ts";
 import { Top } from "../../pieces.tsx";
 import { Empty } from "../../empty.tsx";
+import { pushKey } from "../../../../lib/push.ts";
+import { AlertsOnDevice } from "../../device-setup.tsx";
 
 export default async function Alerts() {
   const user = await requireUser();
@@ -22,6 +24,12 @@ export default async function Alerts() {
           </form>
         )}
       </Top>
+      <section className="card">
+        <h2 className="heading">This device</h2>
+        <div className="mt-3">
+          <AlertsOnDevice publicKey={pushKey()} />
+        </div>
+      </section>
       <ul className="card-list">
         {alerts.map((a) => (
           <li key={a.id} className="flex items-start gap-3 py-4">

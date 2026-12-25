@@ -835,3 +835,17 @@ alter table ops.users add column if not exists referrer_phone text not null defa
 create unique index if not exists users_referrer_phone on ops.users (referrer_phone) where referrer;
 -- Commission paid straight away is tied to the order it came from, so undoing the sale cancels it if still unpaid.
 alter table ops.commission_payouts add column if not exists order_id uuid references ops.orders(id);
+
+-- ================= alerts on the phone or computer (December 2026) =================
+-- Each device that turned alerts on. The keys only let our server send to that device; they open nothing else.
+create table if not exists ops.push_subscriptions (
+  endpoint text primary key,
+  user_id uuid not null references ops.users(id),
+  p256dh text not null,
+  auth text not null,
+  agent text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user on ops.push_subscriptions (user_id);
+alter table ops.notifications add column if not exists pushed_at timestamptz;
+update ops.notifications set pushed_at = created_at where pushed_at is null and created_at < now() - interval '15 minutes';

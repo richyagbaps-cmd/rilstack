@@ -5,6 +5,8 @@ import { db } from "../../../lib/db.ts";
 import { DOCS, has } from "../../../lib/rules.ts";
 import { noteRead, requireUser } from "../../../lib/session.ts";
 import { isMine, listOrders, nextFor } from "../../../lib/workflow.ts";
+import { pushKey } from "../../../lib/push.ts";
+import { DeviceSetup } from "../device-setup.tsx";
 
 export default async function Queue({ searchParams }: { searchParams: Promise<{ gate?: string; who?: string }> }) {
   const user = await requireUser();
@@ -33,6 +35,8 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
           {others.length > 0 && ` ${others.length === 1 ? "1 other is" : `${others.length} others are`} moving with the team.`}
         </p>
       </header>
+
+      <DeviceSetup publicKey={pushKey()} />
 
       {mine.length > 0 && (
         <section>
