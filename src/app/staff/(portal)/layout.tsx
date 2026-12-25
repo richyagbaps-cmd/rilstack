@@ -15,6 +15,8 @@ import { Initials } from "../drawings.tsx";
 import { StaffNav } from "../nav.tsx";
 import { OfflineBar } from "../offline-bar.tsx";
 
+import { aiReady } from "../../../lib/assistant.ts";
+import { AskAi } from "../ask-ai.tsx";
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const database = await db();
@@ -25,6 +27,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const offline = isOffline() ? await offlineStatus((await db()).query) : null;
   const links: [string, string, boolean][] = [
     ["/staff", director ? "Dashboard" : "Queue", true],
+    ["/staff/finance/assistant", "Assistant", has(user, "accountant", "director")],
     ["/staff/orders/new", "New order", has(user, "field_marketer", "marketing_officer", "marketing_manager", "director")],
     ["/staff/orders", rolesOf(user).every((r) => r === "field_marketer" || r === "marketing_officer") ? "My orders" : "All orders", true],
     ["/staff/reports", "Reports", !!reach(user, "sales")],
@@ -143,6 +146,7 @@ export default async function PortalLayout({ children }: { children: React.React
         ))}
         {children}
       </main>
+      {has(user, "accountant", "director") && <AskAi ready={await aiReady()} offline={!!offline} />}
       </div>
     </div>
   );

@@ -121,10 +121,12 @@ export function DeviceSetup({ publicKey }: { publicKey: string }) {
           <p className="mb-3 text-sm font-semibold">Install Rick Staff</p>
           <GetApp tone="light" />
         </div>
-        <div>
-          <p className="mb-3 text-sm font-semibold">Alerts on this device</p>
-          <AlertsOnDevice publicKey={publicKey} />
-        </div>
+        {publicKey && (
+          <div>
+            <p className="mb-3 text-sm font-semibold">Alerts on this device</p>
+            <AlertsOnDevice publicKey={publicKey} />
+          </div>
+        )}
       </div>
     </section>
   );

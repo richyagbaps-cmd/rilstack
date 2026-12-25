@@ -3,6 +3,7 @@ export const ICONS: Record<string, string> = {
   "/staff": "M4 13 L8 5 H16 L20 13 V19 H4Z M4 13 H9 L10.5 15.5 H13.5 L15 13 H20",
   "/staff/orders/new": "M12 5 V19 M5 12 H19",
   "/staff/orders": "M6 4 H18 V20 L15 18 L12 20 L9 18 L6 20Z M9.5 9 H14.5 M9.5 13 H14.5",
+  "/staff/finance/assistant": "M12 3 L13.8 8.6 L19.5 10.5 L13.8 12.4 L12 18 L10.2 12.4 L4.5 10.5 L10.2 8.6Z M18.5 15.5 L19.2 17.3 L21 18 L19.2 18.7 L18.5 20.5 L17.8 18.7 L16 18 L17.8 17.3Z",
   "/staff/finance": "M4 20 V12 M10 20 V5 M16 20 V9 M21 20 H3",
   "/staff/reports": "M4 4 V20 H20 M7.5 15 L11.5 10.5 L14.5 13 L20 6.5",
   "/staff/commission": "M12 3.5 a8.5 8.5 0 1 0 .01 0Z M9 16 V8.5 L15 15.5 V8 M7.5 11 H16.5 M7.5 13.2 H16.5",
