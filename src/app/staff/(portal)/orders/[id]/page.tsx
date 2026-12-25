@@ -8,6 +8,9 @@ import { ROLES, STATUSES, age, has, naira, seesPrices, sourceName, today, when, 
 import { noteRead, requireUser } from "../../../../../lib/session.ts";
 import { getOrder, nextFor } from "../../../../../lib/workflow.ts";
 import { commissionOwed } from "../../../../../lib/commission.ts";
+import { orderText } from "../../../../../lib/order-text.ts";
+import { getSite, whatsapp } from "../../../../site-content.ts";
+import { WhatsAppRecord } from "../../../whatsapp-record.tsx";
 import { Initials } from "../../../drawings.tsx";
 import { DocumentView } from "../../../document.tsx";
 import { Progress } from "../../../progress.tsx";
@@ -57,6 +60,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     if (list && JSON.parse(list.content).total > Number(paid.n) && balance > 0) spend = { balance };
   }
 
+  // A copy for the company WhatsApp: the approved list where this person may see it, otherwise what was asked for.
+  const approved = docs.findLast((d) => d.kind === "item_list" && d.status === "approved");
+  const listed = approved ? JSON.parse(approved.content) : null;
+  const text = orderText(order, listed?.items ?? items, listed && seesPrices(user) ? listed.total : null, `https://rilstack.xyz/staff/orders/${order.id}`);
+  const sentBefore = events.findLast((e) => e.action === "whatsapp_sent");
+  const recordHref = whatsapp((await getSite()).whatsapp, text);
+
   return (
     <div className="space-y-8">
       <header className="card">
@@ -90,6 +100,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <p className="mt-1 whitespace-pre-line font-medium">{lastNote.note}</p>
         </div>
       )}
+
+      {!sentBefore && status !== "cancelled" && <WhatsAppRecord orderId={order.id} href={recordHref} sent={null} />}
 
       <OrderActions
         key={`${status}-${docStatus}-${docs.at(-1)?.id}-${!!order.refund_request}`}
@@ -171,6 +183,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           )}
         </section>
       )}
+
+      {sentBefore && <WhatsAppRecord orderId={order.id} href={recordHref} sent={`${when(sentBefore.created_at)}, by ${sentBefore.actor_name}`} />}
 
       <OrderExtras q={database.query} user={user} order={order} payments={payments} />
 

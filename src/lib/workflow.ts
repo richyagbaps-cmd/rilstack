@@ -971,6 +971,8 @@ export async function act(
     if (action === "cancel") return cancel(c);
     if (action === "reattribute") return reattribute(c);
     if (action === "pay_with_commission") return payWithCommission(c);
+    // A copy kept on the company WhatsApp, noted in the history. It changes nothing else.
+    if (action === "whatsapp_sent") return log(q, user, order, "whatsapp_sent", order.status, "Copy sent to the company WhatsApp");
 
     const step = Object.hasOwn(STEPS, action) ? STEPS[action] : null;
     if (!step) return refuse("Unknown action.");

@@ -45,3 +45,18 @@ test("prices only for those who may see them; stock, commission, delivery and he
   assert.match((await asks("warehouse", "how do I install", { do: "how_to", topic: "install_app" })).text, /Download the staff app/);
   assert.match((await asks("warehouse", "waiting", { do: "waiting_on_me" })).text, /Nothing is waiting on you/);
 });
+
+test("a copy for WhatsApp shows prices only to those allowed, and sending it is noted in the history", async () => {
+  const { orderText } = await import("../src/lib/order-text.ts");
+  const { act, getOrder, listOrders } = await import("../src/lib/workflow.ts");
+  const [o] = await listOrders(database, people.field_marketer);
+  const { order, items } = (await getOrder(database, people.field_marketer, o.id))!;
+  const text = orderText(order, items, null, "https://rilstack.xyz/staff/orders/x");
+  assert.match(text, /\*Rick Investments order ORD-\d+\*[\s\S]*Customer: Mama Bisi, 0800[\s\S]*- Hake: 2 carton[\s\S]*Placed by: Marketer \(marketer\)/);
+  assert.doesNotMatch(text, /Total|₦/);
+  assert.match(orderText(order, items, 6000000, ""), /Total: ₦60,000\.00/);
+  await act(database, people.field_marketer, o.id, "whatsapp_sent", {});
+  const { events } = (await getOrder(database, people.director, o.id))!;
+  assert.equal(events.at(-1)!.note, "Copy sent to the company WhatsApp");
+  await assert.rejects(act(database, people.marketing_officer, o.id, "whatsapp_sent", {}), /not found/);
+});
