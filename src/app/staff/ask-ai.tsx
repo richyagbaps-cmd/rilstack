@@ -4,9 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Chat } from "./(portal)/finance/assistant/assistant.tsx";
+import { HelperChat } from "./helper-chat.tsx";
 
 /** The assistant, one tap away on every staff page. */
-export function AskAi({ ready, offline }: { ready: boolean; offline: boolean }) {
+export function AskAi({ ready, offline, books }: { ready: boolean; offline: boolean; books: boolean }) {
+  const [mode, setMode] = useState<"books" | "work">(books ? "books" : "work");
   const [open, setOpen] = useState(false);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
@@ -38,14 +40,26 @@ export function AskAi({ ready, offline }: { ready: boolean; offline: boolean }) 
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
               <div>
                 <p className="font-semibold">Assistant</p>
-                <p className="soft text-xs">{offline ? "Runs on this computer." : "Answers from your books. Nothing is recorded until you press Record."}</p>
+                <p className="soft text-xs">
+                  {mode === "work" ? "Your orders, commission, stock, delivery and how to use the app." : offline ? "Runs on this computer." : "Answers from your books. Nothing is recorded until you press Record."}
+                </p>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="chip" aria-label="Close">Close</button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               {!ready && <p className="mb-3 text-sm font-semibold">The AI is not available right now. Try again in a minute.</p>}
-              <Chat ready={ready} />
-              <Link href="/staff/finance/assistant" className="link mt-4 inline-block text-sm">Open the full assistant, with bank statements ›</Link>
+              {books && (
+                <div className="mb-4 flex gap-2 text-sm" role="tablist">
+                  <button type="button" role="tab" aria-selected={mode === "work"} onClick={() => setMode("work")} className={`chip ${mode === "work" ? "!bg-brand !text-onbrand" : ""}`}>Orders and stock</button>
+                  <button type="button" role="tab" aria-selected={mode === "books"} onClick={() => setMode("books")} className={`chip ${mode === "books" ? "!bg-brand !text-onbrand" : ""}`}>The books</button>
+                </div>
+              )}
+              {mode === "work" ? <HelperChat ready={ready} /> : (
+                <>
+                  <Chat ready={ready} />
+                  <Link href="/staff/finance/assistant" className="link mt-4 inline-block text-sm">Open the full assistant, with bank statements ›</Link>
+                </>
+              )}
             </div>
           </div>
         </div>

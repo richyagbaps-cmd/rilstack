@@ -58,7 +58,7 @@ async function askClaude<T>(system: string, message: string, schema: object): Pr
   }
 }
 
-async function ask<T>(system: string, message: string, schema: object, most: number): Promise<T> {
+export async function ask<T>(system: string, message: string, schema: object, most: number): Promise<T> {
   if (!isOffline()) return askClaude<T>(system, message, schema);
   const { url, key } = AI();
   const answer = await fetch(`${url}/v1/chat/completions`, {

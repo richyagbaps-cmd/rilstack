@@ -146,7 +146,7 @@ export default async function PortalLayout({ children }: { children: React.React
         ))}
         {children}
       </main>
-      {has(user, "accountant", "director") && <AskAi ready={await aiReady()} offline={!!offline} />}
+      <AskAi ready={await aiReady()} offline={!!offline} books={has(user, "accountant", "director")} />
       </div>
     </div>
   );
