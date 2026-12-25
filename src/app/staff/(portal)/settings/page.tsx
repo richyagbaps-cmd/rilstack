@@ -8,6 +8,11 @@ import { ROLES, STATUSES, has, naira, today, when, type Status } from "../../../
 import { requireUser, visitorIp } from "../../../../lib/session.ts";
 import { moreAction, quickAction } from "../../more-actions.ts";
 import { ActionForm } from "../../forms.tsx";
+import { saveSignature } from "../../actions.ts";
+import { SignaturePicker } from "../../signature-picker.tsx";
+import { Stamp } from "../../stamp.tsx";
+import { hasSignature } from "../../../../lib/signature.ts";
+import { stampDate } from "../../../../lib/stamp.ts";
 import { Text } from "../../order-forms.tsx";
 
 const select = "mt-1 w-full rounded-lg border border-ink/45 bg-surface px-3.5 py-2.5 text-base";
@@ -42,6 +47,7 @@ export default async function Settings() {
     q("select value from ops.settings where key = 'backup_check'"),
   ]);
   const ip = await visitorIp();
+  const signed = await hasSignature(q);
   const sellers = people.filter((p) => ["field_marketer", "marketing_officer", "marketing_manager"].includes(p.role));
   const lastYear = Number(today().slice(0, 4)) - 1;
 
@@ -120,6 +126,34 @@ export default async function Settings() {
           <ActionForm action={moreAction} hidden={{ what: "post_notice", done: "Notice posted." }} submit="Post the notice">
             <Text label="Notice" name="body" hint="Such as: Office closed Friday. Shown at the top of every staff page until dismissed." />
             <Text label="Show for (days)" name="days" type="number" value="7" />
+          </ActionForm>
+        </section>
+
+        <section className="card space-y-4 lg:col-span-2">
+          <h2 className="heading">Your signature and the company stamp</h2>
+          <p className="text-sm text-ink/75">
+            Every invoice and waybill you sign carries your signature with the round company stamp over it. Documents signed on your behalf get the stamp and
+            the other person&rsquo;s name, never your signature. The picture is kept in the database only, and only signed-in staff can see it.
+          </p>
+          <div className="flex flex-wrap items-end gap-6 rounded-lg bg-white p-5 text-black ring-1 ring-line">
+            <div className="relative w-[280px]">
+              <div className="flex h-[72px] items-end px-2">
+                {signed ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src="/staff/signature" alt="Your signature" className="max-h-[66px] w-auto max-w-[200px]" />
+                ) : (
+                  <span className="pb-1 text-sm text-black/50">No signature yet</span>
+                )}
+              </div>
+              <div className="border-t border-black" />
+              <p className="mt-1 text-sm font-bold">{user.name}</p>
+              <p className="text-xs text-black/60">Director</p>
+              <Stamp date={stampDate(new Date())} size={128} className="pointer-events-none absolute -top-4 left-[150px] -rotate-[10deg] opacity-90" />
+            </div>
+          </div>
+          <ActionForm action={saveSignature} submit={signed ? "Replace my signature" : "Save my signature"}>
+            <SignaturePicker />
+            <Text label="Your password" name="own_password" type="password" hint="Needed to change your signature." />
           </ActionForm>
         </section>
 

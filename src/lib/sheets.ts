@@ -1,6 +1,7 @@
 import { scanLink } from "./qr.ts";
 import type { Row } from "./db.ts";
 import type { PricedItem } from "./rules.ts";
+import { stampDate } from "./stamp.ts";
 
 // What a printed invoice or waybill says, worked out once so the screen and the PDF never differ.
 
@@ -14,6 +15,8 @@ export type Sheet = {
   warning?: string;
   /** Who signed, and when. */
   seal?: string;
+  /** On a signed, valid document: the name under the signature, the date on the stamp, and whether the director's own signature goes on it. */
+  signed?: { name: string; title: string; stamp: string; hand: boolean };
   hash: string;
   /** On a signed waybill: the link its QR code opens. */
   scan?: string;
@@ -59,6 +62,14 @@ export function sheetOf(doc: Row, invoiceNumber?: string): Sheet {
         ? `Brought in from old records, ${longDate(doc.signed_at)}`
         : `Approved by ${doc.signer_name}${doc.signer_role === "stand-in" ? " on behalf of the director" : ", Director"}, ${longDate(doc.signed_at)}`
       : undefined,
+    ...(final && doc.signed_at && {
+      signed: {
+        name: String(doc.signer_name ?? ""),
+        title: doc.signer_role === "stand-in" ? "For the director" : "Director",
+        stamp: stampDate(doc.signed_at),
+        hand: doc.signer_role !== "stand-in",
+      },
+    }),
     hash: doc.hash as string,
     ...(final && doc.kind === "waybill" && { scan: scanLink(String(doc.id), String(doc.hash)) }),
     notes: c.notes || undefined,

@@ -5,6 +5,7 @@ import { COMPANY } from "../app/company.ts";
 import type { Report } from "./finance.ts";
 import type { Sheet } from "./sheets.ts";
 import { naira, when } from "./rules.ts";
+import { SIGN_INK, STAMP_INK, STAMP_RINGS, stampLetters, stampMiddle } from "./stamp.ts";
 
 export type Block =
   | { kind: "facts"; rows: [string, string][] }
@@ -26,7 +27,7 @@ const LOGO = () => path.join(process.cwd(), "public", "images", "rick-investment
 const MARGIN = 36;
 
 /** A clean page with the company's name on it, from anything the app can show. */
-export function makePdf({ title, about = [], blocks, by, bare = false }: { title: string; about?: string[]; blocks: Block[]; by: string; bare?: boolean }): Promise<Buffer> {
+export function makePdf({ title, about = [], blocks, by, bare = false, hand = null }: { title: string; about?: string[]; blocks: Block[]; by: string; bare?: boolean; hand?: Buffer | null }): Promise<Buffer> {
   const widest = Math.max(0, ...blocks.map((b) => (b.kind === "table" ? b.report.columns.length : 0)));
   const doc = new PDFDocument({
     size: widest > 14 ? "A3" : "A4", layout: widest > 6 ? "landscape" : "portrait", margin: MARGIN, bufferPages: true, font: font("Regular"),
@@ -163,6 +164,8 @@ export function makePdf({ title, about = [], blocks, by, bare = false }: { title
       doc.rect(MARGIN, top, width, 30).lineWidth(2).strokeColor("#b3261e").stroke();
       at(s.warning.toUpperCase(), MARGIN, top + 9, width, 12, "bold", "#b3261e", "center");
       doc.y = top + 40;
+    } else if (s.signed) {
+      signature(s);
     } else if (s.seal) {
       room(34);
       const top = doc.y;
@@ -170,6 +173,51 @@ export function makePdf({ title, about = [], blocks, by, bare = false }: { title
       at(s.seal, MARGIN + 10, top + 8, width - 20, 9.5, "bold", "#1d6b40");
       doc.y = top + 34;
     }
+  };
+
+  /** The round company stamp, size points across, its top left corner at x, y, turned a little like a real one. */
+  const stamp = (date: string, x: number, y: number, size: number, turn = -10) => {
+    const k = size / 200;
+    const cx = x + size / 2;
+    const cy = y + size / 2;
+    doc.save();
+    doc.rotate(turn, { origin: [cx, cy] });
+    doc.opacity(0.88);
+    for (const c of STAMP_RINGS) doc.circle(cx, cy, c.r * k).lineWidth(c.width * k).strokeColor(STAMP_INK).stroke();
+    doc.font("bold").fillColor(STAMP_INK);
+    const letter = (text: string, lx: number, ly: number, size: number, angle: number, spacing = 0) => {
+      doc.save();
+      doc.rotate(angle, { origin: [cx, cy] });
+      doc.fontSize(size * k);
+      const w = doc.widthOfString(text, { characterSpacing: spacing * k });
+      doc.text(text, x + lx * k - w / 2, y + ly * k, { lineBreak: false, baseline: "alphabetic", characterSpacing: spacing * k });
+      doc.restore();
+    };
+    for (const l of stampLetters()) letter(l.ch, l.x, l.y, l.size, l.angle);
+    for (const l of stampMiddle(date)) letter(l.text, 100, l.y, l.size, 0, 1);
+    doc.restore();
+  };
+
+  /** Signed and valid: the director's signature over a line, the name under it, and the stamp beside it. */
+  const signature = (s: Sheet) => {
+    const v = s.signed!;
+    room(108);
+    const top = doc.y + 2;
+    const lineY = top + 60;
+    const lineW = 210;
+    small("Authorised signature", MARGIN, top, lineW);
+    if (v.hand && hand) doc.image(hand, MARGIN + 6, top + 10, { fit: [lineW - 40, 48], valign: "bottom" });
+    else if (!v.hand) at("p.p.", MARGIN + 6, lineY - 18, 40, 11, "bold", SIGN_INK);
+    doc.moveTo(MARGIN, lineY).lineTo(MARGIN + lineW, lineY).lineWidth(0.8).strokeColor(INK).stroke();
+    const nh = at(v.name, MARGIN, lineY + 5, lineW, 10, "bold");
+    at(`${v.title}, ${COMPANY.name}`, MARGIN, lineY + 7 + nh, lineW, 8, "plain", MUTED);
+    stamp(v.stamp, MARGIN + lineW - 70, top - 4, 98);
+    if (s.seal) {
+      const sx = MARGIN + lineW + 60;
+      small("Approval", sx, top + 14, width - lineW - 60);
+      at(s.seal, sx, top + 26, width - lineW - 60, 9, "bold", "#1d6b40");
+    }
+    doc.y = top + 98;
   };
   const hash = (s: Sheet) => {
     room(22);
@@ -334,7 +382,7 @@ export function makePdf({ title, about = [], blocks, by, bare = false }: { title
     // Three people sign on paper.
     room(150);
     at("Received the goods above complete and in good condition, except as written here:", MARGIN, doc.y, width, 9);
-    doc.y += 30;
+    doc.y += 24;
     doc.moveTo(MARGIN, doc.y).lineTo(MARGIN + width, doc.y).lineWidth(0.5).strokeColor(MUTED).stroke();
     doc.y += 16;
     const sw = (width - 24) / 3;
@@ -349,7 +397,7 @@ export function makePdf({ title, about = [], blocks, by, bare = false }: { title
         doc.moveTo(x + 58, ly).lineTo(x + sw - 10, ly).lineWidth(0.5).strokeColor(MUTED).stroke();
       });
     });
-    doc.y = sy + 104;
+    doc.y = sy + 100;
     status(s);
     hash(s);
   };

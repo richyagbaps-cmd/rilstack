@@ -3,6 +3,7 @@ import { qrPath } from "../../lib/qr.ts";
 import { naira } from "../../lib/rules.ts";
 import type { Sheet } from "../../lib/sheets.ts";
 import { COMPANY } from "../company.ts";
+import { Stamp } from "./stamp.tsx";
 
 // An invoice or waybill as it is printed. The PDF draws the same layout.
 
@@ -11,10 +12,41 @@ const Small = ({ children, accent }: { children: React.ReactNode; accent?: boole
   <p className={`text-[10px] font-bold uppercase tracking-wider ${accent ? "text-accent" : "text-ink/60"}`}>{children}</p>
 );
 
-function Status({ sheet }: { sheet: Sheet }) {
+function Status({ sheet, hand }: { sheet: Sheet; hand?: boolean }) {
   if (sheet.warning) return <p className="border-2 border-danger p-3 text-center font-bold uppercase text-danger">{sheet.warning}</p>;
+  if (sheet.signed) return <Signed sheet={sheet} hand={hand} />;
   if (sheet.seal) return <p className="border border-leaf px-4 py-2 text-sm font-semibold text-leaf">{sheet.seal}</p>;
   return null;
+}
+
+/** The director's signature over a line, the name under it, and the company stamp over the end of the line. */
+function Signed({ sheet, hand }: { sheet: Sheet; hand?: boolean }) {
+  const v = sheet.signed!;
+  return (
+    <div className="flex flex-col gap-4 break-inside-avoid sm:flex-row sm:items-end">
+      <div className="relative w-[280px] shrink-0 pt-1">
+        <Small>Authorised signature</Small>
+        <div className="flex h-[72px] items-end px-2">
+          {v.hand && hand ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/staff/signature" alt={`Signature of ${v.name}`} className="max-h-[66px] w-auto max-w-[200px]" />
+          ) : !v.hand ? (
+            <span className="pb-1 text-sm font-bold text-[#121c46]">p.p.</span>
+          ) : null}
+        </div>
+        <div className="border-t border-ink" />
+        <p className="mt-1 text-sm font-bold">{v.name}</p>
+        <p className="text-xs text-ink/60">{v.title}, {COMPANY.name}</p>
+        <Stamp date={v.stamp} size={128} className="pointer-events-none absolute -top-4 left-[150px] -rotate-[10deg] opacity-90" />
+      </div>
+      {sheet.seal && (
+        <div className="sm:pb-6 sm:pl-12">
+          <Small>Approval</Small>
+          <p className="text-sm font-semibold text-leaf">{sheet.seal}</p>
+        </div>
+      )}
+    </div>
+  );
 }
 const Check = ({ sheet }: { sheet: Sheet }) => (
   <p className="break-all text-[10px] text-ink/60">
@@ -22,15 +54,15 @@ const Check = ({ sheet }: { sheet: Sheet }) => (
   </p>
 );
 
-export function SheetView({ sheet }: { sheet: Sheet }) {
+export function SheetView({ sheet, hand }: { sheet: Sheet; hand?: boolean }) {
   return (
     <div className="paper bg-surface p-6 text-ink shadow-sm ring-1 ring-line print:p-0 print:shadow-none print:ring-0 sm:p-10">
-      {sheet.kind === "invoice" ? <Invoice sheet={sheet} /> : <Waybill sheet={sheet} />}
+      {sheet.kind === "invoice" ? <Invoice sheet={sheet} hand={hand} /> : <Waybill sheet={sheet} hand={hand} />}
     </div>
   );
 }
 
-function Invoice({ sheet }: { sheet: Sheet }) {
+function Invoice({ sheet, hand }: { sheet: Sheet; hand?: boolean }) {
   const v = sheet.invoice!;
   return (
     <div className="space-y-6 border-t-[6px] border-accent pt-6">
@@ -138,14 +170,14 @@ function Invoice({ sheet }: { sheet: Sheet }) {
           <p className="mt-1 whitespace-pre-line">{[v.item_list && `Prices as approved on item list ${v.item_list}.`, sheet.notes].filter(Boolean).join(" ")}</p>
         </div>
       )}
-      <Status sheet={sheet} />
+      <Status sheet={sheet} hand={hand} />
       <p className="font-bold text-accent">Thank you for your business.</p>
       <Check sheet={sheet} />
     </div>
   );
 }
 
-function Waybill({ sheet }: { sheet: Sheet }) {
+function Waybill({ sheet, hand }: { sheet: Sheet; hand?: boolean }) {
   const v = sheet.waybill!;
   const box = "border border-ink p-3";
   return (
@@ -254,7 +286,7 @@ function Waybill({ sheet }: { sheet: Sheet }) {
           </div>
         ))}
       </div>
-      <Status sheet={sheet} />
+      <Status sheet={sheet} hand={hand} />
       <Check sheet={sheet} />
     </div>
   );

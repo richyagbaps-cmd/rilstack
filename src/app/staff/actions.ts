@@ -10,6 +10,7 @@ import { checkCode, enrol } from "../../lib/codes.ts";
 import { countFailure, isThrottled, record } from "../../lib/guard.ts";
 import { checkPassword, hashPassword, passwordProblem, reused, storePassword } from "../../lib/passwords.ts";
 import { changeStock } from "../../lib/stock.ts";
+import { storeSignature } from "../../lib/signature.ts";
 import { isOffline } from "../../lib/offline.ts";
 import { outsideAllowedPlaces } from "../../lib/controls.ts";
 import { ROLES, has, today, type Role } from "../../lib/rules.ts";
@@ -331,4 +332,18 @@ export async function changePassword(_: Result, form: FormData): Promise<Result>
   });
   if (!result && user.must_change) redirect("/staff");
   return result ?? { done: "Password changed." };
+}
+
+/** The director's signature for invoices and waybills. Needs the director's password, and goes into the audit log. */
+export async function saveSignature(_: Result, form: FormData): Promise<Result> {
+  const input = read(form);
+  const result = await attempt(async () => {
+    const director = await requireDirector(input);
+    const database = await db();
+    const problem = await storeSignature(database.query, director.id, input.picture ?? "");
+    if (problem) throw new Refused(problem);
+    await record(database, "Changed the signature on invoices and waybills.", await visitorIp(), director.id);
+  });
+  revalidatePath("/staff/settings");
+  return result ?? { done: "Signature saved. It now appears on every signed invoice and waybill." };
 }

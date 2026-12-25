@@ -298,6 +298,12 @@ body {
   font-weight: 600;
   color: rgb(var(--c-ink) / 0.72);
 }
+/* Printed documents keep their own header colours. */
+.desk .paper thead th {
+  font-size: inherit;
+  font-weight: 700;
+  color: inherit;
+}
 .desk details[open] > summary ~ * {
   animation: none;
 }
