@@ -35,6 +35,8 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
   const [basket, setBasket] = useState<Record<string, Choice>>({});
   const [where, setWhere] = useState("Lagos");
   const [sentTotal, setSentTotal] = useState(0);
+  // The order as a WhatsApp message, finished with its number once it is saved.
+  const [draft, setDraft] = useState<(number: string) => string>(() => () => "");
   const [placed, send, sending] = useActionState(async (before: Placed, form: FormData) => {
     const answer = await placeWebOrder(before, form);
     if (answer?.number) setBasket({});
@@ -43,8 +45,11 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
   // The form is much taller than the answer that replaces it, so bring the answer into view.
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (placed?.number) card.current?.scrollIntoView({ block: "center" });
-  }, [placed]);
+    if (!placed?.number) return;
+    card.current?.scrollIntoView({ block: "center" });
+    // Saved for our team; now open WhatsApp with the order typed, so the customer presses Send and keeps a copy.
+    if (chat) location.assign(wa(chat, draft(placed.number)));
+  }, [placed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choice = (p: Product): Choice => basket[p.name] ?? { quantity: "", kilos: false };
   const set = (p: Product, next: Partial<Choice>) =>
@@ -72,6 +77,21 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setSentTotal(total);
+    const said = (key: string) => String(form.get(key) ?? "").trim();
+    const items = lines.map((l) => `- ${l.p.name}: ${l.quantity} ${plural(l.unit, l.quantity)}, ${money(l.total)}`);
+    const carry = "error" in fee ? "" : `${fee.label}: ${money(fee.amount)}`;
+    setDraft(() => (number: string) =>
+      [
+        `*New order ${number}*`,
+        `Name: ${said("customer_name")}`,
+        `Phone: ${said("customer_phone")}`,
+        where === "pickup" ? "Pickup" : `Delivery to ${where}: ${said("address")}`,
+        "",
+        ...items,
+        ...(carry ? [carry] : []),
+        `*Total: ${money(total)}*`,
+        ...(said("notes") ? ["", `Notes: ${said("notes")}`] : []),
+      ].join("\n"));
     startTransition(() => send(form));
   };
 
@@ -166,8 +186,11 @@ export function OrderBuilder({ products, phone, chat }: { products: Product[]; p
               Total <strong className="tabular-nums">{money(sentTotal)}</strong>
             </p>
             <p className="mx-auto mt-4 max-w-md text-[1.0625rem]">
-              It has gone to our team. We will call you to confirm it and the delivery fee. Please do not pay anyone before that call.
+              It has gone to our team. WhatsApp is opening with your order typed: press Send so we both have a copy. We will call you to confirm it and the delivery fee. Please do not pay anyone before that call.
             </p>
+            {chat && (
+              <a href={wa(chat, draft(placed.number))} className="btn mt-5 inline-flex bg-brand text-onbrand">Send my order on WhatsApp</a>
+            )}
             <p className="soft mt-4 text-sm">
               A question about it? Call <a href={tel(phone)} className="link">{phone}</a>
               {chat && (

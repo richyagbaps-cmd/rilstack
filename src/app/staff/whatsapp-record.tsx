@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { markWhatsAppSent } from "./whatsapp-actions.ts";
 
 /** Opens WhatsApp with the order already typed, and notes in the order's history that a copy was sent. */
-export function WhatsAppRecord({ orderId, href, sent }: { orderId: string; href: string; sent: string | null }) {
+export function WhatsAppRecord({ orderId, href, sent, open }: { orderId: string; href: string; sent: string | null; open?: boolean }) {
   const [done, setDone] = useState(sent);
+  const started = useRef(false);
+  // Just placed: go straight to WhatsApp with the order typed. The person only has to press Send.
+  useEffect(() => {
+    if (!open || sent || started.current) return;
+    started.current = true;
+    setDone("just now");
+    history.replaceState(null, "", location.pathname);
+    markWhatsAppSent(orderId).catch(() => {}).finally(() => location.assign(href));
+  }, [open, sent, orderId, href]);
   return (
     <section className={`card ${done ? "" : "border-accent/50"}`}>
       <h2 className="heading">WhatsApp record</h2>

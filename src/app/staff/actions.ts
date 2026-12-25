@@ -126,7 +126,8 @@ export async function placeOrder(_: Result, form: FormData): Promise<Result> {
   });
   if (result) return result;
   revalidatePath("/staff", "layout");
-  redirect(`/staff/orders/${id}`);
+  // Straight on to WhatsApp, so a copy of every order is kept there too.
+  redirect(`/staff/orders/${id}?whatsapp=1`);
 }
 
 export async function orderAction(_: Result, form: FormData): Promise<Result> {

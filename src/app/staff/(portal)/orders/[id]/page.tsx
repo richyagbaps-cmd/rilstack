@@ -26,7 +26,7 @@ const sentence = (action: string) => {
   return words[0].toUpperCase() + words.slice(1);
 };
 
-export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ whatsapp?: string }> }) {
   const user = await requireUser();
   const database = await db();
   const found = await getOrder(database, user, (await params).id);
@@ -101,7 +101,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </div>
       )}
 
-      {!sentBefore && status !== "cancelled" && <WhatsAppRecord orderId={order.id} href={recordHref} sent={null} />}
+      {!sentBefore && status !== "cancelled" && <WhatsAppRecord orderId={order.id} href={recordHref} sent={null} open={(await searchParams).whatsapp === "1"} />}
 
       <OrderActions
         key={`${status}-${docStatus}-${docs.at(-1)?.id}-${!!order.refund_request}`}
