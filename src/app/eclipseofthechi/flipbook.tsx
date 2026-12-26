@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BOOK, CHAPTER_WORDS, PARTS, pageSrc, partOf } from "./chapters.ts";
-import { niceVoiceName, pieces, useVoices } from "./voice.ts";
+import { niceVoiceName, pieces, useVoices, voiceScore } from "./voice.ts";
 
 const TOTAL = BOOK.pages;
 const RATIO = 595.3 / 841.9; // width ÷ height of one page
@@ -396,6 +396,12 @@ export function Flipbook() {
               >
                 <Icon d="M6 6l12 12M18 6L6 18" size={16} />
               </button>
+              {voice && voiceScore(voice) < 90 && (
+                <p className="w-full pb-1 pr-2 text-xs text-white/50">
+                  This device has no Nigerian voice. For a Nigerian woman’s voice, open this page in Microsoft Edge on a computer, or on an Android
+                  phone with English (Nigeria) added to its text-to-speech voices.
+                </p>
+              )}
             </div>
           )}
           <div className="mx-auto flex max-w-3xl items-center gap-3">
