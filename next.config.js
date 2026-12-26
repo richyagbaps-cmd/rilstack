@@ -34,6 +34,8 @@ const nextConfig = {
   serverExternalPackages: ["pg", "@electric-sql/pglite", "unpdf", "read-excel-file", "pdfkit"],
   // Letters and the logo for the PDFs are read from disk, so they have to travel with that page.
   outputFileTracingIncludes: { "/staff/pdf": ["./assets/*", "./public/images/rick-investments-logo.png"] },
+  // The book's short link, as first given out.
+  redirects: async () => [{ source: "/eclipseofthech", destination: "/eclipseofthechi", permanent: true }],
   headers: async () => [
     { source: "/:path*", headers: everywhere },
     // Staff pages get a stricter policy from src/proxy.ts.
