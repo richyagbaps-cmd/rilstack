@@ -2,21 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BOOK, CHAPTER_WORDS, PARTS, pageSrc, partOf } from "./chapters.ts";
+import { niceVoiceName, pieces, useVoices } from "./voice.ts";
 
 const TOTAL = BOOK.pages;
 const RATIO = 595.3 / 841.9; // width ÷ height of one page
 const TURN_MS = 620;
 const SAVE_KEY = "eclipse-of-the-chi:page";
+const VOICE_KEY = "eclipse-of-the-chi:voice";
+const RATE_KEY = "eclipse-of-the-chi:rate";
 
 type Turn = { dir: 1 | -1; to: number; go: boolean };
 
 const clamp = (n: number) => Math.min(TOTAL, Math.max(1, Math.round(n) || 1));
-const spreadOf = (p: number) => Math.floor(p / 2); // spread 0 is the cover alone on the right
-const leftOf = (k: number) => (k > 0 && 2 * k <= TOTAL ? 2 * k : 0);
-const rightOf = (k: number) => (2 * k + 1 <= TOTAL ? 2 * k + 1 : 0);
 
-function Face({ n, priority = false }: { n: number; priority?: boolean }) {
-  if (!n) return null;
+function Face({ n }: { n: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -24,11 +23,20 @@ function Face({ n, priority = false }: { n: number; priority?: boolean }) {
       alt={`Page ${n}`}
       draggable={false}
       decoding="async"
-      loading={priority ? "eager" : "lazy"}
       className="block h-full w-full select-none bg-[#f7f0e1] object-cover"
     />
   );
 }
+
+function Icon({ d, size = 18, width = 2.2 }: { d: string; size?: number; width?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
+const SPEAKER = "M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12";
 
 export function Flipbook() {
   const [page, setPage] = useState(1);
@@ -41,7 +49,17 @@ export function Flipbook() {
   const touch = useRef<{ x: number; y: number } | null>(null);
   const ready = useRef(false);
 
-  // Size the book to the space it has.
+  // Reading aloud
+  const { voices, supported } = useVoices();
+  const [listen, setListen] = useState(false); // the listening bar is open
+  const [reading, setReading] = useState(false); // the voice is speaking
+  const [texts, setTexts] = useState<string[] | null>(null);
+  const [voiceName, setVoiceName] = useState("");
+  const [rate, setRate] = useState(0.95);
+  const resumeAt = useRef({ page: 0, piece: 0 });
+  const goRef = useRef<(dir: 1 | -1) => void>(() => {});
+
+  // Size the page to the space it has.
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -50,9 +68,15 @@ export function Flipbook() {
     setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const onFull = () => setFull(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", onFull);
+    try {
+      setVoiceName(localStorage.getItem(VOICE_KEY) ?? "");
+      const r = Number(localStorage.getItem(RATE_KEY));
+      if (r >= 0.6 && r <= 1.4) setRate(r);
+    } catch {}
     return () => {
       ro.disconnect();
       document.removeEventListener("fullscreenchange", onFull);
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
     };
   }, []);
 
@@ -74,28 +98,25 @@ export function Flipbook() {
     try {
       localStorage.setItem(SAVE_KEY, String(page));
     } catch {}
-    for (let n = page - 2; n <= page + 4; n++) if (n >= 1 && n <= TOTAL) new Image().src = pageSrc(n);
+    for (let n = page - 1; n <= page + 3; n++) if (n >= 1 && n <= TOTAL) new Image().src = pageSrc(n);
   }, [page]);
 
-  const two = box.w >= 760 && box.w / Math.max(box.h, 1) > RATIO * 1.45;
-  const ph = Math.max(0, Math.floor(Math.min(box.h, two ? box.w / (2 * RATIO) : box.w / RATIO)));
+  const ph = Math.max(0, Math.floor(Math.min(box.h, box.w / RATIO)));
   const pw = Math.floor(ph * RATIO);
-
-  const k = spreadOf(page);
-  const canPrev = two ? k > 0 : page > 1;
-  const canNext = two ? leftOf(k + 1) > 0 : page < TOTAL;
+  const canPrev = page > 1;
+  const canNext = page < TOTAL;
 
   const go = useCallback(
     (dir: 1 | -1) => {
       if (turn) return;
       if (dir === 1 && !canNext) return;
       if (dir === -1 && !canPrev) return;
-      const to = two ? (dir === 1 ? 2 * (k + 1) : Math.max(1, 2 * (k - 1))) : page + dir;
-      if (still) return setPage(to);
-      setTurn({ dir, to, go: false });
+      if (still) return setPage(page + dir);
+      setTurn({ dir, to: page + dir, go: false });
     },
-    [turn, canNext, canPrev, two, k, page, still],
+    [turn, canNext, canPrev, page, still],
   );
+  goRef.current = go;
 
   const jump = useCallback(
     (n: number) => {
@@ -140,6 +161,71 @@ export function Flipbook() {
     return () => window.removeEventListener("keydown", onKey);
   }, [go, jump]);
 
+  // The voice to use: the reader's own pick, else the best one the device has.
+  const voice = voices.find((v) => v.name === voiceName) ?? voices[0] ?? null;
+
+  // Read the page aloud, piece by piece, and turn the page at the end of it.
+  useEffect(() => {
+    if (!reading || turn || !texts) return;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    let alive = true;
+    const list = pieces(texts[page - 1] ?? "");
+    let i = resumeAt.current.page === page ? resumeAt.current.piece : 0;
+    const next = () => {
+      if (!alive) return;
+      if (i >= list.length) {
+        resumeAt.current = { page: 0, piece: 0 };
+        if (page < TOTAL) goRef.current(1);
+        else setReading(false);
+        return;
+      }
+      resumeAt.current = { page, piece: i };
+      const u = new SpeechSynthesisUtterance(list[i++]);
+      if (voice) u.voice = voice;
+      u.lang = voice?.lang ?? "en-NG";
+      u.rate = rate;
+      u.onend = next;
+      u.onerror = (e) => {
+        if (alive && e.error !== "interrupted" && e.error !== "canceled") next();
+      };
+      synth.speak(u);
+    };
+    const t = setTimeout(next, 300);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+      synth.cancel();
+    };
+  }, [reading, turn, texts, page, voice, rate]);
+
+  // Keep the screen awake while the book is being read aloud.
+  useEffect(() => {
+    if (!reading || !("wakeLock" in navigator)) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    navigator.wakeLock.request("screen").then((l) => (lock = l), () => {});
+    return () => {
+      lock?.release().catch(() => {});
+    };
+  }, [reading]);
+
+  const startReading = async () => {
+    setListen(true);
+    if (!texts) {
+      try {
+        const r = await fetch(`${BOOK.folder}/text.json`);
+        setTexts(await r.json());
+      } catch {
+        return;
+      }
+    }
+    setReading(true);
+  };
+  const stopReading = () => {
+    setReading(false);
+    window.speechSynthesis?.cancel();
+  };
+
   const onTouchStart = (e: React.TouchEvent) => {
     touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
   };
@@ -157,121 +243,77 @@ export function Flipbook() {
     else reader.current?.requestFullscreen?.().catch(() => {});
   };
 
-  // What lies underneath, and what the turning leaf carries.
-  const tk = turn ? spreadOf(turn.to) : k;
-  let under: [number, number];
-  let leaf: { front: number; back: number; side: "left" | "right" } | null = null;
-  if (two) {
-    if (!turn) under = [leftOf(k), rightOf(k)];
-    else if (turn.dir === 1) {
-      under = [leftOf(k), rightOf(tk)];
-      leaf = { front: rightOf(k), back: leftOf(tk), side: "right" };
-    } else {
-      under = [leftOf(tk), rightOf(k)];
-      leaf = { front: leftOf(k), back: rightOf(tk), side: "left" };
-    }
-  } else {
-    under = [0, turn && turn.dir === 1 ? turn.to : page];
-    if (turn) leaf = { front: turn.dir === 1 ? page : turn.to, back: -1, side: "right" };
-  }
-
-  // Centre the cover and the last page when they stand alone.
-  const shownK = two ? tk : 0;
-  const shift = !two ? 0 : !leftOf(shownK) ? -pw / 2 : !rightOf(shownK) ? pw / 2 : 0;
-
+  // Forward: the next page waits underneath while this one swings over to the left.
+  // Back: the earlier page swings in from the left over this one.
+  const under = turn && turn.dir === 1 ? turn.to : page;
+  const leafPage = turn ? (turn.dir === 1 ? page : turn.to) : 0;
   let leafTurn = "rotateY(0deg)";
-  if (leaf && turn) {
-    if (two) leafTurn = turn.go ? `rotateY(${turn.dir === 1 ? -180 : 180}deg)` : "rotateY(0deg)";
-    else if (turn.dir === 1) leafTurn = turn.go ? "rotateY(-180deg)" : "rotateY(0deg)";
+  if (turn) {
+    if (turn.dir === 1) leafTurn = turn.go ? "rotateY(-180deg)" : "rotateY(0deg)";
     else leafTurn = turn.go ? "rotateY(0deg)" : "rotateY(-180deg)";
   }
 
-  const shownPages = two ? [leftOf(k), rightOf(k)].filter(Boolean) : [page];
-  const label = shownPages.length === 2 ? `${shownPages[0]}–${shownPages[1]}` : String(shownPages[0]);
   const part = partOf(page);
   const chapterNo = PARTS.filter((p) => p.igbo).indexOf(part);
-
-  const bookW = two ? pw * 2 : pw;
   const ease = "cubic-bezier(.45,.05,.25,1)";
   const faceShadow = "0 18px 40px rgba(0,0,0,.55)";
   const btn =
     "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-white/10";
+  const field = "h-9 min-w-0 rounded-full bg-white/10 px-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-[#2997ff] [&>option]:text-black";
 
   return (
     <>
-      <section ref={reader} aria-label="Book reader" className="flex h-[100svh] min-h-[520px] flex-col bg-black text-white">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-4 px-4 sm:px-6">
+      <section ref={reader} aria-label="Book reader" className="flex h-[100svh] min-h-[540px] flex-col bg-black text-white">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4 sm:px-6">
           <div className="min-w-0">
             <h1 className="truncate font-serif text-[1.0625rem] font-semibold tracking-wide sm:text-lg">{BOOK.title}</h1>
             <p className="truncate text-xs text-white/55">
               {BOOK.subtitle} · {BOOK.author}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <a href="#contents" className="hidden rounded-full px-3 py-1.5 text-sm text-white/75 hover:bg-white/10 hover:text-white sm:block">
               Contents
             </a>
+            {supported && (
+              <button
+                type="button"
+                onClick={() => (reading ? stopReading() : startReading())}
+                aria-pressed={reading}
+                className="flex h-10 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-black transition hover:bg-white/85"
+              >
+                {reading ? <Icon d="M7 5h3v14H7zM14 5h3v14h-3z" size={16} width={2} /> : <Icon d={SPEAKER} size={17} width={2} />}
+                {reading ? "Pause" : "Listen"}
+              </button>
+            )}
             <button type="button" onClick={toggleFull} className={btn} aria-label={full ? "Leave full screen" : "Full screen"} title={full ? "Leave full screen" : "Full screen"}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
-              </svg>
+              <Icon size={18} width={2} d={full ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"} />
             </button>
           </div>
         </header>
 
-        <div
-          ref={stage}
-          className="relative mx-3 flex-1 overflow-hidden sm:mx-6"
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
-        >
+        <div ref={stage} className="relative mx-3 flex-1 overflow-hidden sm:mx-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {pw > 0 && (
-            <div
-              className="absolute left-1/2 top-1/2"
-              style={{
-                width: bookW,
-                height: ph,
-                transform: `translate(calc(-50% + ${shift}px), -50%)`,
-                transition: still ? undefined : `transform ${TURN_MS}ms ${ease}`,
-                perspective: two ? pw * 4 : pw * 3,
-              }}
-            >
-              {two && under[0] > 0 && (
-                <div className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: pw, boxShadow: faceShadow }}>
-                  <Face n={under[0]} priority />
-                </div>
-              )}
-              {under[1] > 0 && (
-                <div className="absolute inset-y-0 overflow-hidden" style={{ left: two ? pw : 0, width: pw, boxShadow: faceShadow }}>
-                  <Face n={under[1]} priority />
-                </div>
-              )}
-              {two && under[0] > 0 && under[1] > 0 && (
-                <div aria-hidden className="pointer-events-none absolute inset-y-0 z-[1] w-px bg-black/25" style={{ left: pw }} />
-              )}
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: pw, height: ph, perspective: pw * 3 }}>
+              <div className="absolute inset-0 overflow-hidden" style={{ boxShadow: faceShadow }}>
+                <Face n={under} />
+              </div>
 
-              {leaf && (
+              {turn && (
                 <div
                   aria-hidden
-                  className="absolute inset-y-0 z-10"
+                  className="absolute inset-0 z-10"
                   style={{
-                    left: two && leaf.side === "right" ? pw : 0,
-                    width: pw,
                     transformStyle: "preserve-3d",
-                    transformOrigin: leaf.side === "right" ? "left center" : "right center",
+                    transformOrigin: "left center",
                     transform: leafTurn,
-                    transition: turn?.go ? `transform ${TURN_MS}ms ${ease}` : "none",
+                    transition: turn.go ? `transform ${TURN_MS}ms ${ease}` : "none",
                   }}
                 >
                   <div className="absolute inset-0 overflow-hidden" style={{ backfaceVisibility: "hidden", boxShadow: faceShadow }}>
-                    <Face n={leaf.front} priority />
+                    <Face n={leafPage} />
                   </div>
-                  <div
-                    className="absolute inset-0 overflow-hidden bg-[#efe6d3]"
-                    style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)", boxShadow: faceShadow }}
-                  >
-                    {leaf.back > 0 && <Face n={leaf.back} priority />}
-                  </div>
+                  <div className="absolute inset-0 bg-[#efe6d3]" style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)", boxShadow: faceShadow }} />
                 </div>
               )}
 
@@ -294,11 +336,71 @@ export function Flipbook() {
         </div>
 
         <div className="shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
+          {listen && supported && (
+            <div className="mx-auto mb-3 flex max-w-3xl flex-wrap items-center gap-2 rounded-[18px] bg-[#1c1c1e] p-2 pl-4 text-sm">
+              <span className="mr-auto flex items-center gap-2 text-white/75">
+                <span className={`h-2 w-2 rounded-full ${reading ? "animate-pulse bg-[#2997ff]" : "bg-white/30"}`} aria-hidden />
+                {!texts ? "Getting the words ready…" : reading ? `Reading page ${page} aloud` : `Paused on page ${page}`}
+              </span>
+              <label className="sr-only" htmlFor="voice">
+                Voice
+              </label>
+              <select
+                id="voice"
+                value={voice?.name ?? ""}
+                onChange={(e) => {
+                  setVoiceName(e.target.value);
+                  try {
+                    localStorage.setItem(VOICE_KEY, e.target.value);
+                  } catch {}
+                }}
+                className={`${field} max-w-[14rem]`}
+              >
+                {voices.length === 0 && <option value="">Device voice</option>}
+                {voices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {niceVoiceName(v)}
+                  </option>
+                ))}
+              </select>
+              <label className="sr-only" htmlFor="rate">
+                Speed
+              </label>
+              <select
+                id="rate"
+                value={rate}
+                onChange={(e) => {
+                  const r = Number(e.target.value);
+                  setRate(r);
+                  try {
+                    localStorage.setItem(RATE_KEY, String(r));
+                  } catch {}
+                }}
+                className={field}
+              >
+                {[0.8, 0.9, 0.95, 1, 1.1, 1.25].map((r) => (
+                  <option key={r} value={r}>
+                    {r === 0.95 ? "Normal" : `${r}×`}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  stopReading();
+                  setListen(false);
+                  resumeAt.current = { page: 0, piece: 0 };
+                }}
+                className="grid h-9 w-9 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white"
+                aria-label="Close the listening bar"
+              >
+                <Icon d="M6 6l12 12M18 6L6 18" size={16} />
+              </button>
+            </div>
+          )}
           <div className="mx-auto flex max-w-3xl items-center gap-3">
             <button type="button" onClick={() => go(-1)} disabled={!canPrev || !!turn} className={btn} aria-label="Previous page">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M15 5l-7 7 7 7" />
-              </svg>
+              <Icon d="M15 5l-7 7 7 7" />
             </button>
             <div className="min-w-0 flex-1">
               <input
@@ -316,14 +418,12 @@ export function Flipbook() {
                   {part.title}
                 </span>
                 <span className="shrink-0 tabular-nums">
-                  Page {label} of {TOTAL}
+                  Page {page} of {TOTAL}
                 </span>
               </p>
             </div>
             <button type="button" onClick={() => go(1)} disabled={!canNext || !!turn} className={btn} aria-label="Next page">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M9 5l7 7-7 7" />
-              </svg>
+              <Icon d="M9 5l7 7-7 7" />
             </button>
           </div>
         </div>
@@ -332,7 +432,7 @@ export function Flipbook() {
       <section id="contents" className="bg-[#0d0d0f] text-white">
         <div className="mx-auto max-w-3xl px-5 py-16 sm:py-20">
           <h2 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">Contents</h2>
-          <p className="mt-3 text-white/60">Tap a chapter to open the book there.</p>
+          <p className="mt-3 text-white/60">Tap a chapter to open the book there. Tap Listen at the top to hear it read aloud.</p>
           <ol className="mt-10 divide-y divide-white/10">
             {PARTS.filter((p) => p.page >= 6).map((p) => {
               const n = PARTS.filter((x) => x.igbo).indexOf(p);
